@@ -74,6 +74,7 @@ def choose_trainable(model, layers):
 def main():
     cli = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     cli.add_argument("--data", default="data")
+    cli.add_argument("--extra", nargs="*", default=[], help="more training files to mix in, e.g. gemini/gemini_train.jsonl")
     cli.add_argument("--out", default="model")
     cli.add_argument("--model", default=MODEL)
     cli.add_argument("--steps", type=int, default=60, help="planned optimizer steps (sets the schedule)")
@@ -104,6 +105,8 @@ def main():
     optimizer = torch.optim.AdamW(trainable, lr=options.lr, betas=(0.9, 0.95), weight_decay=0.0)
 
     rows = read(Path(options.data) / "train.jsonl")
+    for extra in options.extra:
+        rows += read(extra)
     stream = batches(rows, options.batch, rng)
     planned = options.speedtest or options.steps
     limit = options.minutes * 60

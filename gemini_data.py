@@ -43,11 +43,14 @@ The facts:
 """
 
 ACTION_WORDS = {  # words that show each action; "return" is checked before "delivery" ("send back")
-    "cancel": ["cancel", "call off", "scrap", "no longer need", "don't need", "do not need"],
-    "return": ["return", "send back", "send them back", "send it back", "take back", "bring back", "ship back"],
-    "pickup": ["pick up", "pick-up", "pickup", "pick them up", "pick it up", "collect", "collection", "come get",
-               "come and get", "grab", "fetch"],
-    "delivery": ["deliver", "delivery", "drop off", "drop-off", "bring", "send over", "send", "ship"],
+    "cancel": ["cancel", "cancelled", "canceled", "cancelling", "call off", "scrap", "no longer need",
+               "don't need", "do not need"],
+    "return": ["return", "returned", "returning", "returns", "send back", "send them back", "send it back",
+               "sent back", "take back", "bring back", "ship back"],
+    "pickup": ["pick up", "picked up", "picking up", "pick-up", "pickup", "pick them up", "pick it up", "collect",
+               "collected", "collecting", "collection", "come get", "come and get", "grab", "fetch"],
+    "delivery": ["deliver", "delivered", "delivering", "delivery", "drop off", "dropped off", "drop-off", "bring",
+                 "send over", "send", "sent", "ship", "shipped"],
 }
 URGENT_WORDS = ["urgent", "asap", "as soon as possible", "right away", "immediately", "a.s.a.p"]
 
@@ -71,9 +74,13 @@ def time_forms(hour, minute):
     forms = set(md.time_phrases(hour, minute))
     h12, ampm = hour % 12 or 12, ("am" if hour < 12 else "pm")
     dotted = "a.m." if hour < 12 else "p.m."
-    clock = f"{h12}" if minute == 0 else f"{h12}:{minute:02d}"
-    forms |= {f"{clock} {dotted}", f"{clock}{dotted}", f"{clock} {ampm.upper()}", f"{clock}{ampm.upper()}",
-              f"{clock} {md.period(hour)}", f"{hour}:{minute:02d}"}
+    clocks = [f"{h12}:{minute:02d}"] + ([f"{h12}"] if minute == 0 else [])  # "4:00 pm" and "4 pm"
+    for clock in clocks:
+        forms |= {f"{clock} {ampm}", f"{clock}{ampm}", f"{clock} {dotted}", f"{clock}{dotted}",
+                  f"{clock} {md.period(hour)}"}
+    forms.add(f"{hour}:{minute:02d}")
+    if minute == 45 and hour + 1 != 12:  # 16:45 is "quarter to 5" in the afternoon or in the evening
+        forms.add(f"quarter to {(hour + 1) % 12 or 12} {md.period(hour)}")
     return {form.lower() for form in forms}
 
 

@@ -27,3 +27,17 @@ def test_each_wrong_fact_is_caught():
 
 def test_two_days_is_wrong():
     assert "day" in problems(GOOD.replace("tmrw", "tmrw or on Friday"), ANSWER)
+
+
+def test_ways_of_writing_that_the_first_checker_wrongly_dropped():
+    # Found by reading the 31 messages the first checker dropped: all said their answer.
+    base = {"item": "box", "quantity": 7, "day": "Tuesday", "place": "Hill Street", "urgent": False}
+    kept = [
+        ("deliver 7 boxes to Hill Street on Tue at 4:00pm", {"action": "delivery", "time": "16:00"}),
+        ("cancel 7 boxes at Hill Street on Tuesday at quarter to 5 in the afternoon", {"action": "cancel", "time": "16:45"}),
+        ("we need 7 boxes delivered to Hill Street on Tue at 9:00 am", {"action": "delivery", "time": "09:00"}),
+        ("7 boxes need picking up at Hill Street on Tuesday at 10:45 am", {"action": "pickup", "time": "10:45"}),
+        ("7 boxes need returning from Hill Street on Tue at 1:15 pm", {"action": "return", "time": "13:15"}),
+    ]
+    for message, extra in kept:
+        assert problems(message, {**base, **extra}) == [], message
