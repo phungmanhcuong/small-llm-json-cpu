@@ -172,7 +172,7 @@ class ByteLevelBPETokenizer:
         # copy. SmolLM2's file has none of them.
         unsupported = [key for key in ("unk_token", "dropout", "ignore_merges", "continuing_subword_prefix",
                                        "end_of_word_suffix") if model.get(key)]
-        if (spec.get("post_processor") or {}).get("type", "ByteLevel") != "ByteLevel":
+        if not cls.post_processor_adds_nothing(spec.get("post_processor")):
             unsupported.append("post_processor")
         if (spec.get("decoder") or {}).get("type") != "ByteLevel":
             unsupported.append("decoder")
@@ -187,6 +187,19 @@ class ByteLevelBPETokenizer:
         if split_digits is None:
             split_digits = names[0] == "Digits"
         return cls(model["vocab"], merges, added, split_digits)
+
+    @staticmethod
+    def post_processor_adds_nothing(processor):
+        """Hugging Face's post-processor can add tokens around the text, such as a start token. This class adds
+        none, so it accepts only a post-processor that adds nothing: none at all; ByteLevel, which changes only the
+        character positions it reports; or a template that is just the text itself. The transformers library
+        writes that last one when it saves SmolLM2's tokenizer, so the v0.1.0 release models have it."""
+        kind = (processor or {}).get("type", "ByteLevel")
+        if kind == "ByteLevel":
+            return True
+        just_the_text = [{"Sequence": {"id": "A", "type_id": 0}}]
+        return kind == "TemplateProcessing" and processor.get("single") == just_the_text and \
+            not processor.get("special_tokens")
 
     def token_id(self, token):
         return self.added_tokens.get(token, self.vocab.get(token))

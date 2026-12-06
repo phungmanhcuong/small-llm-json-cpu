@@ -137,6 +137,28 @@ def test_settings_that_this_tokenizer_does_not_copy_are_refused(tmp_path):
             ByteLevelBPETokenizer.from_file(tmp_path / "tokenizer.json")
 
 
+def test_the_tokenizer_of_the_release_models_loads(tmp_path, tokenizer):
+    """The v0.1.0 release models' tokenizer.json was saved by transformers 5. Its post-processor is a template that
+    is just the text itself, so it adds nothing. The round 6 check refused every post-processor, so the release
+    models could not be loaded; the desk check of the NumPy version found it. A template that adds a start token
+    is still refused."""
+    original = json.loads((FIXTURES / "smollm2_tokenizer.json").read_text(encoding="utf-8"))
+    just_the_text = {"type": "TemplateProcessing", "single": [{"Sequence": {"id": "A", "type_id": 0}}],
+                     "pair": [{"Sequence": {"id": "A", "type_id": 0}}, {"Sequence": {"id": "B", "type_id": 1}}],
+                     "special_tokens": {}}  # copied from the release models' tokenizer.json
+    with_a_start_token = {**just_the_text,
+                          "single": [{"SpecialToken": {"id": "<|im_start|>", "type_id": 0}},
+                                     {"Sequence": {"id": "A", "type_id": 0}}],
+                          "special_tokens": {"<|im_start|>": {"id": "<|im_start|>", "ids": [1],
+                                                              "tokens": ["<|im_start|>"]}}}
+    path = tmp_path / "tokenizer.json"
+    path.write_text(json.dumps({**original, "post_processor": just_the_text}), encoding="utf-8")
+    assert ByteLevelBPETokenizer.from_file(path).encode("Pick up 3 boxes") == tokenizer.encode("Pick up 3 boxes")
+    path.write_text(json.dumps({**original, "post_processor": with_a_start_token}), encoding="utf-8")
+    with pytest.raises(ValueError, match="post_processor"):
+        ByteLevelBPETokenizer.from_file(path)
+
+
 def test_the_saved_bpe_result_cannot_be_changed_by_accident(tokenizer):
     """Gemini review, round 7: bpe() handed out its saved list itself, so changing that list changed every later
     encode() of the same piece."""
