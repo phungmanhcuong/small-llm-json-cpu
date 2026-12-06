@@ -1,5 +1,29 @@
 # Changelog
 
+## Java version (7 December 2026)
+
+The same project in Java 17, in [`java/`](java/), with no libraries (JUnit only for its tests).
+
+- **Every script is a job of one Java command** (`java/smalljson.sh`): make-data, gemini-data, train, evaluate,
+  try, export and make-results, with the same options and defaults. It reads and writes the same files as the
+  Python version.
+- **Checked against the Python version, not against itself.** Scripts in
+  [`tests/fixtures/recorders/`](tests/fixtures/recorders/) recorded what the Python version gives; the Java tests
+  compare with that:
+  - the same data files and Gemini prompts, byte for byte, and the Python checker's verdict on 4,268 messages;
+  - Hugging Face's token numbers, and its scores and answers on the tiny test model;
+  - each of 27 engine operations gives the Python engine's output and gradients, and AdamW gives its exact bits;
+  - PyTorch's losses, gradients and weights after two training steps, for all three kinds of model;
+  - every saved run in `runs/` gets its published scores again, and the results tables come out the same.
+- **The release models give the same answers.** On the training server, the three v0.1.0 release models answered
+  all 1,800 test messages in Java exactly as recorded.
+- **Speed.** The matrix multiply is written by hand, with the JDK's vector API. One training step of 8 examples
+  took 6.13<!--dense_java/sec_per_step--> seconds on the training server, against 5.46<!--dense_c3/sec_per_step-->
+  with NumPy.
+- **Comparison 3 in Java:** three new runs in [`runs/`](runs/) (`dense_java`, `loop_java`, `moe_java`), with the
+  settings of comparison 3.
+- CI runs the Java tests too.
+
 ## 0.2.0 (6 December 2026)
 
 The same project, rebuilt for learning: readable classes, one folder per kind of model, NumPy as the only

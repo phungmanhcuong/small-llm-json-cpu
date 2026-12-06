@@ -122,6 +122,9 @@ The share of test messages where the whole JSON answer is exactly right, 200 mes
 | dense_c3 | comparison 3 (NumPy, no PyTorch): dense | dense | 3,000 code-written + 400 Gemini-written | 744 | 8.5 min | 95.0% | 84.5% | 98.0% |
 | loop_c3 | comparison 3 (NumPy, no PyTorch): gated looped design | loop v2 (gated) | 3,000 code-written + 400 Gemini-written | 544 | 8.5 min | 94.5% | 91.5% | 94.5% |
 | moe_c3 | comparison 3 (NumPy, no PyTorch): mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 584 | 8.5 min | 95.0% | 74.0% | 90.5% |
+| dense_java | comparison 3 in Java (the java/ folder): dense | dense | 3,000 code-written + 400 Gemini-written | 664 | 8.5 min | 98.5% | 92.5% | 97.5% |
+| loop_java | comparison 3 in Java (the java/ folder): gated looped design | loop v2 (gated) | 3,000 code-written + 400 Gemini-written | 528 | 8.5 min | 93.5% | 91.5% | 94.5% |
+| moe_java | comparison 3 in Java (the java/ folder): mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 488 | 8.4 min | 92.5% | 89.5% | 90.5% |
 <!-- results:end -->
 
 - All runs trained on the same server: 8 ARM cores (AWS t4g.2xlarge), no GPU
@@ -214,6 +217,29 @@ its answers without any randomness. Every answer it gave is in `my_results/predi
   `python3 make_data.py data_v2 --train-only --seed 20261207 --varied-places 0.5 --quarter-to 0.2 --avoid data/test_same.jsonl data/test_new.jsonl gemini/gemini_test.jsonl`.
   The current code also uses 19:45 for "quarter to" times, so it writes slightly different bytes.
 
+## The Java version
+
+The folder [`java/`](java/) holds the same project in Java 17, with no libraries: each script is a job of one Java
+command (see the [Java guide](java/README.md)). Its tests check it against what the Python version made: the same
+data files byte for byte, the Gemini checker's exact verdicts, Hugging Face's token numbers and scores, and
+PyTorch's losses, gradients and weights after two training steps.
+
+On the training server, Java gave the recorded answer of the three v0.1.0 release models to all 1,800 test
+messages; none differed. The runs ending in `_java` in the [results table](#results) repeat comparison 3 with the
+Java version and the same settings:
+
+| Kind | Seconds per training step, NumPy and Java | Examples seen, NumPy and Java | Right on new patterns, NumPy and Java |
+|---|---|---|---|
+| dense | 5.46<!--dense_c3/sec_per_step-->, 6.13<!--dense_java/sec_per_step--> | 744<!--dense_c3/examples-->, 664<!--dense_java/examples--> | 84.5%<!--dense_c3/test_new-->, 92.5%<!--dense_java/test_new--> |
+| gated looped | 7.54<!--loop_c3/sec_per_step-->, 7.68<!--loop_java/sec_per_step--> | 544<!--loop_c3/examples-->, 528<!--loop_java/examples--> | 91.5%<!--loop_c3/test_new-->, 91.5%<!--loop_java/test_new--> |
+| mixture of experts | 6.96<!--moe_c3/sec_per_step-->, 8.30<!--moe_java/sec_per_step--> | 584<!--moe_c3/examples-->, 488<!--moe_java/examples--> | 74.0%<!--moe_c3/test_new-->, 89.5%<!--moe_java/test_new--> |
+
+Java trained a little slower, so it saw fewer examples in the same 8.5 minutes. Its scores on new patterns came
+out as high or higher, but by no more than chance can explain: in [lesson 8](docs/learn/08-experiments.md),
+changing the start weights by 1 part in 10,000 moved one model from 82.0%<!--check_same_steps/test_new--> to
+96.0%<!--check_nudge_2/test_new--> on the same test. Java does the same math as NumPy but adds numbers up in
+another order, so each Java run is a new try of the same experiment, not a copy of a Python run.
+
 ## What is in this repository
 
 | Path | What it holds |
@@ -230,6 +256,7 @@ its answers without any randomness. Every answer it gave is in `my_results/predi
 | [`docs/`](docs/) | the lessons, the glossary and the code tour |
 | [`tests/`](tests/) | the tests, run on every push; no download needed |
 | [`dependencies.txt`](dependencies.txt) | the one library the project needs: NumPy |
+| [`java/`](java/) | the same project in Java 17, with no libraries: each script is a job of one Java command ([Java guide](java/README.md)) |
 
 ## Limits
 

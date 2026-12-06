@@ -1,62 +1,16 @@
 # small-llm-json-cpu, Java version
 
-The same project as the Python version in the folder above, written in Java 17 with no libraries:
-the tokenizer, the weight files, the three kinds of model, training and testing are all written by hand.
-JUnit is used only by the tests.
+The same project as the Python version in the folder above, written in Java 17 with no libraries. The data
+maker, the Gemini checker, the tokenizer, the weight files, the engine that finds gradients, the three kinds of
+model, training and testing are all written by hand. JUnit is used only by the tests.
 
-**Work in progress.** Done so far:
-
-| Part | Java | Checked against |
-|---|---|---|
-| Python's random numbers (`random.Random`) | `smalljson.util.PythonRandom` | numbers recorded from Python, 6 seeds |
-| Python's JSON text (`json.dumps`, `repr` of floats) | `smalljson.util.Json`, `PythonFloat` | texts recorded from Python, 900+ floats |
-| The answer, the prompt format (`task.py`, `prompt.py`) | `smalljson.task` | the exact prompt and answer text |
-| Making the practice data (`data.py`, `phrasing.py`, `make_data.py`) | `smalljson.data`, job `make-data` | the SHA-256 of all 4 shipped data files: same bytes as Python |
-| Gemini prompts and the message checker (`gemini.py`, `gemini_data.py`) | `smalljson.gemini`, job `gemini-data` | the prompts that were sent (SHA-256), and the Python checker's exact verdict on 4,268 messages |
-
-| The tokenizer (`tokenizer.py`) | `smalljson.tokenizer` | Hugging Face's own token numbers (132 tricky texts, 200 prompts, 4,000 messages), 400 texts with characters of every Unicode group, Python's handling of broken UTF-8 |
-
-| Weight files, 16-bit numbers, the downloader (`weights.py`, `engine/bfloat16.py`, `hub.py`) | `smalljson.weights`, `smalljson.hub` | a file with every number type written by Python: Java reads it and writes the same bytes; PyTorch's 16-bit rounding; the format checks |
-
-| The engine: tensors, gradients, the model operations, AdamW (`engine/`) | `smalljson.engine` | each of 27 operations gives the Python engine's output and gradients on the same inputs; AdamW gives exactly the same bits |
-
-| The three kinds of model, writing answers, model folders (`architectures/`, `checkpoint.py`) | `smalljson.architectures`, `smalljson.checkpoint` | Hugging Face's own scores (within 0.0001) and greedy answer on a tiny model; cache and padding give the same answers; loop and MoE start with the dense answers; save and load, 16-bit, version 0.1 folders |
-
-| Training and testing (`training.py`, `evaluation.py`) | `smalljson.training`, `smalljson.evaluation` | PyTorch's losses, gradients and weights after 2 steps, for all three kinds; Python's batches; every saved run in `runs/` scored again with the same results |
-
-| The jobs and the results tables (`train.py`, `evaluate.py`, `try_model.py`, `export_model.py`, `make_results.py`, `results.py`) | `smalljson.cli`, `smalljson.results` | the scripts' tests, end to end; the README and lesson tables rebuilt character for character; Python's number formats on 428 numbers |
-
-Python's regular expressions read `\w`, `\s`, `\d` and `\b` as "any letter, space or digit of any language";
-Java's read them as plain English characters only. `smalljson.util.PyRegex` rewrites those four codes into
-explicit character lists, so the checker's patterns mean the same thing in both languages.
-
-The reference files come from `tests/fixtures/recorders/record_java_fixtures.py` (Python standard library only).
-
-## Speed
-
-Almost all of a training step is matrix multiplication. Python leaves it to NumPy's math library; here it is a
-loop written by hand. Two versions:
-
-- **Vector loops** (`VectorMatMul`), with the JDK's vector API: each step works on 4 numbers at once and keeps a
-  4 x 16 block of the result in the CPU's registers. The vector API is an "incubator" part of Java 17, so Java must
-  be started with `--add-modules jdk.incubator.vector`. `java/smalljson.sh` does that.
-- **Plain loops** (`MatMul`), used when that switch is missing. About 5 times slower.
-
-Both add up every number in the same order whatever the number of threads, so a result never depends on it.
-
-Measured on an Apple M1 Pro (8 threads), one training step of the real model (8 examples, about 740 tokens):
-
-| | seconds per step |
-|---|---|
-| plain loops, Java's default garbage collector | 16 |
-| vector loops, default garbage collector | 4.4 to 7.6 (slower each step) |
-| vector loops, the "parallel" garbage collector (`-XX:+UseParallelGC`) | 4.4 to 5.0 |
-| ... and the other loops (norms, SiLU, adding) spread over the threads too | 3.8 |
-
-The default collector (G1) treats every table over 2 MB as a special "huge" object, and most of this model's
-temporary tables are 2 to 5 MB; its pauses grew with every step. The parallel collector has no such case.
+Each Python script is a job of one Java command, with the same options and the same defaults. The Java version
+reads and writes the same files as the Python version: the data, the model folders, the run records, the
+results tables.
 
 ## Build, test, run
+
+You need Java 17 and Maven.
 
 ```bash
 mvn -q -f java/pom.xml test                          # all Java tests (the math twice: vector and plain loops)
@@ -64,7 +18,7 @@ mvn -q -f java/pom.xml package -DskipTests           # builds java/target/smallj
 java/smalljson.sh --help                             # the jobs
 ```
 
-Each job does what one Python script does, with the same options and defaults:
+`java/smalljson.sh` starts Java with the two settings it is fastest with (see [Speed](#speed)).
 
 | Java job | Python script | What it does |
 |---|---|---|
@@ -76,10 +30,98 @@ Each job does what one Python script does, with the same options and defaults:
 | `export` | `export_model.py` | pack a model for a release, with 16-bit weights |
 | `make-results` | `make_results.py` | rebuild the results tables and charts from `runs/` (`--check` to compare) |
 
-For example, the comparison runs: `java/smalljson.sh train --arch moe --schedule time --minutes 8.5 --extra
-gemini/gemini_train.jsonl --out model_moe`, then `java/smalljson.sh evaluate --model model_moe --tests
-data/test_same.jsonl data/test_new.jsonl gemini/gemini_test.jsonl`. A run made by the Java version says
-`"implementation": "java"` in its run.json.
+For example, one run of comparison 3:
 
-The tests read the shared files of the repo (`tests/fixtures`, `data`, `runs`), so they run from the repo's top
-folder; Maven does that by itself.
+```bash
+java/smalljson.sh train --data data --extra gemini/gemini_train.jsonl --arch moe --schedule time --minutes 8.5 \
+    --steps 10000 --out model_moe
+java/smalljson.sh evaluate --model model_moe --tests data/test_same.jsonl data/test_new.jsonl gemini/gemini_test.jsonl
+```
+
+A run made by the Java version says `"implementation": "java"` in its `run.json`.
+
+## How it was checked
+
+The Java version is checked against what the Python version made, not against itself. Small Python scripts in
+[`tests/fixtures/recorders/`](../tests/fixtures/recorders/) (the ones named `record_java_*`) recorded the Python
+version's results into [`tests/fixtures/java/`](../tests/fixtures/java/); the Java tests compare with those files,
+and with the files the Python tests already used (Hugging Face's and PyTorch's own numbers).
+
+| Part | Python | Java | Checked against |
+|---|---|---|---|
+| Python's random numbers | `random.Random` | `util.PythonRandom` | numbers recorded from Python, 6 seeds |
+| Python's JSON text | `json.dumps`, float `repr` | `util.Json`, `util.PythonFloat` | texts recorded from Python, 900+ floats |
+| The answer, the prompt | `task.py`, `prompt.py` | `task` | the exact prompt and answer text |
+| The practice data | `data.py`, `phrasing.py` | `data` | all 4 shipped data files: the same bytes (SHA-256) |
+| Gemini prompts and the checker | `gemini.py` | `gemini` | the prompts that were sent (SHA-256); the Python checker's exact verdict on 4,268 messages |
+| The tokenizer | `tokenizer.py` | `tokenizer` | Hugging Face's token numbers (132 tricky texts, 200 prompts, 4,000 messages); 400 texts with characters of every Unicode group; broken UTF-8 |
+| Weight files, 16-bit numbers, the download | `weights.py`, `hub.py` | `weights`, `hub` | a file with every number type written by Python: Java reads it and writes the same bytes; PyTorch's 16-bit rounding |
+| The engine | `engine/` | `engine` | each of 27 operations gives the Python engine's output and gradients; AdamW gives exactly the same bits |
+| The three kinds of model | `architectures/` | `architectures` | Hugging Face's scores (within 0.0001) and greedy answer on a tiny model; cache, padding, loop and MoE starts, saving and loading |
+| Training and testing | `training.py`, `evaluation.py` | `training`, `evaluation` | PyTorch's losses, gradients and weights after 2 steps, for all three kinds; Python's batches; every saved run in `runs/` scored again |
+| The jobs, the results tables | the scripts, `results.py` | `cli`, `results` | the scripts' tests, end to end; the README and lesson tables rebuilt character for character |
+
+Each Java test was also shown to fail on a planted mistake (a wrong sign, a missing word in a list, a changed
+rounding rule). Where a test missed one, a new test was added until it was caught.
+
+Some differences between Python and Java needed care:
+
+- **Regular expressions.** Python reads `\w`, `\s`, `\d` and `\b` as letters, spaces and digits of any language;
+  Java reads them as plain English characters only. `util.PyRegex` writes them out as explicit lists, so the
+  checker's patterns mean the same in both.
+- **Characters.** Java keeps an emoji (and some rare letters) as two halves; Python as one character. The
+  tokenizer works on whole characters, as Python does.
+- **Broken text.** For the bytes `ED A0 80` (not valid UTF-8), Python writes three "�" and Java's own decoder one;
+  the tokenizer's decoder follows Python's rule.
+- **Rounding a printed number.** Python rounds a tie to the even digit (0.125 shows as 0.12); Java's
+  `String.format` rounds it up. `util.PythonFormat` follows Python, so the results tables come out the same.
+
+## Speed
+
+Almost all of a training step is matrix multiplication. Python leaves it to NumPy's math library; here it is a
+loop written by hand, in two versions:
+
+- **Vector loops** (`engine.VectorMatMul`), with the JDK's vector API: each step works on 4 numbers at once and
+  keeps a 4 x 16 block of the result in the CPU's registers. The vector API is an "incubator" part of Java 17, so
+  Java must be started with `--add-modules jdk.incubator.vector`. `java/smalljson.sh` does that.
+- **Plain loops** (`engine.MatMul`), used when that setting is missing. About 5 times slower.
+
+Both add up every number in the same order whatever the number of threads, so a result never depends on it.
+
+One training step of the real model (8 examples, about 740 tokens), measured step by step:
+
+| | Apple M1 Pro, 8 threads | desk server, 8 ARM cores |
+|---|---|---|
+| plain loops, Java's default garbage collector | 16 s | |
+| vector loops, default garbage collector | 4.4 to 7.6 s (slower each step) | |
+| vector loops, the "parallel" garbage collector (`-XX:+UseParallelGC`) | 4.4 to 5.0 s | |
+| ... and the other loops (norms, SiLU, adding) on all threads too | 3.8 s | 8.05 s |
+| ... and the threads wait for each other less (one round per multiply) | | 5.8 s |
+| NumPy (Python version) | | 4.45 s |
+
+- The default garbage collector (G1) treats every table over 2 MB as a special "huge" object, and most of this
+  model's temporary tables are 2 to 5 MB; its pauses grew with every step. The parallel collector has no such case.
+- On the desk, one thread of the vector loops does 20 to 22 billion operations a second (about half of what an
+  ARM core can do); NumPy's math library (OpenBLAS) does about 280 billion on 8 cores, the Java loops 77 to 170.
+
+## Results
+
+On the training server (8 ARM cores, the one all runs used):
+
+- The three v0.1.0 release models answered all 1,800 test messages in Java exactly as recorded.
+- Comparison 3 again, with the Java version: the runs `dense_java`, `loop_java` and `moe_java` in
+  [`runs/`](../runs/). Their scores are in the README's [results table](../README.md#results), and its
+  [Java section](../README.md#the-java-version) compares them with the NumPy runs.
+
+## What differs from the Python version
+
+- **The MoE router's random start.** Only the MoE router starts from random numbers (everything else is the
+  downloaded model). The Java version uses Java's own random number generator for it, so for the same seed the
+  router starts with other numbers than NumPy's, as NumPy's differed from PyTorch's.
+- **The last bits of the math.** The Java loops add numbers in another order than NumPy's library, and use fused
+  multiply-adds. The results agree to about 6 digits, but a training run changes the weights hundreds of times,
+  and lesson 8 shows that such tiny differences can move a run's test score by several points. So a Java run is
+  a new sample of the same experiment, not a copy of a Python run.
+- **Unicode versions.** Java 17 knows Unicode 13; Python 3.12 knows Unicode 15. A character added in between could
+  be cut into tokens differently. None of the test texts has one.
+- **Not ported:** the engine's `@` operator (no model uses it) and the lessons' Python examples.

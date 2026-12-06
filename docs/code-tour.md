@@ -171,3 +171,10 @@ flowchart LR
 | [`test_evaluation.py`](../tests/test_evaluation.py) | the strict rule; the saved answers give the published scores again |
 | [`test_docs.py`](../tests/test_docs.py) | every link works, every number matches its source, and every `>>>` example in the docs runs |
 | [`test_results.py`](../tests/test_results.py) | the README table and the training charts match `runs/` |
+
+## The Java version
+
+[`java/`](../java/) holds the same project in Java 17, with no libraries. Each Python file has a Java package with
+the same job (`data.py` is `smalljson.data`, `engine/` is `smalljson.engine`, and so on), and each script is a job
+of one Java command. The [Java guide](../java/README.md) maps every part, and says how each was checked against
+what the Python version made.

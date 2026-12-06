@@ -1,0 +1,482 @@
+{
+ "model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+ "arch": {
+  "arch": "moe",
+  "experts": 4,
+  "topk": 2,
+  "every": 2
+ },
+ "weights": "253,988,928 weights",
+ "steps_done": 61,
+ "steps_planned": 10000,
+ "stop": "time limit: the next step would end after 8.5 minutes",
+ "training_seconds": 506.4,
+ "examples_seen": 488,
+ "train_rows": 3400,
+ "training_settings": {
+  "steps": 10000,
+  "minutes": 8.5,
+  "batch": 8,
+  "lr": 0.0002,
+  "warmup": 5,
+  "schedule": "time",
+  "balance_weight": 0.01,
+  "train_layers": 0,
+  "seed": 0
+ },
+ "log": [
+  {
+   "step": 1,
+   "loss": 1.9317,
+   "seconds": 10.0,
+   "tokens": 628,
+   "lr": 4e-05
+  },
+  {
+   "step": 2,
+   "loss": 1.4149,
+   "seconds": 9.27,
+   "tokens": 626,
+   "lr": 8e-05
+  },
+  {
+   "step": 3,
+   "loss": 0.8097,
+   "seconds": 8.79,
+   "tokens": 665,
+   "lr": 0.00012
+  },
+  {
+   "step": 4,
+   "loss": 0.254,
+   "seconds": 8.64,
+   "tokens": 640,
+   "lr": 0.00016
+  },
+  {
+   "step": 5,
+   "loss": 0.1111,
+   "seconds": 8.39,
+   "tokens": 614,
+   "lr": 0.0002
+  },
+  {
+   "step": 6,
+   "loss": 0.3074,
+   "seconds": 7.95,
+   "tokens": 624,
+   "lr": 0.0001840831815927059
+  },
+  {
+   "step": 7,
+   "loss": 0.1954,
+   "seconds": 7.94,
+   "tokens": 627,
+   "lr": 0.00018127685209611767
+  },
+  {
+   "step": 8,
+   "loss": 0.2821,
+   "seconds": 7.78,
+   "tokens": 625,
+   "lr": 0.00017847379090858825
+  },
+  {
+   "step": 9,
+   "loss": 0.1026,
+   "seconds": 8.66,
+   "tokens": 610,
+   "lr": 0.00017572644951094118
+  },
+  {
+   "step": 10,
+   "loss": 0.0769,
+   "seconds": 8.39,
+   "tokens": 614,
+   "lr": 0.000172671393524
+  },
+  {
+   "step": 11,
+   "loss": 0.0647,
+   "seconds": 8.2,
+   "tokens": 626,
+   "lr": 0.00016971081927905882
+  },
+  {
+   "step": 12,
+   "loss": 0.068,
+   "seconds": 8.15,
+   "tokens": 616,
+   "lr": 0.00016681521521458824
+  },
+  {
+   "step": 13,
+   "loss": 0.1022,
+   "seconds": 8.36,
+   "tokens": 635,
+   "lr": 0.00016393920930305884
+  },
+  {
+   "step": 14,
+   "loss": 0.0656,
+   "seconds": 7.78,
+   "tokens": 624,
+   "lr": 0.00016098668445376472
+  },
+  {
+   "step": 15,
+   "loss": 0.0785,
+   "seconds": 7.97,
+   "tokens": 651,
+   "lr": 0.00015823932974952943
+  },
+  {
+   "step": 16,
+   "loss": 0.0579,
+   "seconds": 8.52,
+   "tokens": 652,
+   "lr": 0.00015542703383
+  },
+  {
+   "step": 17,
+   "loss": 0.0581,
+   "seconds": 8.8,
+   "tokens": 619,
+   "lr": 0.00015241878104635295
+  },
+  {
+   "step": 18,
+   "loss": 0.0394,
+   "seconds": 7.97,
+   "tokens": 626,
+   "lr": 0.00014931433965200002
+  },
+  {
+   "step": 19,
+   "loss": 0.1139,
+   "seconds": 8.67,
+   "tokens": 649,
+   "lr": 0.00014650215730329413
+  },
+  {
+   "step": 20,
+   "loss": 0.0459,
+   "seconds": 8.38,
+   "tokens": 644,
+   "lr": 0.00014344142391447057
+  },
+  {
+   "step": 21,
+   "loss": 0.0569,
+   "seconds": 7.9,
+   "tokens": 627,
+   "lr": 0.00014048192429776474
+  },
+  {
+   "step": 22,
+   "loss": 0.0508,
+   "seconds": 7.82,
+   "tokens": 627,
+   "lr": 0.00013769318373270587
+  },
+  {
+   "step": 23,
+   "loss": 0.0188,
+   "seconds": 7.94,
+   "tokens": 632,
+   "lr": 0.00013493334364999998
+  },
+  {
+   "step": 24,
+   "loss": 0.0323,
+   "seconds": 9.13,
+   "tokens": 641,
+   "lr": 0.0001321299492337647
+  },
+  {
+   "step": 25,
+   "loss": 0.0301,
+   "seconds": 8.33,
+   "tokens": 638,
+   "lr": 0.0001289075654190588
+  },
+  {
+   "step": 26,
+   "loss": 0.028,
+   "seconds": 8.03,
+   "tokens": 621,
+   "lr": 0.00012596767055070589
+  },
+  {
+   "step": 27,
+   "loss": 0.0276,
+   "seconds": 8.4,
+   "tokens": 643,
+   "lr": 0.00012313448539894118
+  },
+  {
+   "step": 28,
+   "loss": 0.0198,
+   "seconds": 7.65,
+   "tokens": 607,
+   "lr": 0.00012017022644247058
+  },
+  {
+   "step": 29,
+   "loss": 0.0382,
+   "seconds": 7.83,
+   "tokens": 648,
+   "lr": 0.00011746883691058826
+  },
+  {
+   "step": 30,
+   "loss": 0.0156,
+   "seconds": 7.62,
+   "tokens": 632,
+   "lr": 0.00011470421371858824
+  },
+  {
+   "step": 31,
+   "loss": 0.021,
+   "seconds": 8.63,
+   "tokens": 633,
+   "lr": 0.000112016263766
+  },
+  {
+   "step": 32,
+   "loss": 0.0274,
+   "seconds": 8.78,
+   "tokens": 638,
+   "lr": 0.00010896904496988236
+  },
+  {
+   "step": 33,
+   "loss": 0.0322,
+   "seconds": 7.97,
+   "tokens": 635,
+   "lr": 0.00010587167159529414
+  },
+  {
+   "step": 34,
+   "loss": 0.0228,
+   "seconds": 8.37,
+   "tokens": 649,
+   "lr": 0.00010305705070541177
+  },
+  {
+   "step": 35,
+   "loss": 0.0332,
+   "seconds": 8.62,
+   "tokens": 652,
+   "lr": 0.00010010399798811764
+  },
+  {
+   "step": 36,
+   "loss": 0.0144,
+   "seconds": 7.76,
+   "tokens": 630,
+   "lr": 9.706300995799999e-05
+  },
+  {
+   "step": 37,
+   "loss": 0.0519,
+   "seconds": 7.75,
+   "tokens": 645,
+   "lr": 9.432245533717647e-05
+  },
+  {
+   "step": 38,
+   "loss": 0.0544,
+   "seconds": 8.08,
+   "tokens": 629,
+   "lr": 9.158564191964707e-05
+  },
+  {
+   "step": 39,
+   "loss": 0.0076,
+   "seconds": 8.82,
+   "tokens": 631,
+   "lr": 8.87341804484706e-05
+  },
+  {
+   "step": 40,
+   "loss": 0.0155,
+   "seconds": 8.2,
+   "tokens": 639,
+   "lr": 8.562220312011764e-05
+  },
+  {
+   "step": 41,
+   "loss": 0.0028,
+   "seconds": 8.08,
+   "tokens": 626,
+   "lr": 8.272673462670588e-05
+  },
+  {
+   "step": 42,
+   "loss": 0.0078,
+   "seconds": 8.43,
+   "tokens": 636,
+   "lr": 7.987443200141178e-05
+  },
+  {
+   "step": 43,
+   "loss": 0.0205,
+   "seconds": 7.87,
+   "tokens": 619,
+   "lr": 7.689938815082352e-05
+  },
+  {
+   "step": 44,
+   "loss": 0.0031,
+   "seconds": 7.83,
+   "tokens": 643,
+   "lr": 7.412268763611765e-05
+  },
+  {
+   "step": 45,
+   "loss": 0.011,
+   "seconds": 7.54,
+   "tokens": 623,
+   "lr": 7.135946817305883e-05
+  },
+  {
+   "step": 46,
+   "loss": 0.0105,
+   "seconds": 8.9,
+   "tokens": 630,
+   "lr": 6.869639528070588e-05
+  },
+  {
+   "step": 47,
+   "loss": 0.0105,
+   "seconds": 8.57,
+   "tokens": 640,
+   "lr": 6.555509915423528e-05
+  },
+  {
+   "step": 48,
+   "loss": 0.0125,
+   "seconds": 7.81,
+   "tokens": 616,
+   "lr": 6.252888992811766e-05
+  },
+  {
+   "step": 49,
+   "loss": 0.0216,
+   "seconds": 8.18,
+   "tokens": 630,
+   "lr": 5.9771358723058834e-05
+  },
+  {
+   "step": 50,
+   "loss": 0.002,
+   "seconds": 8.43,
+   "tokens": 639,
+   "lr": 5.6885166469294114e-05
+  },
+  {
+   "step": 51,
+   "loss": 0.0309,
+   "seconds": 7.69,
+   "tokens": 627,
+   "lr": 5.390838338247057e-05
+  },
+  {
+   "step": 52,
+   "loss": 0.0015,
+   "seconds": 7.74,
+   "tokens": 636,
+   "lr": 5.119338918411765e-05
+  },
+  {
+   "step": 53,
+   "loss": 0.0051,
+   "seconds": 8.73,
+   "tokens": 666,
+   "lr": 4.8460121824117634e-05
+  },
+  {
+   "step": 54,
+   "loss": 0.0076,
+   "seconds": 9.38,
+   "tokens": 633,
+   "lr": 4.537960385705882e-05
+  },
+  {
+   "step": 55,
+   "loss": 0.0014,
+   "seconds": 8.05,
+   "tokens": 639,
+   "lr": 4.2068267417882344e-05
+  },
+  {
+   "step": 56,
+   "loss": 0.0016,
+   "seconds": 8.49,
+   "tokens": 637,
+   "lr": 3.9227415331294106e-05
+  },
+  {
+   "step": 57,
+   "loss": 0.0019,
+   "seconds": 8.61,
+   "tokens": 641,
+   "lr": 3.623175151470588e-05
+  },
+  {
+   "step": 58,
+   "loss": 0.0008,
+   "seconds": 8.24,
+   "tokens": 641,
+   "lr": 3.319173196011765e-05
+  },
+  {
+   "step": 59,
+   "loss": 0.027,
+   "seconds": 8.1,
+   "tokens": 647,
+   "lr": 3.0283219637176462e-05
+  },
+  {
+   "step": 60,
+   "loss": 0.0017,
+   "seconds": 8.39,
+   "tokens": 639,
+   "lr": 2.7423373333647062e-05
+  },
+  {
+   "step": 61,
+   "loss": 0.0088,
+   "seconds": 9.06,
+   "tokens": 617,
+   "lr": 2.4460427812823517e-05
+  }
+ ],
+ "settings": {
+  "data": "data",
+  "extra": [
+   "gemini/gemini_train.jsonl"
+  ],
+  "out": "model_moe_java",
+  "model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "arch": "moe",
+  "loops": 2,
+  "loop_start": null,
+  "experts": 4,
+  "topk": 2,
+  "moe_every": 2,
+  "balance": 0.01,
+  "steps": 10000,
+  "minutes": 8.5,
+  "batch": 8,
+  "lr": 0.0002,
+  "warmup": 5,
+  "schedule": "time",
+  "train_layers": 0,
+  "threads": 8,
+  "seed": 0,
+  "speedtest": 0
+ },
+ "implementation": "java"
+}

@@ -44,6 +44,9 @@ public final class Results {
         NOTES.put("dense_c3", "comparison 3 (NumPy, no PyTorch): dense");
         NOTES.put("loop_c3", "comparison 3 (NumPy, no PyTorch): gated looped design");
         NOTES.put("moe_c3", "comparison 3 (NumPy, no PyTorch): mixture of experts");
+        NOTES.put("dense_java", "comparison 3 in Java (the java/ folder): dense");
+        NOTES.put("loop_java", "comparison 3 in Java (the java/ folder): gated looped design");
+        NOTES.put("moe_java", "comparison 3 in Java (the java/ folder): mixture of experts");
         NOTES.put("check_same_steps", "check: NumPy with exactly the 139 steps and learning rates of dense_c2");
         NOTES.put("check_same_steps_pytorch", "check: PyTorch with the same 139 steps (version 0.2 before NumPy)");
         NOTES.put("check_nudge_1", "check: NumPy, same steps, start weights changed by 1 part in 10,000");

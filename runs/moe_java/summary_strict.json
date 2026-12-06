@@ -1,0 +1,45 @@
+{
+ "rescored_from": "runs/moe_java",
+ "gemini_test": {
+  "rows": 200,
+  "exact": 0.905,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 0.985,
+   "day": 1.0,
+   "time": 0.92,
+   "place": 1.0,
+   "urgent": 1.0
+  }
+ },
+ "test_new": {
+  "rows": 200,
+  "exact": 0.895,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 0.995,
+   "day": 1.0,
+   "time": 0.93,
+   "place": 0.965,
+   "urgent": 1.0
+  }
+ },
+ "test_same": {
+  "rows": 200,
+  "exact": 0.925,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 0.995,
+   "day": 1.0,
+   "time": 0.93,
+   "place": 1.0,
+   "urgent": 1.0
+  }
+ }
+}
