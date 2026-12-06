@@ -119,6 +119,9 @@ The share of test messages where the whole JSON answer is exactly right, 200 mes
 | dense_c2 | comparison 2 (fixed code): dense | dense | 3,000 code-written + 400 Gemini-written | 1,112 | 8.5 min | 99.0% | 95.5% | 95.5% |
 | loop_v2 | comparison 2 (fixed code): gated looped design | loop v2 (gated) | 3,000 code-written + 400 Gemini-written | 712 | 8.4 min | 96.5% | 93.0% | 96.0% |
 | moe_c2 | comparison 2 (fixed code): mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 776 | 8.5 min | 97.0% | 83.5% | 95.5% |
+| dense_c3 | comparison 3 (NumPy, no PyTorch): dense | dense | 3,000 code-written + 400 Gemini-written | 744 | 8.5 min | 95.0% | 84.5% | 98.0% |
+| loop_c3 | comparison 3 (NumPy, no PyTorch): gated looped design | loop v2 (gated) | 3,000 code-written + 400 Gemini-written | 544 | 8.5 min | 94.5% | 91.5% | 94.5% |
+| moe_c3 | comparison 3 (NumPy, no PyTorch): mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 584 | 8.5 min | 95.0% | 74.0% | 90.5% |
 <!-- results:end -->
 
 - All runs trained on the same server: 8 ARM cores (AWS t4g.2xlarge), no GPU

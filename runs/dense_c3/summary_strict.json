@@ -1,0 +1,45 @@
+{
+ "rescored_from": "runs/dense_c3",
+ "gemini_test": {
+  "rows": 200,
+  "exact": 0.98,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 1.0,
+   "day": 1.0,
+   "time": 0.98,
+   "place": 1.0,
+   "urgent": 1.0
+  }
+ },
+ "test_new": {
+  "rows": 200,
+  "exact": 0.845,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 0.975,
+   "day": 1.0,
+   "time": 0.975,
+   "place": 0.875,
+   "urgent": 1.0
+  }
+ },
+ "test_same": {
+  "rows": 200,
+  "exact": 0.95,
+  "valid_json": 0.995,
+  "fields": {
+   "action": 0.995,
+   "item": 0.995,
+   "quantity": 0.97,
+   "day": 0.995,
+   "time": 0.975,
+   "place": 0.995,
+   "urgent": 0.995
+  }
+ }
+}

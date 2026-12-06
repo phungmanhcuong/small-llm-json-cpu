@@ -28,6 +28,15 @@ library, and lessons with diagrams.
   - the tokenizer gives the same token numbers as Hugging Face's on 132 tricky texts, 200 full prompts,
     all 4,000 messages, and 20,000 random messy texts;
   - scoring every saved run again gives byte-identical score files.
+- **The release models give the same answers.** Loaded by the NumPy code, the three v0.1.0 models wrote the
+  recorded answer to all 1,800 test messages, in 815 seconds (808 with PyTorch).
+- **Comparison 3: slower training.** The three kinds trained again on the NumPy code, with the settings of
+  comparison 2. A step takes 1.3 to 1.5 times as long (dense 5.46<!--dense_c3/sec_per_step--> s instead of
+  3.66<!--dense_c2/sec_per_step--> s), so in 8.5 minutes each kind sees fewer examples, and the scores on new
+  patterns fell: dense 84.5%<!--dense_c3/test_new--> (was 95.5%<!--dense_c2/test_new-->), gated looped
+  91.5%<!--loop_c3/test_new--> (was 93.0%<!--loop_v2/test_new-->), mixture of experts
+  74.0%<!--moe_c3/test_new--> (was 83.5%<!--moe_c2/test_new-->). See lesson 8, section 9. To make it faster,
+  AdamW and gradient clipping run on all cores, and each weight table does one big matrix multiplication.
 - **Found on the way.**
   - `transformers` 5 skips the tokenizer file's "split every digit" step. It makes no difference on this
     project's messages; our tokenizer follows the file.

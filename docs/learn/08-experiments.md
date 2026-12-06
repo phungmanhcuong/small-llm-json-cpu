@@ -20,11 +20,15 @@ with care. All the runs at a glance (the same table as in the README, built from
 | dense_c2 | comparison 2 (fixed code): dense | dense | 3,000 code-written + 400 Gemini-written | 1,112 | 8.5 min | 99.0% | 95.5% | 95.5% |
 | loop_v2 | comparison 2 (fixed code): gated looped design | loop v2 (gated) | 3,000 code-written + 400 Gemini-written | 712 | 8.4 min | 96.5% | 93.0% | 96.0% |
 | moe_c2 | comparison 2 (fixed code): mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 776 | 8.5 min | 97.0% | 83.5% | 95.5% |
+| dense_c3 | comparison 3 (NumPy, no PyTorch): dense | dense | 3,000 code-written + 400 Gemini-written | 744 | 8.5 min | 95.0% | 84.5% | 98.0% |
+| loop_c3 | comparison 3 (NumPy, no PyTorch): gated looped design | loop v2 (gated) | 3,000 code-written + 400 Gemini-written | 544 | 8.5 min | 94.5% | 91.5% | 94.5% |
+| moe_c3 | comparison 3 (NumPy, no PyTorch): mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 584 | 8.5 min | 95.0% | 74.0% | 90.5% |
 <!-- results:end -->
 
 Two rows are not a clean test of one change. Between runs, several things changed at once: the code-written
 data (version 1 or 2), whether the 400 Gemini messages were added, how many examples the run saw, how far
-the learning rate had fallen when it stopped, and, for comparison 2, the code. And each run used one seed.
+the learning rate had fallen when it stopped, and, for comparisons 2 and 3, the code. And each run used one
+seed.
 
 Each test file has 200 messages, so one message is worth 0.5 percentage points. For example, `dense_c2` got
 95.5%<!--dense_c2/gemini_test--> of the Gemini-written messages right and `loop_v2` got
@@ -154,6 +158,28 @@ A 6-step speed test said 3.39<!--speed_c1/dense/speed--> seconds per step for de
 4.33<!--speed_c1/loop/speed--> seconds; the real run averaged 3.70<!--loop_v1/sec_per_step-->. Planning
 the number of steps from such a test gave unequal training times. The fix was to let the learning rate
 fall with the clock instead (`--schedule time`), so every kind trains for the same minutes.
+
+## 9. Without PyTorch: the same answers, but slower training
+
+Version 0.2 dropped PyTorch: the math is written in this repo, on NumPy ([lesson 5](05-training.md)). Two
+checks on the training server:
+
+- **The same answers.** The three release models were trained with PyTorch. Loaded by the NumPy code, they
+  wrote the recorded answer to all 1,800 test messages, and took 815 seconds instead of 808.
+- **Slower training.** Comparison 3 trained the three kinds again, with the settings of comparison 2: the same
+  data, the same examples in the same order, and 8.5 minutes each. But each step took longer, so each run
+  stopped earlier:
+
+| Kind | Seconds per step: PyTorch, NumPy | Examples seen: PyTorch, NumPy | Right on new patterns: PyTorch, NumPy |
+|---|---|---|---|
+| dense | 3.66<!--dense_c2/sec_per_step-->, 5.46<!--dense_c3/sec_per_step--> | 1,112<!--dense_c2/examples-->, 744<!--dense_c3/examples--> | 95.5%<!--dense_c2/test_new-->, 84.5%<!--dense_c3/test_new--> |
+| gated looped | 5.69<!--loop_v2/sec_per_step-->, 7.54<!--loop_c3/sec_per_step--> | 712<!--loop_v2/examples-->, 544<!--loop_c3/examples--> | 93.0%<!--loop_v2/test_new-->, 91.5%<!--loop_c3/test_new--> |
+| mixture of experts | 5.26<!--moe_c2/sec_per_step-->, 6.96<!--moe_c3/sec_per_step--> | 776<!--moe_c2/examples-->, 584<!--moe_c3/examples--> | 83.5%<!--moe_c2/test_new-->, 74.0%<!--moe_c3/test_new--> |
+
+The learning rate falls with the clock (`--schedule time`), so the NumPy runs did not just stop earlier: their
+rate also fell faster per step. At step 93, the PyTorch dense run was still at 41% of the peak rate; the NumPy
+run ended there, at 13%. With fewer and smaller steps, dense and the mixture of experts got clearly fewer new
+patterns right; the looped model held up. One run each, so part of these gaps may be chance.
 
 ## What these lessons cannot show
 

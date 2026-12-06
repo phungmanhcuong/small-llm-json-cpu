@@ -181,14 +181,15 @@ holds almost no new weights but does the most work for each token.
 
 Seconds per training step of 8 messages: the 6-step speed test before comparison 1
 ([`runs/speed_tests_c1.txt`](../../runs/speed_tests_c1.txt)), and the real average of each run (from its
-`run.json`). These runs used version 0.1 of the code, which ran on PyTorch:
+`run.json`). Comparisons 1 and 2 ran on version 0.1 of the code, which used PyTorch; comparison 3 ran on
+version 0.2, which uses NumPy only:
 
-| Kind | Weights | Speed test | Comparison 1 | Comparison 2 |
-|---|---|---|---|---|
-| dense | 134,515,008<!--speed_c1/dense/weights--> | 3.39<!--speed_c1/dense/speed--> s | 3.94<!--dense_c1/sec_per_step--> s | 3.66<!--dense_c2/sec_per_step--> s |
-| first looped design | 81,413,568<!--speed_c1/loop/weights--> | 4.33<!--speed_c1/loop/speed--> s | 3.70<!--loop_v1/sec_per_step--> s | - |
-| gated looped design | 134,515,023<!--loop_v2/weights--> | - | - | 5.69<!--loop_v2/sec_per_step--> s |
-| mixture of experts | 253,988,928<!--speed_c1/moe/weights--> | 6.92<!--speed_c1/moe/speed--> s | 7.74<!--moe_c1/sec_per_step--> s | 5.26<!--moe_c2/sec_per_step--> s |
+| Kind | Weights | Speed test | Comparison 1 | Comparison 2 | Comparison 3 (NumPy) |
+|---|---|---|---|---|---|
+| dense | 134,515,008<!--speed_c1/dense/weights--> | 3.39<!--speed_c1/dense/speed--> s | 3.94<!--dense_c1/sec_per_step--> s | 3.66<!--dense_c2/sec_per_step--> s | 5.46<!--dense_c3/sec_per_step--> s |
+| first looped design | 81,413,568<!--speed_c1/loop/weights--> | 4.33<!--speed_c1/loop/speed--> s | 3.70<!--loop_v1/sec_per_step--> s | - | - |
+| gated looped design | 134,515,023<!--loop_v2/weights--> | - | - | 5.69<!--loop_v2/sec_per_step--> s | 7.54<!--loop_c3/sec_per_step--> s |
+| mixture of experts | 253,988,928<!--speed_c1/moe/weights--> | 6.92<!--speed_c1/moe/speed--> s | 7.74<!--moe_c1/sec_per_step--> s | 5.26<!--moe_c2/sec_per_step--> s | 6.96<!--moe_c3/sec_per_step--> s |
 
 - **A 6-step speed test is only a rough guide.** It read low for dense and the mixture of experts, and high
   for the first looped design. So comparison 2 gives every kind the same minutes with `--schedule time`,
@@ -196,6 +197,9 @@ Seconds per training step of 8 messages: the 6-step speed test before comparison
 - **Comparison 2 runs faster** because of two review fixes: no generation cache during training (all
   kinds), and padding that skips the experts (mixture of experts only).
 - **The gated looped model is slower per step than dense,** because it runs 45 layer passes instead of 30.
+- **Comparison 3 is 1.3 to 1.5 times slower than comparison 2.** NumPy does the big matrix multiplications
+  on all 8 cores, as PyTorch did, but its number-by-number math (SiLU, softmax, the norms) runs on one core.
+  That is the most likely reason; [lesson 8](08-experiments.md) shows what it cost.
 
 ## Try it
 

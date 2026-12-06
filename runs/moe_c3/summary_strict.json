@@ -1,0 +1,45 @@
+{
+ "rescored_from": "runs/moe_c3",
+ "gemini_test": {
+  "rows": 200,
+  "exact": 0.905,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 1.0,
+   "day": 1.0,
+   "time": 0.905,
+   "place": 1.0,
+   "urgent": 1.0
+  }
+ },
+ "test_new": {
+  "rows": 200,
+  "exact": 0.74,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 1.0,
+   "day": 1.0,
+   "time": 0.93,
+   "place": 0.8,
+   "urgent": 1.0
+  }
+ },
+ "test_same": {
+  "rows": 200,
+  "exact": 0.95,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 1.0,
+   "day": 1.0,
+   "time": 0.95,
+   "place": 1.0,
+   "urgent": 1.0
+  }
+ }
+}
