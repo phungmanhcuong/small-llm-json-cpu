@@ -7,7 +7,7 @@ most is in brackets.
 |---|---|
 | **AdamW** | The optimizer used here. It moves each weight by an amount that adapts to how that weight's gradient has behaved over recent steps. [5] |
 | **attention** | The part of a layer where tokens share information: each token mixes the values of itself and the earlier tokens, weighted by how well its query matches their keys. [4] |
-| **backward pass** | The computation that finds, for every weight, the gradient of the loss. PyTorch does it with `loss.backward()`. [5] |
+| **backward pass** | The computation that finds, for every weight, the gradient of the loss: `loss.backward()`, in `smalljson/engine/tensor.py`. [5] |
 | **batch** | The group of examples used in one training step (8 here), or of messages answered at once in testing (32 here). [5, 6] |
 | **bfloat16** | A 16-bit number format. The release stores weights in it to halve the download; they are turned back into 32-bit numbers when loaded. |
 | **BPE (byte pair encoding)** | The tokenizer's method: start with single bytes, then join neighbouring pairs in the order of a learned merge list. [3] |
@@ -24,6 +24,7 @@ most is in brackets.
 | **fixture** | A file that tests compare against, recorded once from a trusted source. See `tests/fixtures/`. |
 | **gate** | In the looped model, one learned number per extra pass that sets how much that pass counts. It starts at 0. [7] |
 | **gradient** | For each weight, the direction and size of the change that would make the loss grow fastest. Training moves the other way. [5] |
+| **gradient check** | Testing a gradient formula by measuring: nudge one input a tiny bit up and down, and see how much the result changes per unit of nudge. The two must agree. [5] |
 | **greedy decoding** | Writing an answer by always taking the token with the highest score. No randomness. [6] |
 | **head** | One of the copies of attention that run side by side (9 query heads here). [4] |
 | **hidden state** | The list of numbers that stands for one token inside the model (576 here). [4] |
@@ -37,6 +38,7 @@ most is in brackets.
 | **mask** | A table of yes/no values that says which tokens may look at which. It hides padding and later tokens. [6] |
 | **merge list** | The ordered list of token pairs that BPE joins. [3] |
 | **mixture of experts (MoE)** | A model where a router sends each token to only some of several expert copies. [7] |
+| **NumPy** | The one library this project uses. It holds numbers in arrays and does math on whole arrays at once, such as multiplying two tables. |
 | **optimizer** | The rule that turns gradients into weight changes (AdamW here). [5] |
 | **overfitting, memorising** | Learning the training examples so closely that new examples go wrong, such as copying a training place name instead of the message's. [8] |
 | **padding** | Filler tokens that make the texts in a batch the same length. They are masked or never seen. [5, 6] |
@@ -54,7 +56,7 @@ most is in brackets.
 | **special token** | A token with a job in the chat format, such as `<|im_end|>`, which ends a turn. [3] |
 | **step** | One update of the weights: one batch, one loss, one backward pass, one optimizer move. [5] |
 | **SwiGLU** | The design of the feed-forward part: one widened copy gates another (with the SiLU function), then the result is narrowed. [4] |
-| **tensor** | PyTorch's name for a table of numbers with any number of dimensions. |
+| **tensor** | A table of numbers with any number of dimensions. In this project a `Tensor` also remembers how it was made, so that gradients can flow back through it. [5] |
 | **tied weights** | The output layer reuses the embedding table instead of having its own. [4] |
 | **token** | A small piece of text (a word, part of a word, or a byte) with its own number. [3] |
 | **tokenizer** | The code that turns text into token numbers and back. [3] |

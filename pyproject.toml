@@ -1,15 +1,14 @@
-# Settings for the two development tools. The project itself needs only PyTorch: see dependencies.txt.
+# Settings for the two development tools. The project itself needs only NumPy: see dependencies.txt.
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-filterwarnings = ["ignore:Failed to initialize NumPy"]  # see smalljson/__init__.py
 
 [tool.ruff]
 line-length = 120
 
 [tool.ruff.lint.isort]
-known-first-party = ["smalljson"]  # also smalljson.kinds, which the PyTorch recorder (run on an old commit) imports
+known-first-party = ["smalljson"]  # also smalljson.kinds: the PyTorch recorder runs on an old commit that had it
 
 [tool.ruff.lint.per-file-ignores]
 # These two scripts set the number of threads before they import NumPy (smalljson.use_threads), so some

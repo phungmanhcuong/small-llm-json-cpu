@@ -8,18 +8,16 @@ jobs:
       matrix:
         include:  # the oldest setup the project supports, and the newest
           - python: "3.10"
-            torch: "torch==2.4.1"
+            numpy: "numpy==1.22.4"
           - python: "3.12"
-            torch: "torch"
+            numpy: "numpy"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - name: Install PyTorch (CPU build), NumPy (for the new engine, while PyTorch is being replaced), and the two test tools
-        run: |
-          pip install "${{ matrix.torch }}" --index-url https://download.pytorch.org/whl/cpu
-          pip install numpy pytest ruff
+      - name: Install NumPy (the one library the project needs) and the two test tools
+        run: pip install "${{ matrix.numpy }}" pytest ruff
       - name: List what got installed
         run: pip list
       - name: Lint

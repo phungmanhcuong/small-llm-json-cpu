@@ -1,9 +1,8 @@
 # The one library this project needs. Install it with:  pip install -r dependencies.txt
 #
-# Tested with torch 2.15.0 (Python 3.12, macOS and Linux) and with torch 2.4.1 (Python 3.10), the oldest version
-# the tests run on. On Linux, the CPU-only build is a much smaller download:
-#     pip install -r dependencies.txt --index-url https://download.pytorch.org/whl/cpu
-#
-# Everything else is written in this repo with plain Python: the model, the tokenizer, the weight-file reader
+# NumPy holds numbers in arrays and multiplies big tables of them quickly. Everything else is written in this repo
+# with plain Python: the model, the math that trains it (gradients, AdamW), the tokenizer, the weight-file reader
 # and the downloader. To run the tests as well:  pip install pytest ruff
-torch>=2.4.1
+#
+# Tested with NumPy 2.5.5 (Python 3.12) and with NumPy 1.22.4 (Python 3.10), the oldest version the tests run on.
+numpy>=1.22.4

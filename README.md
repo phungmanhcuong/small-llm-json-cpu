@@ -8,7 +8,9 @@ A worked example for learning how fine-tuning works. A small ready-made language
 with no GPU.
 
 - **Every part is in this repo, in plain Python.** The model, the tokenizer, the training loop and the
-  tests are written out in readable classes. The only library is PyTorch ([`dependencies.txt`](dependencies.txt)).
+  tests are written out in readable classes. The only library is NumPy ([`dependencies.txt`](dependencies.txt)):
+  even the math that trains the model (the gradients and the optimizer) is written here, in
+  [`smalljson/engine/`](smalljson/engine/).
 - **Every number comes from the evidence.** The scores on this page come from the files in
   [`runs/`](runs/), and a test fails if the page and the files disagree.
 
@@ -139,7 +141,7 @@ You need Python 3.10 or newer and about 2 GB of free disk space. No GPU is neede
 The models are in [release v0.1.0](https://github.com/phungmanhcuong/small-llm-json-cpu/releases/tag/v0.1.0):
 one of each kind, with the scores of the exact files you download.
 
-**1. Get the code and install PyTorch**
+**1. Get the code and install NumPy**
 
 ```bash
 git clone https://github.com/phungmanhcuong/small-llm-json-cpu.git
@@ -147,9 +149,6 @@ cd small-llm-json-cpu
 python3 -m venv .venv
 .venv/bin/pip install -r dependencies.txt
 ```
-
-On Linux, add `--index-url https://download.pytorch.org/whl/cpu` to the last line for a much smaller
-download (PyTorch without GPU support).
 
 **2. Download a model from the latest release and check it**
 
@@ -227,7 +226,7 @@ its answers without any randomness. Every answer it gave is in `my_results/predi
 | [`runs/`](runs/) | the evidence behind every number |
 | [`docs/`](docs/) | the lessons, the glossary and the code tour |
 | [`tests/`](tests/) | the tests, run on every push; no download needed |
-| [`dependencies.txt`](dependencies.txt) | the one library the project needs: PyTorch |
+| [`dependencies.txt`](dependencies.txt) | the one library the project needs: NumPy |
 
 ## Limits
 

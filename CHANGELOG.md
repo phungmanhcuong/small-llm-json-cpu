@@ -2,36 +2,46 @@
 
 ## 0.2.0 (6 December 2026)
 
-The same results, rebuilt for learning: readable classes, PyTorch as the only library, and lessons with
-diagrams.
+The same project, rebuilt for learning: readable classes, one folder per kind of model, NumPy as the only
+library, and lessons with diagrams.
 
-- **One library.** [`dependencies.txt`](dependencies.txt) lists only PyTorch. A fresh install now has 10
-  packages instead of 40. The model, the tokenizer, the weight-file reader and the downloader are written in
-  this repo, so every part can be read.
+- **No PyTorch.** [`dependencies.txt`](dependencies.txt) lists only NumPy, so a fresh install has 2 packages
+  (NumPy and pip): 10 with PyTorch, 40 in version 0.1. What PyTorch did is written in
+  [`smalljson/engine/`](smalljson/engine/): numbers that remember how they were made (so `backward()` can find
+  every gradient), the model's operations with their gradient formulas, weight tables, AdamW, gradient
+  clipping, and 16-bit weights.
+- **One folder per kind of model.** In [`smalljson/architectures/`](smalljson/architectures/), `common/` holds
+  the transformer that all three kinds share, and `dense/`, `looped/` and `moe/` hold one kind each.
 - **Classes, one job each.** The code moved into the `smalljson/` package; see the
   [code tour](docs/code-tour.md). The scripts keep their names and options.
-- **Proof that nothing changed.** Recorded before the change, checked after it:
+- **Proof that the engine computes what PyTorch did.** Recorded with PyTorch before it was removed
+  ([`tests/fixtures/torch_reference/`](tests/fixtures/torch_reference/)), checked after:
+  - every operation's gradient formula agrees with the measured change (nudge an input, watch the result);
+  - on the tiny test model, one training batch gives PyTorch's losses (to 6 digits) and its gradients (to
+    within 0.0002 of each table's largest number), for all three kinds; after two AdamW steps, at least 99 in
+    100 weights agree to within 0.0001;
+  - the tiny model's scores differ from Hugging Face's by less than 0.0001, and it writes the same answers;
+  - rounding to 16 bits gives PyTorch's exact bits for 2,016 numbers.
+- **Proof that nothing else changed.** Recorded before the change, checked after it:
   - the data files and the Gemini prompts have the same bytes;
   - the Gemini checker gives the same verdict on all 1,200 cases;
   - the tokenizer gives the same token numbers as Hugging Face's on 132 tricky texts, 200 full prompts,
     all 4,000 messages, and 20,000 random messy texts;
-  - the model gives the same scores as Hugging Face's: the largest difference is 0.0, on a tiny model and
-    on the real SmolLM2;
-  - the three release models give the recorded answer to all 1,800 test messages (600 each);
   - scoring every saved run again gives byte-identical score files.
 - **Found on the way.**
   - `transformers` 5 skips the tokenizer file's "split every digit" step. It makes no difference on this
     project's messages; our tokenizer follows the file.
   - The docs said the Gemini checker rejected "all 600" wrong pairs. There were 599: the shuffle gave one
     message its own answer back. The checker rejected all 599.
+  - NumPy 2 turns 32-bit numbers times one 64-bit NumPy number into 64-bit numbers. One such number in
+    attention made the whole model run in 64 bits. NumPy 1 turns one unsigned 64-bit number plus a plain
+    Python number into a float, which broke rounding a single number to 16 bits. Tests now catch both.
 - **Lessons.** Nine lessons in [docs/learn/](docs/learn/) with diagrams, examples that the tests run, and
   questions; a [glossary](docs/glossary.md); a [code tour](docs/code-tour.md). The README has a picture of
-  the whole project and a learning path.
+  the whole project and a learning path. Lesson 5 shows how gradients are worked out, and how to check one.
 - **Charts.** `make_results.py` also draws the loss and learning-rate charts of comparison 2 from `runs/`.
-- **Speed.** Writing answers runs at about the same speed as before: 3% slower in total over the 1,800
-  test messages on the training server.
-- **Tests.** All tests are in `tests/`. CI runs them on the oldest supported setup (Python 3.10, PyTorch
-  2.4.1) and the newest, with PyTorch as the only library.
+- **Tests.** All tests are in `tests/`. CI runs them on the oldest supported setup (Python 3.10, NumPy
+  1.22.4) and the newest (Python 3.12, the newest NumPy), with NumPy as the only library.
 
 ## 0.1.0 (6 December 2026)
 
