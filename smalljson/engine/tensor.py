@@ -78,6 +78,10 @@ class Tensor:
         self.parents = ()
         self.pass_back = None  # given this tensor's gradient, returns one gradient (or None) per parent
 
+    # NumPy steps aside for a Tensor: in array * tensor, NumPy would otherwise turn the tensor into an array of
+    # little tensors. With this line, Python calls tensor.__rmul__ instead, and the gradient is kept.
+    __array_ufunc__ = None
+
     # ----- looking at a tensor
     shape = property(lambda self: self.data.shape)
     dtype = property(lambda self: self.data.dtype)
@@ -104,7 +108,11 @@ class Tensor:
         """Sends gradients from this tensor (usually a loss: one number) back to every tensor it came from.
         Each tensor that requires a gradient and was not made by an operation (a weight) collects its gradient
         in .grad, added to any gradient already there. The tensors in between pass their gradient on and keep
-        none, as in PyTorch."""
+        none, as in PyTorch.
+
+        Why the order matters: in w -> a -> loss and w -> b -> loss (w used twice), w must wait until both a and b
+        have passed their gradients back; `waiting` adds them up. The reverse of in_order() makes sure of that.
+        `waiting` is keyed by id(tensor): Tensors are not usable as dictionary keys, but each has its own id."""
         if not self.requires_grad:
             raise RuntimeError("backward() needs a tensor that leads back to weights; this one was made without "
                                "gradients (inside no_grad(), by detach(), or from plain numbers only)")
@@ -182,6 +190,9 @@ class Tensor:
 
     def __rtruediv__(self, other):
         return as_tensor(other) / self
+
+    def __rmatmul__(self, other):
+        return as_tensor(other) @ self
 
     def __matmul__(self, other):
         """Matrix multiply of the last two axes (any axes before them are batches). If y = a @ b, then the

@@ -121,7 +121,10 @@ def attention(q, k, v, mask=None):
         scores:  p * (grad of p - sum(grad of p * p))        (softmax)
         q:       grad of scores @ k / sqrt(d)
         k:       grad of scores.T @ q / sqrt(d)
-    The query heads of a group sit in one multiplication, so their key and value gradients add up in it."""
+    The query heads of a group sit in one multiplication, so their key and value gradients add up in it.
+
+    In SmolLM2: 9 query heads and 3 key/value heads, so group = 3. Queries (batch, 9, tokens, 64) become
+    (batch, 3, 3 * tokens, 64): in each group, head 1's tokens, then head 2's, then head 3's."""
     batch, heads, new, d = q.shape
     kv_heads, total = k.shape[1], k.shape[2]
     group = heads // kv_heads
@@ -134,19 +137,21 @@ def attention(q, k, v, mask=None):
         mask = np.tri(new, total, total - new, dtype=bool)  # each new token sees every earlier token, and itself
     elif np.ndim(mask) not in (2, 4):  # a (batch, new, total) mask would line up its rows with the heads instead
         raise ValueError("the mask must be (new tokens, all tokens) or (batch, 1, new tokens, all tokens)")
+    if not np.asarray(mask).any(-1).all():  # softmax over nothing is 0 / 0, and that NaN would reach every gradient
+        raise ValueError("every token must be allowed to look at one token at least, itself for example")
     # The rows of each group are head 1's tokens, then head 2's, then head 3's; so the mask, one row per token,
     # is repeated once per head of the group.
     scores = np.where(np.concatenate([mask] * group, axis=-2), scores, -np.inf)
     p = np.exp(scores - scores.max(-1, keepdims=True))
     p /= p.sum(-1, keepdims=True)
 
-    def pass_back(g):
-        g = g.reshape(batch, kv_heads, group * new, d)
-        gp = g @ v.data.swapaxes(-1, -2)
-        gscores = p * (gp - (gp * p).sum(-1, keepdims=True))
-        gq = (gscores @ k.data) * scale
-        gk = (gscores.swapaxes(-1, -2) @ queries) * scale
-        return gq.reshape(batch, heads, new, d), gk, p.swapaxes(-1, -2) @ g
+    def pass_back(g):  # shapes: rows = group * new, d = numbers per head
+        g = g.reshape(batch, kv_heads, group * new, d)  # (batch, kv heads, rows, d)
+        gp = g @ v.data.swapaxes(-1, -2)  # (batch, kv heads, rows, total)
+        gscores = p * (gp - (gp * p).sum(-1, keepdims=True))  # the same shape
+        gq = (gscores @ k.data) * scale  # (batch, kv heads, rows, d), then back to (batch, heads, new, d)
+        gk = (gscores.swapaxes(-1, -2) @ queries) * scale  # (batch, kv heads, total, d)
+        return gq.reshape(batch, heads, new, d), gk, p.swapaxes(-1, -2) @ g  # the last: v's, like k's
     return result((p @ v.data).reshape(batch, heads, new, d), (q, k, v), pass_back)
 
 

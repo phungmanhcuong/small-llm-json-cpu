@@ -23,6 +23,18 @@ from smalljson.evaluation import Evaluator, StrictScorer
 from smalljson.hub import BASE_MODEL, model_folder
 
 
+def output_folder(model, before, out=None):
+    """Where the answers and the summary go, unless --out says: a trained model's own folder; for the downloaded
+    model, results_before with --before (instructions and 2 worked examples) and results_base without, so that
+    neither run writes over the other. A --before run never writes into a model folder: it would replace the
+    trained model's answers."""
+    if out:
+        return Path(out)
+    if Path(model).is_dir() and not before:
+        return Path(model)
+    return Path("results_before" if before else "results_base")
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     cli.add_argument("--model", default=BASE_MODEL, help=f"a model folder, or {BASE_MODEL} (downloaded once)")
@@ -31,7 +43,7 @@ def main():
     cli.add_argument("--rescore", nargs="+", default=[], help="folders with predictions_*.jsonl to score again")
     cli.add_argument("--train", default="data/train.jsonl", help="where the 2 examples for --before come from")
     cli.add_argument("--out", default=None, help="folder for predictions and the summary (default: the model "
-                     "folder; results_before for --before or for the downloaded model)")
+                     "folder; for the downloaded model, results_before with --before and results_base without)")
     cli.add_argument("--batch", type=int, default=32)
     cli.add_argument("--threads", type=int, default=smalljson.DEFAULT_THREADS, help="CPU cores for the matrix "
                      "math. The script's first lines already used it, before NumPy loads (see smalljson.use_threads)")
@@ -54,10 +66,7 @@ def main():
     model, _ = checkpoint.load()
     shots = JsonlFile(options.train).examples()[:2] if options.before else []  # worked examples: untrained only
     evaluator = Evaluator(model, checkpoint.tokenizer(), options.batch, shots=shots)
-    # A --before run never writes into a model folder (it would replace the trained model's answers), and a trial
-    # run (--limit) gets its own file names, so it never replaces the full results either.
-    into_model_folder = Path(options.model).is_dir() and not options.before
-    out = Path(options.out or (options.model if into_model_folder else "results_before"))
+    out = output_folder(options.model, options.before, options.out)  # a trial run (--limit) gets its own file names
     out.mkdir(parents=True, exist_ok=True)
 
     summary = {"model": options.model, "before": options.before}

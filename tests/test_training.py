@@ -337,3 +337,14 @@ def test_training_ends_in_test_mode_even_after_an_error(monkeypatch):
     with pytest.raises(ZeroDivisionError):
         trainer.train(EXAMPLES)
     assert not model.training
+
+
+def test_impossible_training_numbers_are_refused():
+    """Gemini review of the NumPy version, round 3: minutes NaN turned the time limit off, a negative learning
+    rate trained the wrong way, and steps -5 or a speed test of -1 step trained nothing without a word."""
+    for settings in (TrainingSettings(minutes=float("nan")), TrainingSettings(lr=-2e-4), TrainingSettings(warmup=-1),
+                     TrainingSettings(balance_weight=-0.01), TrainingSettings(steps=-5), TrainingSettings(batch=0)):
+        with pytest.raises(ValueError):
+            Trainer(small_model(), Dense(), TOKENIZER, settings)
+    with pytest.raises(ValueError, match="speedtest"):
+        Trainer(small_model(), Dense(), TOKENIZER, TrainingSettings(batch=4)).train(EXAMPLES, speedtest=-1)

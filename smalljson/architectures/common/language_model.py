@@ -17,7 +17,7 @@ class LanguageModel(Module):
 
     def __init__(self, config):
         self.config = config
-        self.model = Backbone.build(config)
+        self.model = Backbone.build(config)  # named "model" because Hugging Face's weight names start "model."
         shared = self.model.embed_tokens.weight if config.tie_word_embeddings else None
         self.lm_head = Linear(config.hidden_size, config.vocab_size, shared_weight=shared)
 

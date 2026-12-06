@@ -82,7 +82,10 @@ class LeftPaddedBatch:
 
         ids        [[7, 8, 9], [0, 5, 6]]
         real       [[T, T, T], [F, T, T]]
-        positions  [[0, 1, 2], [0, 0, 1]]   (the padding gets 0 too; the mask stops anyone looking at it)"""
+        positions  [[0, 1, 2], [0, 0, 1]]   (the padding gets 0 too; the mask stops anyone looking at it)
+
+    `positions` always holds the positions of the tokens that go in next: the whole prompt at first, then, after
+    each next_step(), one new position per row ([[3], [2]] here)."""
 
     def __init__(self, prompts, pad_id):
         if not prompts or not all(len(prompt) for prompt in prompts):

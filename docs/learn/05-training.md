@@ -37,7 +37,8 @@ ends and the answer starts, in the example of "Try it" below:
 | what it is trained to predict: the label one place to the right | -100 (nothing) | 39428 (`{"`) | 4667 (`action`) | 25535 (`":"`) |
 
 In the code this shift is one line of `Trainer.losses`: `hidden[:, :-1]` (every position but the last) is
-paired with `labels[:, 1:]` (every label but the first).
+paired with `labels[:, 1:]` (every label but the first). Position i predicts token i + 1, so the last position
+is left out (no token comes after it), and so is the first label (no position comes before it).
 
 Training sees the whole example at once: prompt and answer go through the model in one pass, and every
 position predicts its next token at the same time. That is allowed because each position only looks back
@@ -88,6 +89,10 @@ The right token's gradient is negative (-0.34): raising its score would lower th
 the gradient raised it. The wrong tokens' gradients are positive, so their scores went down. The loss fell
 from 0.42 to 0.26. Training does the same for all 135 million weights at once, with a much smaller learning
 rate.
+
+Where does "probability minus 1" come from? For softmax followed by this loss, the calculus works out to a
+simple rule: each score's gradient is its probability, minus 1 for the right token. With many scored
+positions, each gradient is also divided by their number, because the loss is their average.
 
 ## How the gradients are worked out
 
@@ -146,6 +151,31 @@ example above:
 The tests run this check on every operation of the engine ([`tests/test_engine.py`](../../tests/test_engine.py)),
 and they compare whole training steps with the numbers PyTorch gave for the same model
 ([`tests/fixtures/torch_reference/`](../../tests/fixtures/torch_reference/)).
+
+### The gradients of a weight table
+
+The weights of a model get their gradients the same way. Here is the weight table from lesson 4, scoring two
+tokens. Its scores favour token 0, but the right token is token 1:
+
+```python
+>>> from smalljson.engine import Linear
+>>> table = Linear(3, 2)
+>>> table.weight.data[...] = [[1.0, 0.0, 2.0], [0.5, 0.5, 0.0]]
+>>> scores = table(Tensor([[1.0, 2.0, 3.0]]))   # scores 7 and 1.5
+>>> loss = F.cross_entropy(scores, np.array([1]))   # the right token is token 1
+>>> round(loss.item(), 2)
+5.5
+>>> loss.backward()
+>>> table.weight.grad.round(2)   # row 0 (token 0's weights) should go down, row 1 up
+array([[ 1.  ,  1.99,  2.99],
+       [-1.  , -1.99, -2.99]], dtype=float32)
+>>> F.cross_entropy(table(Tensor([[1.0, 2.0, 3.0]])), np.array([1])).backward()   # again, without clearing
+>>> table.weight.grad.round(2)   # twice as big: backward() adds to the gradient already there
+array([[ 1.99,  3.98,  5.98],
+       [-1.99, -3.98, -5.98]], dtype=float32)
+```
+
+That is why each training step starts by clearing the old gradients (`zero_grad` in `Trainer.train_step`).
 
 The dense model in comparison 2 started at a loss of 1.9316<!--dense_c2/loss@1--> and ended at
 0.0001<!--dense_c2/loss@139-->.
@@ -221,7 +251,7 @@ limit shorter than one step can be passed by almost a whole step.)
 |---|---|---|
 | batch | 8 examples | small enough for a CPU step of a few seconds |
 | peak learning rate | 0.0002 | a common size for fine-tuning a small model |
-| AdamW betas | 0.9, 0.95 | AdamW keeps two running averages for each weight. Each step, the first keeps 90% of its old value and adds 10% of the new gradient, so the steps go in a steadier direction. The second does the same with the squared gradient (95% old, 5% new). Each step is divided by the square root of that second average, so a weight whose gradient jumps around a lot takes smaller steps |
+| AdamW betas | 0.9, 0.95 | AdamW keeps two running averages for each weight. Each step, the first keeps 90% of its old value and adds 10% of the new gradient, so the steps go in a steadier direction. The second does the same with the squared gradient (95% old, 5% new); a square is big whenever the gradient swings far, either way. Each weight moves by the first average divided by the square root of the second, so a weight whose gradient jumps around a lot takes smaller steps |
 | weight decay | 0 | short runs, so no need to pull weights toward zero |
 | gradient clipping | 1.0 | all the gradients together count as one long list of numbers. If its length (the square root of the sum of their squares) is above 1.0, every gradient is scaled down by the same factor, so the length becomes 1.0 and the direction stays. So one odd batch cannot move the weights too far |
 | numbers | 32-bit | the training server has no fast 16-bit math for training |

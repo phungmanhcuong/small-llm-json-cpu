@@ -126,3 +126,22 @@ def test_threads_must_be_at_least_1():
     with pytest.raises(SystemExit):
         smalljson.threads_option(["--threads", "0"])
     assert smalljson.threads_option(["--data", "x", "--threads", "3"]) == 3
+
+
+def test_train_refuses_impossible_numbers(lab):
+    """Gemini review of the NumPy version, round 3: --minutes nan, a negative --lr, --warmup or --balance were
+    accepted."""
+    for bad in (["--minutes", "nan"], ["--lr=-2e-4"], ["--warmup", "-1"], ["--balance", "-0.01"]):  # -2e-4 alone
+        # would be read as an option name, not a number
+        refused = run("train.py", "--data", lab / "data", "--model", lab / "base", "--threads", "2", *bad)
+        assert refused.returncode != 0 and "--lr must be above 0" in refused.stderr, bad
+
+
+def test_the_downloaded_model_tested_with_and_without_before_keeps_both():
+    """Gemini review of the NumPy version, round 3: --before and a plain run of the downloaded model both wrote
+    into results_before, so the second replaced the first's answers."""
+    import evaluate
+    assert evaluate.output_folder("HuggingFaceTB/SmolLM2-135M-Instruct", before=True) == Path("results_before")
+    assert evaluate.output_folder("HuggingFaceTB/SmolLM2-135M-Instruct", before=False) == Path("results_base")
+    assert evaluate.output_folder(ROOT, before=False) == ROOT  # a model folder keeps its own answers
+    assert evaluate.output_folder(ROOT, before=True, out="mine") == Path("mine")

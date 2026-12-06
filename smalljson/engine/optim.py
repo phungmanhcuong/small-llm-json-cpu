@@ -82,7 +82,7 @@ class AdamW:
                 continue
             self.steps[number] += 1
             step_size = self.lr / (1 - beta1 ** self.steps[number])
-            root_correction = np.sqrt(1 - beta2 ** self.steps[number])
+            root_correction = np.sqrt(1 - beta2 ** self.steps[number])  # sqrt(v / c) = sqrt(v) / sqrt(c)
             work += [(*piece, step_size, root_correction) for piece in pieces(weight.data, weight.grad, m, v)]
         on_all_cores(self.update, work)
 

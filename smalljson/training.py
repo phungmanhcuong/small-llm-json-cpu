@@ -6,6 +6,7 @@
     Batcher           shuffled batches of examples as token numbers, with labels that score only the answer
     Trainer           runs the steps, stops before the time limit, and keeps a log of every step
 """
+import math
 import random
 import time
 from dataclasses import asdict, dataclass
@@ -105,7 +106,9 @@ class Batcher:
         One short row, with the prompt ...JSON:<|im_start|>assistant and the answer {"action"...}<|im_end|>:
             ids     ... assistant \n  {"  action  ...  }   <|im_end|>  <|im_end|>
             labels  ... -100      -100 {"  action  ...  }   <|im_end|>  -100
-        The first <|im_end|> ends the answer and is scored; the second one is padding and is not. In the loss,
+            real    ... T         T   T   T       ...  T   T           F
+        The first <|im_end|> ends the answer and is scored; the second one is padding and is not (real: T for
+        every token that is not padding, F for padding). In the loss,
         the hidden state at each position predicts the label one position to the right (lesson 5 shows this
         shift as a table)."""
         rows = []  # (token numbers, labels) of each example, before padding
@@ -134,8 +137,11 @@ class Trainer:
                              "MoE routers and experts of the lower layers")
         if settings.schedule not in ("steps", "time"):
             raise ValueError(f"unknown schedule {settings.schedule!r}: use \"steps\" or \"time\"")
-        if settings.minutes <= 0:
-            raise ValueError("minutes must be above 0")
+        if not (math.isfinite(settings.minutes) and settings.minutes > 0) or not settings.lr > 0 or \
+                settings.warmup < 0 or settings.balance_weight < 0 or settings.batch < 1 or \
+                (settings.steps is not None and settings.steps < 1):
+            raise ValueError("minutes (a real number) and lr must be above 0, warmup and balance_weight 0 or more, "
+                             "batch and steps at least 1")
         self.model, self.kind, self.tokenizer, self.settings = model, kind, tokenizer, settings
         self.weights = self.trainable_weights()
         self.optimizer = AdamW(self.weights, lr=settings.lr, betas=(0.9, 0.95), weight_decay=0.0)
@@ -182,6 +188,8 @@ class Trainer:
         """Runs the steps and returns the run record (with the loss, time and learning rate of every step).
         The clock starts at the first step; the loop stops before a step would end past the time limit.
         A speed test (speedtest > 0) trains for real: the model and the optimizer have changed afterwards."""
+        if speedtest < 0:
+            raise ValueError("speedtest must be 0 (train for real) or more")
         settings, model = self.settings, self.model
         batches = iter(Batcher(examples, self.tokenizer, settings.batch, random.Random(settings.seed)))
         planned, limit = speedtest or settings.planned_steps(), settings.minutes * 60

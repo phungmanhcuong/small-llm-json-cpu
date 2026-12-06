@@ -77,7 +77,11 @@ class StrictScorer:
 class Evaluator:
     """Makes a model answer test messages, many at a time, and keeps what it wrote. The model's generate() must
     take a list of prompts (token numbers) and return, for each, only the tokens it wrote, ending at the end
-    token: LanguageModel.generate does."""
+    token: LanguageModel.generate does.
+
+    The Evaluator cuts each answer at the end token and notes whether the model wrote one (`finished`, saved only
+    to help read mistakes). The StrictScorer accepts the text either cut or not (older saved answers are not),
+    and scores only the JSON."""
 
     def __init__(self, model, tokenizer, batch=32, max_new_tokens=72, shots=(), prompt_format=None):
         if batch < 1:

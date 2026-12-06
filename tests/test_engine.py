@@ -293,3 +293,22 @@ def test_a_tensor_inside_a_tuple_index():
     assert picked.data.tolist() == [1.0, 3.0]
     picked.sum().backward()
     assert x.grad.tolist() == [[1.0, 0.0], [1.0, 0.0]]
+
+
+def test_numpy_on_the_left_of_a_tensor():
+    """Gemini review of the NumPy version, round 3: array * tensor gave a NumPy array of little tensors (no
+    gradient), and array @ tensor did the same."""
+    weight = Parameter(np.array([4.0, 5.0]))
+    product = np.array([2.0, 3.0], dtype=np.float32) * weight
+    assert isinstance(product, Tensor) and product.data.tolist() == [8.0, 15.0]
+    product.sum().backward()
+    assert weight.grad.tolist() == [2.0, 3.0]
+    assert isinstance(np.ones((2, 2), dtype=np.float32) @ Parameter(np.ones((2, 2))), Tensor)
+
+
+def test_attention_refuses_a_row_that_sees_nothing():
+    """Gemini review of the NumPy version, round 3: a mask row that was all False gave NaN, and the NaN reached
+    the key and value gradients of every row."""
+    q = Tensor(np.ones((1, 1, 2, 2), dtype=np.float32))
+    with pytest.raises(ValueError, match="at least"):
+        F.attention(q, q, q, np.array([[False, False], [True, True]]))

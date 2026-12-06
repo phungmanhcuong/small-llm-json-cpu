@@ -112,9 +112,10 @@ The "only looks back" rule as a table, for the 4 tokens of "Please pick up boxes
 Three tokens, each with a key and a value of just 2 numbers. Token 3 compares its query with every key (a "dot
 product": multiply the numbers pair by pair and add them up). Softmax turns the scores into weights that add up
 to 1, and the output is the weighted mix of the values. The example uses NumPy (`np.array` makes a table of
-numbers). `@` is matrix multiplication, which does two simple things here: `keys @ query` takes the dot product
-of each row of `keys` with the query (3 dot products, one per token), and `weights @ values` adds up the rows of
-`values`, each multiplied by its weight.
+numbers). `@` is matrix multiplication, which does two simple things here. `keys @ query`, shapes (3, 2) @ (2,)
+giving (3,), takes the dot product of each row of `keys` with the query: 3 dot products, one per token.
+`weights @ values`, shapes (3,) @ (3, 2) giving (2,), adds up the rows of `values`, each multiplied by its
+weight.
 
 ```python
 >>> import numpy as np
@@ -143,8 +144,10 @@ growing too big; and token 2 would compare its query only with the keys of token
 
 ### Why turning by position works
 
-A rotary position turns each pair of numbers by an angle: position × a fixed speed. Turn a query at position 1
-and a key at position 4, and their match is the same as for positions 11 and 14. Only the distance, 3, counts:
+A rotary position turns each pair of numbers by an angle: position × a fixed speed. (Each head's 64 numbers are
+taken as 32 pairs; a pair is a point, like the tip of an arrow from the centre.) Turning two arrows by the same
+angle does not change the angle between them, so their match does not change either. Turn a query at position
+1 and a key at position 4, and their match is the same as for positions 11 and 14. Only the distance, 3, counts:
 
 ```python
 >>> import math
@@ -222,16 +225,20 @@ head gets its own table of 7 × 64, and NumPy runs all 9 heads at once.
 | token numbers | (1, 7) | 1 message, 7 tokens |
 | after the embedding | (1, 7, 576) | 576 numbers per token |
 | queries, cut into heads | (1, 9, 7, 64) | 9 heads, 7 tokens, 64 numbers each |
-| keys and values | (1, 3, 7, 64) | only 3 heads: they are shared |
-| inside the feed-forward part | (1, 7, 1536) | the widened numbers |
+| keys and values, out of k_proj and v_proj | (1, 7, 192) | 3 heads × 64 numbers |
+| keys and values, cut into heads | (1, 3, 7, 64) | only 3 heads: they are shared |
+| after attention, the 9 heads side by side | (1, 7, 576) | what goes into o_proj |
+| inside the feed-forward part | (1, 7, 1536) | the widened numbers; there are two such lists |
 | after the last layer | (1, 7, 576) | back to 576 numbers per token |
 | scores | (1, 7, 49152) | a score for every possible token, at every position |
 
 The keys and values have only 3 heads. Query heads 1 to 3 use key/value head 1, heads 4 to 6 use head 2, and
 heads 7 to 9 use head 3. So the engine's `attention` puts the queries in 3 groups, one per key/value head: their
 shape (1, 9, 7, 64) becomes (1, 3, 21, 64), 3 heads × 7 tokens in each group. Each group then meets its own
-keys (1, 3, 7, 64) in one matrix multiplication, and no key or value is copied. The 9 outputs, of 64 numbers
-each, are then put side by side (576 numbers) and go through one more table, `o_proj`:
+keys in one matrix multiplication: (1, 3, 21, 64) @ (1, 3, 64, 7), the keys turned on their side, gives
+(1, 3, 21, 7). That is three 7 × 7 tables of scores per group, one for each head, and the 7 × 7 "only look
+back" table is used once for each of them. No key or value is copied. The 9 outputs, of 64 numbers each, are
+then put side by side (576 numbers) and go through one more table, `o_proj`:
 
 ```mermaid
 flowchart LR

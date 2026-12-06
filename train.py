@@ -11,6 +11,7 @@ settings (loops, experts, ...) are kept whatever the options say; the run prints
 """
 import argparse
 import json
+import math
 import time
 from pathlib import Path
 
@@ -78,9 +79,11 @@ def main():
     # Trainer checks these too; checking here as well stops a bad command before the slow model load.
     if options.train_layers and options.arch != "dense":
         cli.error("--train-layers works with --arch dense only")
-    if options.minutes <= 0 or options.batch < 1 or options.speedtest < 0 or \
+    if not (math.isfinite(options.minutes) and options.minutes > 0) or not options.lr > 0 or options.batch < 1 or \
+            options.speedtest < 0 or options.warmup < 0 or options.balance < 0 or \
             (options.steps is not None and options.steps < 1):
-        cli.error("--minutes must be above 0, --batch and --steps at least 1, and --speedtest 0 or more")
+        cli.error("--minutes (a real number) and --lr must be above 0, --batch and --steps at least 1, and "
+                  "--speedtest, --warmup and --balance 0 or more")
     if options.steps is None:  # TrainingSettings decides: 60 steps for "steps", no limit for "time"
         options.steps = TrainingSettings(schedule=options.schedule).planned_steps()
 
