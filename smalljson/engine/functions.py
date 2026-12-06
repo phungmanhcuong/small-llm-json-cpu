@@ -1,0 +1,172 @@
+"""The operations a language model needs, each with its forward step and its backward step.
+
+Each function takes tensors, works out its result with NumPy, and returns a Tensor with a pass_back function:
+given the gradient of the result, pass_back returns the gradients of the inputs. The formulas come from the chain
+rule, and tests/test_engine.py checks every one of them against finite differences (nudge an input a tiny bit and
+watch how the result changes).
+
+    linear, embedding          the weight tables
+    rms_norm, silu, softmax    the small functions between them
+    rotary, attention          positions and attention
+    cross_entropy              the loss
+    topk, index_add, cat       picking and joining, for the mixture of experts
+"""
+import numpy as np
+
+from .tensor import as_tensor, result
+
+
+def linear(x, weight):
+    """y = x @ weight.T: each output is a weighted sum of the inputs. weight has one row per output (outputs,
+    inputs), as in PyTorch and in the weight files. Gradients: x gets grad @ weight; weight gets grad.T @ x,
+    added up over every token."""
+    def pass_back(g):
+        flat_g = g.reshape(-1, g.shape[-1])
+        flat_x = x.data.reshape(-1, x.shape[-1])
+        return g @ weight.data, flat_g.T @ flat_x
+    return result(x.data @ weight.data.T, (x, weight), pass_back)
+
+
+def embedding(ids, table):
+    """The rows of `table` for the token numbers `ids` (a NumPy array of whole numbers). Gradient: each picked row
+    gets the gradient of its place; a token that appears twice gets both."""
+    ids = np.asarray(ids)
+
+    def pass_back(g):
+        grad = np.zeros_like(table.data)
+        np.add.at(grad, ids.reshape(-1), g.reshape(-1, g.shape[-1]))
+        return (grad,)
+    return result(table.data[ids], (table,), pass_back)
+
+
+def rms_norm(x, weight, eps):
+    """Each token's numbers divided by their root mean square, then multiplied by learned weights:
+
+        y = weight * x / rms,   rms = sqrt(mean(x * x) + eps)
+
+    Gradients, with xn = x / rms (the divided numbers) and gw = grad * weight:
+        x:       (gw - xn * mean(gw * xn)) / rms
+        weight:  grad * xn, added up over every token"""
+    inverse = 1.0 / np.sqrt((x.data * x.data).mean(-1, keepdims=True) + eps)
+    normed = x.data * inverse
+
+    def pass_back(g):
+        gw = g * weight.data
+        gx = inverse * (gw - normed * (gw * normed).mean(-1, keepdims=True))
+        return gx, (g * normed).reshape(-1, normed.shape[-1]).sum(0)
+    return result(weight.data * normed, (x, weight), pass_back)
+
+
+def silu(x):
+    """SiLU: x * sigmoid(x). It keeps big positive numbers about the same and pulls negative ones toward 0.
+    Gradient: sigmoid(x) * (1 + x * (1 - sigmoid(x)))."""
+    sig = 0.5 * (1.0 + np.tanh(0.5 * x.data))  # equals 1 / (1 + e^-x), and never overflows for a big x
+    return result(x.data * sig, (x,), lambda g: (g * sig * (1.0 + x.data * (1.0 - sig)),))
+
+
+def softmax(x, axis=-1):
+    """Turns scores into shares that are positive and add up to 1. With p the shares, the gradient of the scores
+    is p * (grad - sum(grad * p))."""
+    e = np.exp(x.data - x.data.max(axis=axis, keepdims=True))  # subtracting the biggest score avoids overflow
+    p = e / e.sum(axis=axis, keepdims=True)
+    return result(p, (x,), lambda g: (p * (g - (g * p).sum(axis=axis, keepdims=True)),))
+
+
+def rotary(x, cos, sin):
+    """Turns each pair of numbers by its angle (see RotaryEmbedding): x * cos + swapped(x) * sin, where
+    swapped turns (first half, second half) into (-second half, first half). A turn is a linear map, so the
+    gradient is the turn backwards: grad * cos + unswapped(grad * sin), with unswapped (a, b) -> (b, -a).
+
+    x: (batch, heads, length, numbers per head); cos and sin: NumPy arrays (batch, length, numbers per head)."""
+    cos, sin = cos[:, None], sin[:, None]  # the same angles for every head
+    half = x.shape[-1] // 2
+
+    def swapped(v):
+        return np.concatenate((-v[..., half:], v[..., :half]), axis=-1)
+
+    def unswapped(v):
+        return np.concatenate((v[..., half:], -v[..., :half]), axis=-1)
+    return result(x.data * cos + swapped(x.data) * sin, (x,), lambda g: (g * cos + unswapped(g * sin),))
+
+
+def attention(q, k, v, mask=None):
+    """Attention, with key/value heads shared by several query heads.
+
+    q: (batch, heads, new tokens, d); k and v: (batch, key/value heads, all tokens, d). Each key/value head serves
+    heads / key/value heads query heads in a row: query heads 0 to 2 use key/value head 0, and so on.
+    mask: True where a token may look. None means "causal": each token sees itself and every token before it.
+
+        scores = q @ k.T / sqrt(d)    how well each query matches each key
+        p      = softmax(scores)      masked places get 0
+        out    = p @ v                a mix of the values
+
+    The gradients go back up those three lines (g is the gradient of out):
+        v:       p.T @ g
+        p:       g @ v.T
+        scores:  p * (grad of p - sum(grad of p * p))        (softmax)
+        q:       grad of scores @ k / sqrt(d)
+        k:       grad of scores.T @ q / sqrt(d)
+    The query heads that share a key/value head add their key and value gradients together."""
+    group = q.shape[1] // k.shape[1]
+    keys, values = np.repeat(k.data, group, axis=1), np.repeat(v.data, group, axis=1)
+    scale = 1.0 / np.sqrt(q.shape[-1])
+    scores = (q.data @ keys.swapaxes(-1, -2)) * scale
+    if mask is None:
+        new, total = scores.shape[-2:]
+        mask = np.tri(new, total, total - new, dtype=bool)  # each new token sees every earlier token, and itself
+    scores = np.where(mask, scores, -np.inf)
+    p = np.exp(scores - scores.max(-1, keepdims=True))
+    p /= p.sum(-1, keepdims=True)
+
+    def pass_back(g):
+        gp = g @ values.swapaxes(-1, -2)
+        gscores = p * (gp - (gp * p).sum(-1, keepdims=True))
+        shared = k.shape[:2] + (group,) + k.shape[2:]  # (batch, key/value heads, group, tokens, d)
+        gk = (gscores.swapaxes(-1, -2) @ q.data) * scale
+        gv = p.swapaxes(-1, -2) @ g
+        return (gscores @ keys) * scale, gk.reshape(shared).sum(2), gv.reshape(shared).sum(2)
+    return result(p @ values, (q, k, v), pass_back)
+
+
+def cross_entropy(logits, targets):
+    """The mean, over the rows, of minus the log of the probability given to the right token. logits: (rows,
+    vocabulary); targets: (rows,) whole numbers. Gradient of the logits: (softmax of the row, minus 1 at the right
+    token) / rows."""
+    shifted = logits.data - logits.data.max(-1, keepdims=True)
+    log_p = shifted - np.log(np.exp(shifted).sum(-1, keepdims=True))
+    rows = np.arange(len(targets))
+
+    def pass_back(g):
+        grad = np.exp(log_p)
+        grad[rows, targets] -= 1.0
+        return (grad * (g / len(targets)),)
+    return result(np.asarray(-log_p[rows, targets].mean(), dtype=logits.dtype), (logits,), pass_back)
+
+
+def topk(x, k):
+    """The k biggest numbers along the last axis, biggest first, and where they were (a NumPy array of whole
+    numbers). Only the numbers carry a gradient; it goes back to the places they were taken from."""
+    where = np.argsort(-x.data, axis=-1, kind="stable")[..., :k]
+
+    def pass_back(g):
+        full = np.zeros_like(x.data)
+        np.put_along_axis(full, where, g, axis=-1)
+        return (full,)
+    return result(np.take_along_axis(x.data, where, axis=-1), (x,), pass_back), where
+
+
+def index_add(base, rows, values):
+    """A copy of `base` with `values` added to the given rows (a row that is given twice gets both). Gradients:
+    base gets the gradient as it is; values get the gradient of their rows."""
+    base = as_tensor(base)
+    out = base.data.copy()
+    np.add.at(out, rows, values.data)
+    return result(out, (base, values), lambda g: (g, g[rows]))
+
+
+def cat(tensors, axis=0):
+    """Joins tensors along an axis. The gradient is cut back into the same pieces."""
+    tensors = [as_tensor(t) for t in tensors]
+    cuts = np.cumsum([t.shape[axis] for t in tensors])[:-1]
+    return result(np.concatenate([t.data for t in tensors], axis=axis), tuple(tensors),
+                  lambda g: tuple(np.split(g, cuts, axis=axis)))

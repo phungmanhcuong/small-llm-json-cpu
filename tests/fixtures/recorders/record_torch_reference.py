@@ -90,7 +90,8 @@ def main():
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     batch = fixed_batch()
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                            check=False).stdout.strip()
     reference = {"source": f"PyTorch {torch.__version__}, smalljson at {commit}", "learning_rate": LR,
                  "balance_weight": BALANCE, "gate": GATE, "clip": 1.0, "betas": [0.9, 0.95], "eps": 1e-8,
                  "batch": {"ids": batch[0].tolist(), "labels": batch[1].tolist(), "real": batch[2].tolist()},

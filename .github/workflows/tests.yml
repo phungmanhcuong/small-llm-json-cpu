@@ -16,10 +16,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - name: Install PyTorch, the only dependency (CPU build), and the two test tools
+      - name: Install PyTorch (CPU build), NumPy (for the new engine, while PyTorch is being replaced), and the two test tools
         run: |
           pip install "${{ matrix.torch }}" --index-url https://download.pytorch.org/whl/cpu
-          pip install pytest ruff
+          pip install numpy pytest ruff
       - name: List what got installed
         run: pip list
       - name: Lint

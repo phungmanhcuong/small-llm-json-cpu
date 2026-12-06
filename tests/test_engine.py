@@ -1,0 +1,165 @@
+"""The engine that replaced PyTorch: every gradient must match finite differences, and bfloat16 must round
+exactly as PyTorch does.
+
+A finite-difference check: nudge one input number up and down by a tiny step, see how much the result changes,
+and divide by the size of the nudge. That is the gradient, measured instead of computed. It is done in 64-bit
+numbers, where the two agree to many digits if the backward formula is right.
+"""
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from smalljson.engine import AdamW, Linear, Module, ModuleList, Parameter, Tensor, clip_grad_norm, no_grad
+from smalljson.engine import functions as F
+from smalljson.engine.bfloat16 import from_bfloat16, to_bfloat16
+
+REFERENCE = Path(__file__).resolve().parent / "fixtures" / "torch_reference" / "reference.json"
+rng = np.random.default_rng(0)
+
+
+def numbers(*shape):
+    return rng.normal(size=shape)
+
+
+def gradient_check(function, *inputs, step=1e-6):
+    """Checks the gradient of every input of function(*inputs) (a Tensor) against finite differences, for the
+    loss sum(result * random numbers)."""
+    tensors = [Tensor(np.array(value, dtype=np.float64), requires_grad=True) for value in inputs]
+    out = function(*tensors)
+    upstream = rng.normal(size=out.shape)
+    (out * Tensor(upstream)).sum().backward()
+    for number, tensor in enumerate(tensors):
+        measured = np.zeros_like(tensor.data)
+        for place in np.ndindex(tensor.shape):
+            kept = tensor.data[place]
+            values = []
+            for nudge in (step, -step):
+                tensor.data[place] = kept + nudge
+                with no_grad():
+                    values.append((function(*tensors).data * upstream).sum())
+            tensor.data[place] = kept
+            measured[place] = (values[0] - values[1]) / (2 * step)
+        assert tensor.grad is not None, f"input {number} got no gradient"
+        assert np.allclose(tensor.grad, measured, rtol=1e-5, atol=1e-8), f"input {number}"
+
+
+def test_arithmetic_with_broadcasting():
+    gradient_check(lambda a, b: a + b, numbers(3, 4), numbers(4))
+    gradient_check(lambda a, b: a - b, numbers(3, 4), numbers(3, 1))
+    gradient_check(lambda a, b: a * b, numbers(2, 3, 4), numbers(3, 4))
+    gradient_check(lambda a, b: a / b, numbers(3, 4), 2.0 + rng.random((1, 4)))
+    gradient_check(lambda a: -a * 3.0 + 1.0, numbers(5))
+
+
+def test_matrix_multiply_shapes_and_sums():
+    gradient_check(lambda a, b: a @ b, numbers(2, 3, 4), numbers(4, 5))
+    gradient_check(lambda a, b: a @ b, numbers(2, 3, 4), numbers(2, 4, 5))
+    gradient_check(lambda a: a.reshape(4, 3).transpose(0, 1), numbers(2, 6))
+    gradient_check(lambda a: a.sum(axis=1), numbers(3, 4))
+    gradient_check(lambda a: a.mean(axis=0, keepdims=True), numbers(3, 4))
+    gradient_check(lambda a: a.sum(), numbers(3, 4))
+
+
+def test_picking_elements():
+    gradient_check(lambda a: a[1:, :-1], numbers(3, 4))
+    gradient_check(lambda a: a[:, -1], numbers(2, 3, 4))
+    gradient_check(lambda a: a[np.array([0, 2, 2])], numbers(3, 4))  # row 2 twice: both gradients count
+    gradient_check(lambda a: a[np.array([[True, False], [True, True]])], numbers(2, 2, 3))
+
+
+def test_the_layers_operations():
+    ids = np.array([[1, 4, 1], [0, 5, 5]])  # repeated tokens
+    gradient_check(lambda x, w: F.linear(x, w), numbers(2, 3, 4), numbers(5, 4))
+    gradient_check(lambda table: F.embedding(ids, table), numbers(6, 3))
+    gradient_check(lambda x, w: F.rms_norm(x, w, 1e-5), numbers(2, 3, 5), numbers(5))
+    gradient_check(F.silu, numbers(3, 4) * 4)
+    gradient_check(F.softmax, numbers(3, 4))
+    cos, sin = np.cos(numbers(1, 3, 4)), np.sin(numbers(1, 3, 4))
+    gradient_check(lambda x: F.rotary(x, cos, sin), numbers(1, 2, 3, 4))
+
+
+@pytest.mark.parametrize("new, total, mask", [(3, 3, None), (2, 5, None), (3, 3, "padding")])
+def test_attention(new, total, mask):
+    """4 query heads sharing 2 key/value heads; causal, after cached tokens, and with a padding mask."""
+    if mask == "padding":
+        mask = np.ones((2, 1, new, total), dtype=bool)
+        mask[1, 0, :, 0] = False  # row 2: nobody looks at its first token (padding) ...
+        mask[1, 0, 0, 0] = True  # ... except that token itself, so no row is empty
+    gradient_check(lambda q, k, v: F.attention(q, k, v, mask), numbers(2, 4, new, 4), numbers(2, 2, total, 4),
+                   numbers(2, 2, total, 4))
+
+
+def test_attention_hides_what_the_mask_hides():
+    q, k = Tensor(numbers(1, 1, 3, 2)), Tensor(numbers(1, 1, 3, 2))
+    out = F.attention(q, k, Tensor(np.array([[[[1.0, 0.0], [0.0, 1.0], [5.0, 5.0]]]])))
+    assert np.allclose(out.data[0, 0, 0], [1.0, 0.0])  # the first token sees only itself
+
+
+def test_loss_and_expert_operations():
+    targets = np.array([2, 0, 5, 2])
+    gradient_check(lambda logits: F.cross_entropy(logits, targets), numbers(4, 6))
+    gradient_check(lambda x: F.topk(x, 2)[0], numbers(3, 5))
+    gradient_check(lambda base, values: F.index_add(base, np.array([0, 2, 2]), values), numbers(5, 3), numbers(3, 3))
+    gradient_check(lambda a, b: F.cat((a, b), axis=1), numbers(2, 3), numbers(2, 1))
+
+
+def test_a_tensor_used_twice_gets_both_gradients_and_detach_stops_them():
+    x = Tensor(np.array([2.0, 3.0]), requires_grad=True)
+    (x * x + x.detach() * 10.0).sum().backward()
+    assert x.grad.tolist() == [4.0, 6.0]  # d(x^2)/dx = 2x; the detached copy adds nothing
+
+
+def test_no_grad_keeps_nothing():
+    x = Tensor(np.ones(3), requires_grad=True)
+    with no_grad():
+        y = x * 2.0
+    assert not y.requires_grad and y.parents == ()
+
+
+def test_modules_name_their_weights_like_pytorch():
+    class Pair(Module):
+        def __init__(self):
+            self.first = Linear(3, 2)
+            self.rest = ModuleList([Linear(2, 2)])
+            self.tied = Linear(3, 2)
+            self.tied.weight = self.first.weight  # one table under two names
+
+    pair = Pair()
+    assert [name for name, _ in pair.named_parameters()] == ["first.weight", "rest.0.weight"]
+    assert list(pair.state_dict()) == ["first.weight", "rest.0.weight", "tied.weight"]
+    missing, unexpected = pair.load_state_dict({"first.weight": np.ones((2, 3)), "extra": np.ones(1)})
+    assert pair.tied.weight.data.tolist() == [[1.0] * 3] * 2  # loading one name fills the shared table
+    assert (missing, unexpected) == (["rest.0.weight", "tied.weight"], ["extra"])
+    assert not any(module.training for module in pair.eval().modules())
+
+
+def test_adamw_follows_its_formula_for_two_steps():
+    weight = Parameter(np.array([1.0, -2.0]))
+    optimizer = AdamW([weight], lr=0.1, betas=(0.9, 0.95))
+    m = v = np.zeros(2)
+    expected = np.array([1.0, -2.0])
+    for step, grad in enumerate((np.array([0.5, -1.0]), np.array([0.2, 3.0])), start=1):
+        weight.grad = grad.astype(np.float32)
+        optimizer.step()
+        m, v = 0.9 * m + 0.1 * grad, 0.95 * v + 0.05 * grad * grad
+        expected = expected - 0.1 * (m / (1 - 0.9 ** step)) / (np.sqrt(v / (1 - 0.95 ** step)) + 1e-8)
+    assert np.allclose(weight.data, expected, rtol=1e-6)
+
+
+def test_clipping_shrinks_all_gradients_by_one_factor():
+    a, b = Parameter(np.zeros(2)), Parameter(np.zeros(1))
+    a.grad, b.grad = np.array([3.0, 0.0], dtype=np.float32), np.array([4.0], dtype=np.float32)
+    assert clip_grad_norm([a, b], 1.0) == 5.0
+    assert np.allclose(np.concatenate((a.grad, b.grad)), [0.6, 0.0, 0.8], atol=1e-6)
+
+
+def test_bfloat16_rounds_exactly_like_pytorch():
+    """2,016 numbers (16 special ones and 2,000 random bit patterns: tiny, huge, infinite, not-a-number),
+    rounded by PyTorch before the project dropped it."""
+    cases = json.loads(REFERENCE.read_text(encoding="utf-8"))["bfloat16"]
+    floats = np.array(cases["float32_bits"], dtype=np.uint64).astype(np.uint32).view(np.float32)
+    assert to_bfloat16(floats).tolist() == cases["bfloat16_bits"]
+    kept = from_bfloat16(np.array(cases["bfloat16_bits"], dtype=np.uint16))
+    assert to_bfloat16(kept).tolist() == cases["bfloat16_bits"]  # a bfloat16 number survives the round trip
