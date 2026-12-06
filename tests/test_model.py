@@ -7,7 +7,7 @@ import torch
 
 from smalljson.checkpoint import Checkpoint, count_weights
 from smalljson.kinds import GatedPass, Looped, MixtureOfExperts, ModelKind
-from smalljson.model import KVCache
+from smalljson.model import KVCache, ModelConfig
 from smalljson.weights import SafetensorsFile
 
 TINY = Path(__file__).resolve().parent / "fixtures" / "tiny_llama"
@@ -161,3 +161,28 @@ def test_reads_a_looped_model_saved_by_version_0_1(tmp_path):
     SafetensorsFile(tmp_path / "model.safetensors").write(old_names)
     loaded, _ = Checkpoint(tmp_path).load()
     assert torch.allclose(scores(loaded), scores(model), atol=1e-6)
+
+
+def test_a_16_bit_model_runs_and_agrees():
+    """Gemini review, round 1: in 16-bit, the rotary angles stayed 32-bit and attention refused the mix."""
+    model = tiny()
+    ids = torch.tensor(EXPECTED["input_ids"])
+    full = scores(model, ids)
+    half = scores(model.bfloat16(), ids)
+    assert half.dtype == torch.bfloat16
+    assert (half.float().argmax(-1) == full.argmax(-1)).all() and (half.float() - full).abs().max() < 0.5
+
+
+def test_settings_missing_from_config_get_llama_defaults(tmp_path):
+    """Gemini review, round 1: a config.json without rope_theta, or with "head_dim": null, gave None."""
+    sizes = {"vocab_size": 96, "hidden_size": 32, "intermediate_size": 64, "num_hidden_layers": 1,
+             "num_attention_heads": 4, "num_key_value_heads": 2, "head_dim": None}
+    (tmp_path / "config.json").write_text(json.dumps(sizes))
+    config = ModelConfig.from_file(tmp_path / "config.json")
+    assert config.rope_theta == 10000.0 and config.head_dim == 8
+
+
+def test_the_dense_backbone_has_no_loop_parts():
+    """Gemini review, round 1: the loop belongs to the looped kind, not to every model."""
+    assert not hasattr(tiny().model, "extra_passes")
+    assert type(tiny(KINDS[1]).model).__name__ == "LoopedBackbone"

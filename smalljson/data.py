@@ -68,7 +68,8 @@ class AnswerSampler:
     """
 
     QUARTER_TO_HOURS = tuple(hour for hour in range(8, 20) if hour != 11)  # 11:45 would be "quarter to 12": never
-    # Parts for made-up place names (training only). None of these words is in NEW_PLACES.
+    # Parts for made-up place names (training only). The first words never appear in NEW_PLACES; the street words
+    # do, as in real addresses, and made_up_place() never returns a name that is in NEW_PLACES or TRAIN_PLACES.
     NAME_WORDS = ("Copper", "Falcon", "Meadow", "Thistle", "Beacon", "Harvest", "Silver", "Hazel", "Sparrow",
                   "Bramble", "Clover", "Primrose", "Raven", "Saffron", "Tinker", "Walnut", "Amber", "Birch",
                   "Crystal", "Daisy", "Ember", "Frost", "Granite", "Juniper")
@@ -86,7 +87,8 @@ class AnswerSampler:
         self.quarter_to = quarter_to
 
     def sample(self, rng):
-        """Returns the answer, and whether its time must be said as "quarter to ..."."""
+        """Returns the answer, and whether its time must be said as "quarter to ...". That choice is made here,
+        in step 1, because a "quarter to" time must end in :45, so it decides the answer's time too."""
         action = rng.choice(ACTIONS)
         item = rng.choice(ITEMS)
         quantity = rng.randint(1, 20)
@@ -175,7 +177,11 @@ class DatasetBuilder:
 
     def make_files(self, train=3000, test=200, varied=0.0, quarter_to=0.0, train_only=False):
         """train: what the model learns from. test_same: new messages with the training patterns and places.
-        test_new: patterns and places that never appear in training."""
+        test_new: patterns and places that never appear in training.
+
+        All three files come from one stream of random numbers, in this order. So changing `train` (or `varied`,
+        or `quarter_to`) also changes the test files. To try other training data against the same tests, use
+        train_only=True and pass the test files' messages as `avoid`, as make_data.py --train-only does."""
         files = {"train": self.build(train, AnswerSampler(TRAIN_PLACES, varied, quarter_to),
                                      MessageWriter(TRAIN_PATTERNS))}
         if not train_only:

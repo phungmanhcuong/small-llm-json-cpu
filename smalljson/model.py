@@ -42,8 +42,10 @@ class ModelConfig:
                        or values.get("attention_bias") or values.get("mlp_bias"))
         if unsupported:
             raise ValueError(f"{path}: this model uses settings that smalljson's Llama does not support")
-        values.setdefault("rope_theta", rope.get("rope_theta"))  # newer files keep it under rope_parameters
-        values.setdefault("head_dim", values["hidden_size"] // values["num_attention_heads"])
+        if values.get("rope_theta") is None:  # newer files keep it under rope_parameters; Llama's default is 10,000
+            values["rope_theta"] = rope.get("rope_theta") or 10000.0
+        if values.get("head_dim") is None:
+            values["head_dim"] = values["hidden_size"] // values["num_attention_heads"]
         known = {field.name for field in fields(cls)}
         return cls(**{key: value for key, value in values.items() if key in known})
 
@@ -71,7 +73,10 @@ class RMSNorm(nn.Module):
 class RotaryEmbedding(nn.Module):
     """Rotary positions (RoPE). Each query and key is cut into pairs of numbers, and each pair is turned by an
     angle that grows with the token's position. Then the score between two tokens depends on how far apart they
-    are. Pair i turns at its own speed: theta ** (-2i / head_dim) radians per position."""
+    are. Pair i turns at its own speed: theta ** (-2i / head_dim) radians per position.
+
+    Which numbers form a pair? The RoPE paper pairs neighbours (0 with 1, 2 with 3, ...). Llama, and so SmolLM2,
+    pairs number i with number i + head_dim/2. Both work; the trained weights expect Llama's way."""
 
     def __init__(self, head_dim, theta):
         super().__init__()
@@ -80,7 +85,7 @@ class RotaryEmbedding(nn.Module):
 
     def forward(self, positions):
         """positions: (batch, time) -> cos and sin of every angle: (batch, time, head_dim)."""
-        angles = positions[..., None].float() * self.speeds
+        angles = positions[..., None].float() * self.speeds.float()  # angles in 32-bit, even in a 16-bit model
         angles = torch.cat((angles, angles), dim=-1)  # the two numbers of a pair sit half a head apart
         return angles.cos(), angles.sin()
 
@@ -125,7 +130,7 @@ class Attention(nn.Module):
         q = self.q_proj(x).view(batch, time, self.heads, self.head_dim).transpose(1, 2)
         k = self.k_proj(x).view(batch, time, self.kv_heads, self.head_dim).transpose(1, 2)
         v = self.v_proj(x).view(batch, time, self.kv_heads, self.head_dim).transpose(1, 2)
-        cos, sin = cos[:, None], sin[:, None]  # the same angles for every head
+        cos, sin = cos[:, None].to(q.dtype), sin[:, None].to(q.dtype)  # the same angles for every head
         q, k = RotaryEmbedding.rotate(q, cos, sin), RotaryEmbedding.rotate(k, cos, sin)
         if cache is not None:
             k, v = cache.add(slot, k, v)
@@ -174,16 +179,40 @@ class Backbone(nn.Module):
         self.layers = nn.ModuleList(Block(config) for _ in range(config.num_hidden_layers))
         self.norm = RMSNorm(config.hidden_size, config.rms_norm_eps)
         self.rotary = RotaryEmbedding(config.head_dim, config.rope_theta)
-        self.extra_passes = nn.ModuleList()  # empty, except in the looped kind (kinds.py)
 
     def forward(self, ids, positions, mask=None, cache=None):
         x = self.embed_tokens(ids)
         cos, sin = self.rotary(positions)
+        x = self.run_layers(x, cos, sin, mask, cache)
+        return self.norm(x)
+
+    def run_layers(self, x, cos, sin, mask=None, cache=None):
+        """Every layer once, in order. Layer i keeps its keys and values in cache slot i. (The looped kind in
+        kinds.py replaces this method to run some layers again.)"""
         for slot, layer in enumerate(self.layers):
             x = layer(x, cos, sin, mask, cache, slot)
-        for extra in self.extra_passes:  # each extra pass runs one of the layers again
-            x = extra(self.layers[extra.layer_index], x, cos, sin, mask, cache)
-        return self.norm(x)
+        return x
+
+
+class LeftPaddedBatch:
+    """Prompts of different lengths, padded on the left so that every row ends at the same place, where the next
+    token goes. `real` marks the real tokens; `positions` count only real tokens, so padding does not move them."""
+
+    def __init__(self, prompts, pad_id):
+        width = max(map(len, prompts))
+        self.ids = torch.full((len(prompts), width), pad_id)
+        self.real = torch.zeros(len(prompts), width, dtype=torch.bool)
+        for row, prompt in enumerate(prompts):
+            self.ids[row, width - len(prompt):] = torch.tensor(prompt)
+            self.real[row, width - len(prompt):] = True
+        self.positions = (self.real.long().cumsum(-1) - 1).clamp(min=0)
+
+    def first_mask(self):
+        """What each token may look at in the first step: the real tokens up to itself. A padding token looks only
+        at itself, because a row with nothing to look at would give NaN ("not a number") in the softmax."""
+        width = self.ids.shape[1]
+        causal = torch.ones(width, width, dtype=torch.bool).tril()
+        return ((causal & self.real[:, None, :]) | torch.eye(width, dtype=torch.bool))[:, None]
 
 
 class LanguageModel(nn.Module):
@@ -207,24 +236,14 @@ class LanguageModel(nn.Module):
         return self.lm_head(self.hidden_states(ids))
 
     @torch.no_grad()
-    def generate(self, prompts, end_id, pad_id, max_new_tokens=72):
+    def generate(self, prompts, *, end_id, pad_id, max_new_tokens=72):
         """Greedy writing: at each step take the token with the highest score. Works on a batch of prompts
-        (lists of token numbers) at once. Returns the new tokens of each prompt, up to and including end_id.
-
-        The prompts are padded on the left, so every row's next token is at the same place. A mask stops real
-        tokens from looking at the padding, and positions count only real tokens."""
-        width = max(map(len, prompts))
-        ids = torch.full((len(prompts), width), pad_id)
-        real = torch.zeros(len(prompts), width, dtype=torch.bool)
-        for row, prompt in enumerate(prompts):
-            ids[row, width - len(prompt):] = torch.tensor(prompt)
-            real[row, width - len(prompt):] = True
-        positions = (real.long().cumsum(-1) - 1).clamp(min=0)
-        mask = torch.ones(width, width, dtype=torch.bool).tril() & real[:, None, :]  # the past, real tokens only
-        mask |= torch.eye(width, dtype=torch.bool)  # a padding row sees itself, so no row is completely empty
+        (lists of token numbers) at once. Returns the new tokens of each prompt, up to and including end_id."""
+        batch = LeftPaddedBatch(prompts, pad_id)
+        real, positions = batch.real, batch.positions
         cache, written = KVCache(), [[] for _ in prompts]
         done = torch.zeros(len(prompts), dtype=torch.bool)
-        last = self.model(ids, positions, mask[:, None], cache)[:, -1]
+        last = self.model(batch.ids, positions, batch.first_mask(), cache)[:, -1]
         for step in range(max_new_tokens):
             next_ids = self.lm_head(last).argmax(-1)
             for row in (~done).nonzero().flatten().tolist():

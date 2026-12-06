@@ -21,7 +21,7 @@ NOT_SCORED = -100  # the label of a token the loss ignores (the prompt and the p
 
 @dataclass
 class TrainingSettings:
-    steps: int = 60  # planned optimizer steps (sets the step schedule)
+    steps: int = 60  # planned optimizer steps; with schedule "time" only an upper limit, so set it high
     minutes: float = 9.5  # hard limit for the training loop
     batch: int = 8  # examples per step
     lr: float = 2e-4  # peak learning rate
@@ -41,12 +41,14 @@ class StepSchedule:
     def scale(self, step, elapsed):
         if step < self.warm:
             return (step + 1) / self.warm
-        return 1 - 0.9 * (step - self.warm + 1) / max(1, self.planned - self.warm)
+        return max(0.1, 1 - 0.9 * (step - self.warm + 1) / max(1, self.planned - self.warm))
 
 
 class ClockSchedule:
-    """Like StepSchedule, but the fall follows the clock: full rate after warm-up, 10% at the time limit.
-    It gives several kinds of model the same training time without guessing their speed."""
+    """Like StepSchedule, but the fall follows the clock: the rate falls with the time since training started and
+    reaches 10% at the time limit. Right after warm-up it is a little below the peak (about 0.96 in these runs,
+    where warm-up takes about 4% of the time). It gives several kinds of model the same training time without
+    guessing their speed."""
 
     def __init__(self, limit_seconds, warmup):
         self.limit, self.warm = limit_seconds, max(1, warmup)
@@ -62,6 +64,8 @@ class Batcher:
     skipped."""
 
     def __init__(self, examples, tokenizer, size, rng, prompt_format=None):
+        if size < 1 or len(examples) < size:
+            raise ValueError(f"a batch needs at least 1 example and at most {len(examples)} (got {size})")
         self.examples, self.tokenizer, self.size, self.rng = examples, tokenizer, size, rng
         self.format = prompt_format or PromptFormat()
         self.pad_id = tokenizer.token_id(self.format.END)
@@ -75,7 +79,10 @@ class Batcher:
 
     def encode(self, batch):
         """Token numbers of prompt + answer, padded on the right. Labels copy the answer's numbers and mark the
-        prompt and the padding NOT_SCORED. real is True where a token is not padding."""
+        prompt and the padding NOT_SCORED. real is True where a token is not padding.
+
+        The model needs no padding mask here: the padding comes after the text, and a token only looks at the
+        tokens before it. Only the MoE kind uses `real`, to send no padding to its experts."""
         rows = []
         for example in batch:
             prompt = self.tokenizer.encode(self.format.prompt(example.message))
@@ -93,13 +100,13 @@ class Batcher:
 
 
 class Trainer:
-    """Turns the dense model into the chosen kind, then fine-tunes it. Only the answer is scored, not the
+    """Fine-tunes a model of the given kind (already applied to the model). Only the answer is scored, not the
     prompt: the model learns to write answers, not to repeat requests."""
 
     def __init__(self, model, kind, tokenizer, settings):
+        if settings.train_layers and kind.name != "dense":
+            raise ValueError("train_layers works with the dense kind only (it would freeze the looped gates)")
         self.model, self.kind, self.tokenizer, self.settings = model, kind, tokenizer, settings
-        torch.manual_seed(settings.seed)  # the MoE router starts random: the seed makes it the same every run
-        kind.apply(model)
         self.weights = self.trainable_weights()
         self.optimizer = torch.optim.AdamW(self.weights, lr=settings.lr, betas=(0.9, 0.95), weight_decay=0.0)
 
@@ -118,8 +125,10 @@ class Trainer:
     def answer_loss(self, ids, labels, real):
         """Cross-entropy on the answer tokens. The output layer runs only where a token is scored."""
         self.kind.mark_real_tokens(self.model, real)  # the MoE kind skips the padding
-        hidden = self.model.hidden_states(ids)
-        self.kind.mark_real_tokens(self.model, None)
+        try:
+            hidden = self.model.hidden_states(ids)
+        finally:
+            self.kind.mark_real_tokens(self.model, None)  # cleared even after an error, so it can never go stale
         hidden, labels = hidden[:, :-1], labels[:, 1:]  # position t predicts token t + 1
         scored = labels != NOT_SCORED
         return F.cross_entropy(self.model.lm_head(hidden[scored]), labels[scored])

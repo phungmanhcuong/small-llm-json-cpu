@@ -84,3 +84,9 @@ def test_special_tokens_and_round_trip(tokenizer):
     assert tokenizer.token_id("<|im_end|>") == 2
     text = "Giao 3 thùng 📦 đến Hà Nội<|im_end|>"
     assert tokenizer.decode(tokenizer.encode(text)) == text
+
+
+def test_a_tokenizer_without_special_tokens(tokenizer):
+    """Gemini review, round 1: with no special tokens, the text was cut between every two characters."""
+    plain = ByteLevelBPETokenizer(tokenizer.vocab, list(tokenizer.ranks), {})
+    assert plain.encode("hello world") == tokenizer.encode("hello world") == [28120, 905]

@@ -66,12 +66,24 @@ def test_agrees_with_the_safetensors_package(tmp_path):
         assert torch.equal(SafetensorsFile(theirs).read()[name], tensor)
 
 
+def test_the_reader_refuses_a_damaged_file(tmp_path):
+    """Gemini review, round 1: offsets that did not fit the file were not checked."""
+    path = tmp_path / "w.safetensors"
+    SafetensorsFile(path).write({"w": torch.ones(4)})
+    raw = path.read_bytes()
+    size = struct.unpack("<Q", raw[:8])[0]
+    header = raw[8:8 + size].decode().replace('"data_offsets":[0,16]', '"data_offsets":[0,32]')
+    path.write_bytes(raw[:8] + header.encode() + raw[8 + size:])
+    with pytest.raises(ValueError, match="does not fit"):
+        SafetensorsFile(path).read()
+
+
 def test_download_checks_every_file(tmp_path):
     remote = tmp_path / "remote"
     remote.mkdir()
     (remote / "config.json").write_text('{"a": 1}')
     files = {"config.json": hashlib.sha256(b'{"a": 1}').hexdigest()}
-    hub = ModelFiles(cache=tmp_path / "cache", base_url=remote.as_uri(), files=files)
+    hub = ModelFiles(cache=tmp_path / "cache", base_url=remote.as_uri() + "/", files=files)  # a slash at the end
     folder = hub.fetch()
     assert (folder / "config.json").read_text() == '{"a": 1}'
     (folder / "config.json").write_text("damaged")
@@ -81,4 +93,4 @@ def test_download_checks_every_file(tmp_path):
     (folder / "config.json").unlink()
     with pytest.raises(ValueError, match="SHA-256"):
         hub.fetch()
-    assert not (folder / "config.json").exists()
+    assert not (folder / "config.json").exists() and not list(folder.glob("*.part"))  # the wrong file never landed

@@ -17,6 +17,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from .model import Backbone
+
 
 class ModelKind:
     """Turns the dense model into another kind. Each kind overrides only what it needs."""
@@ -28,6 +30,12 @@ class ModelKind:
 
     def apply(self, model):
         """Change the dense model in place. The dense kind keeps it as it is."""
+
+    def convert(self, model, seed=0):
+        """apply(), after seeding PyTorch's random numbers: the MoE router starts random, and the seed makes it
+        start the same way every run."""
+        torch.manual_seed(seed)
+        self.apply(model)
 
     def mark_real_tokens(self, model, real):
         """Called before a training step with the mask of real (not padding) tokens, and with None after it."""
@@ -58,12 +66,29 @@ class GatedPass(nn.Module):
 
     def __init__(self, layer_index, slot):
         super().__init__()
-        self.layer_index = layer_index
-        self.slot = slot
+        self.layer_index = layer_index  # which layer runs again
+        self.slot = slot  # its own place in the key/value cache: the first pass of that layer uses another one
         self.gate = nn.Parameter(torch.zeros(()))
 
     def forward(self, layer, x, cos, sin, mask=None, cache=None):
-        return x + self.gate * (layer(x, cos, sin, mask, cache, self.slot) - x)
+        change = layer(x, cos, sin, mask, cache, self.slot) - x  # what this pass would add to the numbers
+        return x + self.gate * change  # with the gate at 0, the numbers stay exactly as they were
+
+
+class LoopedBackbone(Backbone):
+    """The dense backbone, plus extra gated passes through its top layers. It takes over the dense backbone's
+    parts, so the layers keep their weights and their names."""
+
+    def __init__(self, dense, passes):
+        nn.Module.__init__(self)
+        self.embed_tokens, self.layers, self.norm, self.rotary = dense.embed_tokens, dense.layers, dense.norm, dense.rotary
+        self.extra_passes = nn.ModuleList(passes)
+
+    def run_layers(self, x, cos, sin, mask=None, cache=None):
+        x = super().run_layers(x, cos, sin, mask, cache)  # every layer once, as in the dense model
+        for extra in self.extra_passes:
+            x = extra(self.layers[extra.layer_index], x, cos, sin, mask, cache)
+        return x
 
 
 class Looped(ModelKind):
@@ -77,15 +102,15 @@ class Looped(ModelKind):
         return {"loops": self.loops, "start": self.start}
 
     def apply(self, model):
-        backbone = model.model
-        count = len(backbone.layers)
+        count = len(model.model.layers)
         if self.start is None:
             self.start = count // 2
-        slot = count  # slots 0..count-1 belong to the first pass
+        passes, slot = [], count  # slots 0..count-1 belong to the first pass
         for _ in range(self.loops - 1):
             for index in range(self.start, count):
-                backbone.extra_passes.append(GatedPass(index, slot))
+                passes.append(GatedPass(index, slot))
                 slot += 1
+        model.model = LoopedBackbone(model.model, passes)
 
 
 class ExpertFeedForward(nn.Module):
@@ -119,9 +144,9 @@ class ExpertFeedForward(nn.Module):
             if rows.numel():  # each expert runs only on the tokens sent to it
                 weight = (weights * picked).sum(-1)[rows].unsqueeze(-1)
                 out.index_add_(0, rows, expert(flat[rows]) * weight)
-        # Load-balancing loss (Switch Transformer): smallest when every expert gets an equal share of the tokens.
-        share = F.one_hot(chosen, len(self.experts)).float().sum((0, 1)) / (flat.shape[0] * self.topk)
-        self.balance = len(self.experts) * (share * probs.mean(0)).sum()
+        if self.training:  # load-balancing loss (Switch Transformer): smallest when the experts share the tokens equally
+            share = F.one_hot(chosen, len(self.experts)).float().sum((0, 1)) / (flat.shape[0] * self.topk)
+            self.balance = len(self.experts) * (share * probs.mean(0)).sum()
         return out
 
 

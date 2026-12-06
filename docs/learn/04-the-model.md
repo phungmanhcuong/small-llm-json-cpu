@@ -1,7 +1,7 @@
 # Lesson 4: Inside the model
 
 **You will learn:** what happens between "token numbers in" and "a score for every next token out":
-embeddings, attention, the feed-forward part, and where the 134 million weights are.
+embeddings, attention, the feed-forward part, and where the 135 million weights are.
 **Code:** [`smalljson/model.py`](../../smalljson/model.py), about 200 lines; read it top to bottom.
 
 ## The big picture
@@ -13,7 +13,7 @@ to the text, and asks again.
 ```mermaid
 flowchart TB
     I["token numbers"] --> E["embedding table:<br>each token becomes 576 numbers"]
-    E --> L1["layer 1"] --> L2["layer 2"] --> D["... 26 more layers ..."] --> L30["layer 30"]
+    E --> L1["layer 1"] --> L2["layer 2"] --> D["... 27 more layers ..."] --> L30["layer 30"]
     L30 --> N["final norm"]
     N --> O["output layer:<br>a score for each of the 49,152 tokens"]
     O --> P["next token = the highest score"]
@@ -40,8 +40,9 @@ flowchart TB
 - **The "+" is a residual connection.** Each part adds its result to what came in, instead of replacing it.
   Information can flow straight through many layers, which makes deep models trainable.
 - **Attention** is the only place where tokens share information.
-- **Feed-forward** works on each token alone: it widens the 576 numbers to 1,536, mixes them, and narrows
-  them back to 576.
+- **Feed-forward** works on each token alone. It widens the 576 numbers to 1,536 in two separate ways; one
+  of them acts like a dimmer switch on the other (this is the "SwiGLU" design); then a third table narrows the
+  result back to 576. That is why the weight table below counts three tables of 576 × 1,536.
 
 ## Attention, step by step
 
@@ -50,6 +51,10 @@ For every token, attention makes three lists of numbers from its hidden state:
 - a **query**: what this token is looking for,
 - a **key**: what this token offers,
 - a **value**: what this token passes on if it is chosen.
+
+Think of a Python dictionary that allows fuzzy lookups. The query is what you search for ("where is the
+number of items?"); each earlier token's key says what it is about ("I am a number"); and instead of returning
+one value, the lookup returns a mix of all the values, mostly from the tokens whose keys match best.
 
 Each token compares its query with the keys of the earlier tokens and its own. Good matches get high weights,
 and the weights add up to 1 (this is what "softmax" does). The token's output is the weighted mix of the
@@ -72,6 +77,32 @@ flowchart LR
   each query and key is turned by an angle that grows with its position. Then how well two tokens match
   depends on how far apart they are.
 
+### Attention with small numbers
+
+Three tokens, each with a key and a value of just 2 numbers. Token 3 compares its query with every key (a "dot
+product": multiply the numbers pair by pair and add them up). Softmax turns the scores into weights that add up
+to 1, and the output is the weighted mix of the values:
+
+```python
+>>> import torch
+>>> keys = torch.tensor([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])     # what tokens 1, 2 and 3 offer
+>>> values = torch.tensor([[10.0, 0.0], [0.0, 10.0], [5.0, 5.0]])  # what they pass on
+>>> query = torch.tensor([2.0, 0.0])                               # what token 3 looks for
+>>> scores = keys @ query
+>>> scores
+tensor([2., 0., 2.])
+>>> weights = torch.softmax(scores, dim=0)
+>>> weights.round(decimals=2)
+tensor([0.4700, 0.0600, 0.4700])
+>>> (weights @ values).round(decimals=1)
+tensor([7., 3.])
+```
+
+Token 1 and token 3 match the query best, so they give most of the output. Two more details in the real model:
+each score is first divided by 8 (the square root of the 64 numbers per head), which keeps the scores from
+growing too big; and token 2 would compare its query only with the keys of tokens 1 and 2, never 3
+("causal").
+
 ## Where the 134 million weights are
 
 | Part | Weights | Why that many |
@@ -84,6 +115,20 @@ flowchart LR
 | final norm | 576 | |
 | output layer | no extra weights | it reuses the embedding table ("tied" weights) |
 | **total** | **134,515,008**<!--speed_c1/dense/weights--> | |
+
+## The shapes of the numbers
+
+PyTorch keeps numbers in tables called tensors. Their shapes, for one message of 7 tokens:
+
+| Step | Shape | Meaning |
+|---|---|---|
+| token numbers | (1, 7) | 1 message, 7 tokens |
+| after the embedding | (1, 7, 576) | 576 numbers per token |
+| queries, cut into heads | (1, 9, 7, 64) | 9 heads, 7 tokens, 64 numbers each |
+| keys and values | (1, 3, 7, 64) | only 3 heads: they are shared |
+| inside the feed-forward part | (1, 7, 1536) | the widened numbers |
+| after the last layer | (1, 7, 576) | back to 576 numbers per token |
+| scores | (1, 7, 49152) | a score for every possible token, at every position |
 
 ## Writing an answer, one token at a time
 
@@ -110,6 +155,10 @@ The repo has a tiny random model with the same design: 4 layers instead of 30, 3
 of 576, and 96 tokens instead of 49,152. Its tokens mean nothing, but a test checks that it gives exactly
 the scores that Hugging Face's own code gives for it.
 
+`generate` takes a list of prompts (here one prompt, so the list holds one list of token numbers).
+`end_id=-1` means "never stop early": this random model would otherwise stop whenever it happened to write the
+end token. `pad_id` is the filler for prompts of different lengths, which this single prompt does not need.
+
 ```python
 >>> import torch
 >>> from smalljson.checkpoint import Checkpoint, count_weights
@@ -121,6 +170,8 @@ the scores that Hugging Face's own code gives for it.
 >>> scores = model(torch.tensor([[5, 17, 42]]))
 >>> scores.shape   # 1 text, 3 positions, a score for each of the 96 tokens
 torch.Size([1, 3, 96])
+>>> model.model.embed_tokens(torch.tensor([[5, 17, 42]])).shape   # 32 numbers per token in this tiny model
+torch.Size([1, 3, 32])
 >>> model.generate([[5, 17, 42, 9, 77, 3]], end_id=-1, pad_id=0, max_new_tokens=5)
 [[10, 45, 58, 45, 43]]
 ```

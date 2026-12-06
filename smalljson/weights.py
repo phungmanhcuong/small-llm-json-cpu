@@ -7,6 +7,7 @@ The format is simple:
 """
 import ctypes
 import json
+import math
 import struct
 import sys
 from pathlib import Path
@@ -33,17 +34,23 @@ class SafetensorsFile:
             return json.loads(stream.read(size))
 
     def read(self):
+        """Every tensor of the file. They share one block of memory with the whole file, so keeping any one of them
+        keeps the whole file in memory (models copy the numbers into their own weights, which is fine)."""
         with open(self.path, "rb") as stream:
             size = struct.unpack("<Q", stream.read(8))[0]
             header = json.loads(stream.read(size))
             data = bytearray(self.path.stat().st_size - 8 - size)
-            stream.readinto(data)  # one copy of the whole file in memory; the tensors below are views into it
+            if stream.readinto(data) != len(data):
+                raise ValueError(f"{self.path}: the file is shorter than expected")
         tensors = {}
         for name, info in header.items():
             if name == "__metadata__":
                 continue
             dtype, (begin, end) = DTYPES[info["dtype"]], info["data_offsets"]
-            count = (end - begin) // torch.empty((), dtype=dtype).element_size()
+            item = torch.empty((), dtype=dtype).element_size()
+            if not 0 <= begin <= end <= len(data) or end - begin != math.prod(info["shape"]) * item:
+                raise ValueError(f"{self.path}: tensor {name} does not fit its place in the file")
+            count = (end - begin) // item
             if count == 0:
                 tensors[name] = torch.empty(info["shape"], dtype=dtype)
             else:
@@ -66,4 +73,6 @@ class SafetensorsFile:
             stream.write(struct.pack("<Q", len(text)) + text)
             for _, tensor in items:
                 tensor = tensor.detach().cpu().contiguous()
+                # The tensor's raw bytes, read straight from its memory. (Without NumPy, which this project does
+                # not use and which has no bfloat16 type anyway.)
                 stream.write(ctypes.string_at(tensor.data_ptr(), tensor.numel() * tensor.element_size()))

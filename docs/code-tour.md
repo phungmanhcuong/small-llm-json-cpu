@@ -12,14 +12,14 @@ per job. The scripts at the top of the repo only read their command-line options
 | [`data.py`](../smalljson/data.py) | `AnswerSampler`, `MessageWriter`, `DatasetBuilder`, `JsonlFile` | the practice data: answer first, then the message | [2](learn/02-the-data.md) |
 | [`gemini.py`](../smalljson/gemini.py) | `GeminiPromptBuilder`, `MessageChecker`, `GeminiReplies` | Gemini's messages, checked by code | [2](learn/02-the-data.md) |
 | [`tokenizer.py`](../smalljson/tokenizer.py) | `ByteAlphabet`, `PieceSplitter`, `ByteLevelBPETokenizer` | text to token numbers and back | [3](learn/03-tokens.md) |
-| [`model.py`](../smalljson/model.py) | `ModelConfig`, `RMSNorm`, `RotaryEmbedding`, `KVCache`, `Attention`, `FeedForward`, `Block`, `Backbone`, `LanguageModel` | the transformer | [4](learn/04-the-model.md) |
+| [`model.py`](../smalljson/model.py) | `ModelConfig`, `RMSNorm`, `RotaryEmbedding`, `KVCache`, `Attention`, `FeedForward`, `Block`, `Backbone`, `LeftPaddedBatch`, `LanguageModel` | the transformer, and writing answers | [4](learn/04-the-model.md) |
 | [`weights.py`](../smalljson/weights.py) | `SafetensorsFile` | reading and writing weight files | [4](learn/04-the-model.md) |
 | [`hub.py`](../smalljson/hub.py) | `ModelFiles` | downloading the base model, with fingerprint checks | [4](learn/04-the-model.md) |
 | [`checkpoint.py`](../smalljson/checkpoint.py) | `Checkpoint` | saving and loading a model folder of any kind | [7](learn/07-model-kinds.md) |
 | [`prompt.py`](../smalljson/prompt.py) | `PromptFormat` | what the model reads and what it must write | [5](learn/05-training.md) |
 | [`training.py`](../smalljson/training.py) | `TrainingSettings`, `StepSchedule`, `ClockSchedule`, `Batcher`, `Trainer` | fine-tuning within a time limit | [5](learn/05-training.md) |
 | [`evaluation.py`](../smalljson/evaluation.py) | `StrictScorer`, `Evaluator` | testing a model | [6](learn/06-testing.md) |
-| [`kinds.py`](../smalljson/kinds.py) | `ModelKind`, `Dense`, `Looped`, `GatedPass`, `MixtureOfExperts`, `ExpertFeedForward` | the three kinds of model | [7](learn/07-model-kinds.md) |
+| [`kinds.py`](../smalljson/kinds.py) | `ModelKind`, `Dense`, `Looped`, `GatedPass`, `LoopedBackbone`, `MixtureOfExperts`, `ExpertFeedForward` | the three kinds of model | [7](learn/07-model-kinds.md) |
 | [`results.py`](../smalljson/results.py) | `RunRecord`, `ResultsTable`, `TrainingCharts` | the README table and the training charts, built from `runs/` | [8](learn/08-experiments.md) |
 
 A good reading order: `task.py`, `data.py`, `tokenizer.py`, `model.py`, `training.py`, `evaluation.py`,
@@ -42,7 +42,11 @@ classDiagram
         +layers
         +norm
         +rotary
+        +run_layers()
+    }
+    class LoopedBackbone {
         +extra_passes
+        +run_layers()
     }
     class Block {
         +input_layernorm
@@ -65,7 +69,9 @@ classDiagram
     ModelKind <|-- Dense
     ModelKind <|-- Looped
     ModelKind <|-- MixtureOfExperts
-    Looped ..> GatedPass : adds 15 to extra_passes
+    Backbone <|-- LoopedBackbone
+    Looped ..> LoopedBackbone : puts in place of the Backbone
+    LoopedBackbone "1" *-- "15" GatedPass : extra_passes
     MixtureOfExperts ..> ExpertFeedForward : puts in place of 15 mlp parts
     ExpertFeedForward "1" *-- "4" FeedForward : experts
 ```

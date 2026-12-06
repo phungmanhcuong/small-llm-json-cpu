@@ -3,6 +3,7 @@ import json
 import shutil
 from pathlib import Path
 
+import pytest
 import torch
 
 from smalljson.data import DatasetBuilder, JsonlFile
@@ -58,3 +59,11 @@ def test_the_evaluator_answers_scores_and_saves(tmp_path):
     saved = JsonlFile(tmp_path / "predictions_test_tiny.jsonl").rows()
     assert result["rows"] == 5 and len(saved) == 5 and result["exact"] == 0.0  # a random model gets nothing right
     assert all(isinstance(row["output"], str) for row in saved)
+
+
+def test_scoring_refuses_missing_outputs():
+    """Gemini review, round 1: a missing output was silently counted as wrong, and nothing to score crashed."""
+    with pytest.raises(ValueError):
+        SCORER.score([RIGHT, RIGHT], [text(RIGHT)])
+    with pytest.raises(ValueError):
+        SCORER.score([], [])

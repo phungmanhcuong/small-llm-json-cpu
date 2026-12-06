@@ -90,3 +90,38 @@ def test_replies_are_checked_and_split(tmp_path):
     assert [e.id for e in kept["train"]] == ["g1_001"] and [e.id for e in kept["test"]] == ["g2_001"]
     assert report["lines"] == 3 and report["kept"] == 2 and report["missing"] == 1
     assert report["dropped"] == {"place": 1}
+
+
+def test_checker_cases_from_the_first_review():
+    """Gemini review, round 1: each of these was judged wrongly before."""
+    morning = Answer("delivery", "box", 2, "Monday", "09:00", "North Gate", False)
+    assert CHECKER.problems("Deliver 2 boxes to North Gate on Monday at 9:00 pm.", morning) == ["time"]
+    assert CHECKER.problems("Deliver 2 boxes to North Gate on Monday at 9:00 am.", morning) == []
+    one = Answer("delivery", "box", 1, "Monday", "09:00", "North Gate", False)
+    assert CHECKER.problems("Deliver a dozen boxes to North Gate on Monday at 09:00.", one) == ["quantity"]
+    assert CHECKER.problems("Deliver a big box to North Gate on Monday at 09:00.", one) == []
+    envelope = Answer("pickup", "envelope", 1, "Monday", "09:00", "North Gate", False)
+    assert CHECKER.problems("Please pick up an envelope from North Gate on Monday at 09:00.", envelope) == []
+    urgent = Answer("delivery", "box", 2, "Monday", "09:00", "North Gate", True)
+    assert CHECKER.problems("Deliver 2 boxes to North Gate on Monday at 09:00. Not urgent.", urgent) == ["urgent"]
+    assert CHECKER.problems("Deliver 2 boxes urgently to North Gate on Monday at 09:00.", urgent) == []
+    assert CHECKER.problems("No, it's urgent: deliver 2 boxes to North Gate on Monday at 09:00.", urgent) == []
+    cancel = Answer("cancel", "box", 2, "Monday", "09:00", "North Gate", False)
+    assert CHECKER.problems("I'm canceling the delivery of 2 boxes at North Gate on Monday at 09:00.", cancel) == []
+    assert CHECKER.problems("Deliver 2 boxes to North Gate on Monday at 09:00, you don't need to knock.",
+                            morning) == []
+
+
+def test_a_repeated_reply_message_is_dropped(tmp_path):
+    """Gemini review, round 1: two ids with the same words could put one message in both train and test."""
+    GeminiPromptBuilder(per_send=2).write(tmp_path, sends=2)
+    first = JsonlFile(tmp_path / "answers.jsonl").rows()[0]
+    answer = Answer.from_dict(first["answer"])
+    verb = {"pickup": "pick up", "delivery": "deliver", "return": "return", "cancel": "cancel"}[answer.action]
+    plural = CHECKER.book.item_word(answer.item, answer.quantity)
+    text = f"please {verb} {answer.quantity} {plural} at {answer.place} {answer.day} at {answer.time}" + \
+        (" urgent" if answer.urgent else "")
+    reply = tmp_path / "reply.md"
+    reply.write_text(f"g1_001\t{text}\ng2_001\t{text.upper()}.\n")
+    kept, report = GeminiReplies(tmp_path / "answers.jsonl").check([reply], train_sends=1)
+    assert report["dropped"].get("repeated") == 1 and len(kept["train"]) + len(kept["test"]) == 1

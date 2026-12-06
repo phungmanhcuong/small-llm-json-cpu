@@ -25,7 +25,8 @@ flowchart TB
 
 The cutting rules come from GPT-2, and SmolLM2 uses them too. Text is cut wherever letters, digits,
 punctuation and spaces meet. A word keeps the one space in front of it, so " boxes", with its space, is
-one piece. SmolLM2 also cuts every digit apart, so "12" becomes two pieces: "1" and "2".
+one piece. Digits are different: SmolLM2 first cuts every digit apart, even from the space in front of it. So
+" 12" becomes three pieces: " ", "1" and "2". That is the lonely ␣ in the diagram.
 
 ### Step 3: bytes as characters
 
@@ -63,6 +64,21 @@ the pairs that appeared most often were added first.
 
 - `<|im_start|>` (token 1) starts a turn.
 - `<|im_end|>` (token 2) ends a turn. When the model writes it, its answer is finished.
+
+Here is one whole training example, exactly as the tokenizer gets it. The model reads everything up to and
+including the line `<|im_start|>assistant`; the last line is what it learns to write:
+
+```python
+>>> from smalljson.prompt import PromptFormat
+>>> from smalljson.task import Answer
+>>> chat = PromptFormat()
+>>> answer = Answer("pickup", "box", 3, "tomorrow", "17:00", "North Gate", False)
+>>> print(chat.prompt("Pick up 3 boxes from North Gate tomorrow at 5 pm") + chat.target(answer))
+<|im_start|>user
+Turn this request into JSON: Pick up 3 boxes from North Gate tomorrow at 5 pm<|im_end|>
+<|im_start|>assistant
+{"action":"pickup","item":"box","quantity":3,"day":"tomorrow","time":"17:00","place":"North Gate","urgent":false}<|im_end|>
+```
 
 ## A real-world surprise
 

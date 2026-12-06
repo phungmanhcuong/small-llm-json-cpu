@@ -30,6 +30,10 @@ flowchart LR
 Because the answer comes first, every answer is right by construction. The same seed always gives the same
 bytes: a test checks the SHA-256 fingerprint of every file.
 
+**A known flaw.** For one envelope, the data maker writes "a envelope" instead of "an envelope" (15 of the
+3,400 messages). It stays as it is, because changing the data would change every published score; the Gemini
+checker accepts "an envelope".
+
 ## Three test files
 
 | File | What it holds | What it shows |
@@ -42,8 +46,8 @@ Each file has 200 messages, and no test message appears in the training data.
 
 ## Messages from another AI, checked by code
 
-Code-written messages all come from 24 patterns, so they sound alike. For more natural wording, Gemini
-wrote 600 messages. But an AI can make mistakes, so Gemini never chose the answers:
+Code-written messages all come from 32 fixed sentence patterns (24 for training and `test_same`, 8 only for
+`test_new`), so they sound alike. For more natural wording, Gemini wrote 600 messages. But an AI can make mistakes, so Gemini never chose the answers:
 
 ```mermaid
 flowchart LR
@@ -70,7 +74,7 @@ Pick an answer, then write a message for it:
 >>> import random
 >>> from smalljson.data import TRAIN_PATTERNS, TRAIN_PLACES, AnswerSampler, MessageWriter
 >>> rng = random.Random(7)
->>> answer, quarter_to = AnswerSampler(TRAIN_PLACES).sample(rng)
+>>> answer, quarter_to = AnswerSampler(TRAIN_PLACES).sample(rng)   # quarter_to: say the time as "quarter to ..."?
 >>> answer
 Answer(action='return', item='envelope', quantity=13, day='Monday', time='09:00', place='Garden Court', urgent=False)
 >>> MessageWriter(TRAIN_PATTERNS).write(rng, answer)

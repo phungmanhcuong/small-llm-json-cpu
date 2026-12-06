@@ -19,7 +19,8 @@ class StrictScorer:
         self.format = prompt_format or PromptFormat()
 
     def parse(self, text):
-        """The answer must be one JSON object and nothing else: extra words around it make it invalid."""
+        """The answer must be one JSON object and nothing else: extra words around it make it invalid. The text
+        is cut at the end token first; that is harmless on text that was already cut, so raw model text works too."""
         try:
             value = json.loads(self.format.answer_part(text))
         except json.JSONDecodeError:
@@ -33,8 +34,10 @@ class StrictScorer:
 
     def score(self, answers, outputs):
         """answers: the right answers as dicts. outputs: what the model wrote, one text per answer."""
+        if not answers:
+            raise ValueError("nothing to score")
         exact, valid, fields = 0, 0, dict.fromkeys(FIELDS, 0)
-        for answer, output in zip(answers, outputs):
+        for answer, output in zip(answers, outputs, strict=True):  # strict: a missing output is an error
             got = self.parse(output)
             valid += got is not None
             got = got or {}
@@ -74,8 +77,9 @@ class Evaluator:
         prompts = [self.tokenizer.encode(self.prompt(message)) for message in messages]
         outputs = []
         for start in range(0, len(prompts), self.batch):
-            written = self.model.generate(prompts[start:start + self.batch], self.end_id, self.end_id,
-                                          self.max_new_tokens)
+            # SmolLM2 has no padding token, so the end token also fills the padding; the mask hides it anyway.
+            written = self.model.generate(prompts[start:start + self.batch], end_id=self.end_id, pad_id=self.end_id,
+                                          max_new_tokens=self.max_new_tokens)
             outputs += [self.format.answer_part(self.tokenizer.decode(ids)) for ids in written]
         return outputs
 

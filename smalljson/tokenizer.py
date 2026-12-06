@@ -67,11 +67,12 @@ class PieceSplitter:
 
     @staticmethod
     def kind(char):
-        """"S" white space, "L" letter, "N" number, "P" anything else, as in Unicode's character categories."""
+        """"S" white space, "L" letter, "N" number (from Unicode's character groups), "O" anything else:
+        punctuation, symbols, emoji, accent marks."""
         if char.isspace() and char not in "\x1c\x1d\x1e\x1f":  # Unicode White_Space (Python also counts \x1c-\x1f)
             return "S"
         group = unicodedata.category(char)[0]
-        return group if group in "LN" else "P"
+        return group if group in "LN" else "O"
 
     def digit_chunks(self, text):
         """Before the rules, every digit becomes a chunk of its own: "at 12:45" -> "at ", "1", "2", ":", "4", "5"."""
@@ -87,27 +88,39 @@ class PieceSplitter:
         return chunks + [current] if current else chunks
 
     def rule_pieces(self, text):
-        pieces, i, size = [], 0, len(text)
-        while i < size:
-            contraction = next((c for c in self.CONTRACTIONS if text.startswith(c, i)), None)
-            if contraction:  # rule 1
-                pieces.append(contraction)
-                i += len(contraction)
-                continue
-            start = i + 1 if text[i] == " " and i + 1 < size and self.kind(text[i + 1]) != "S" else i
-            kind = self.kind(text[start])
-            end = start + 1
-            if kind != "S":  # rules 2-4: a run of one kind, with the space in front of it (if any)
-                while end < size and self.kind(text[end]) == kind:
-                    end += 1
-            else:  # rule 5
-                while end < size and self.kind(text[end]) == "S":
-                    end += 1
-                if end < size and end - i > 1:
-                    end -= 1
+        pieces, i = [], 0
+        while i < len(text):
+            end = self.contraction_end(text, i) or self.run_end(text, i) or self.space_end(text, i)
             pieces.append(text[i:end])
             i = end
         return pieces
+
+    def contraction_end(self, text, i):
+        """Rule 1: a contraction such as 's or 'll."""
+        for contraction in self.CONTRACTIONS:
+            if text.startswith(contraction, i):
+                return i + len(contraction)
+        return None
+
+    def run_end(self, text, i):
+        """Rules 2 to 4: an optional space, then a run of letters, of numbers, or of other characters."""
+        start = i + 1 if text[i] == " " and i + 1 < len(text) else i
+        kind = self.kind(text[start])
+        if kind == "S":
+            return None
+        end = start + 1
+        while end < len(text) and self.kind(text[end]) == kind:
+            end += 1
+        return end
+
+    def space_end(self, text, i):
+        """Rule 5: a run of white space. If a word follows, the run's last space is left to go with that word."""
+        end = i + 1
+        while end < len(text) and self.kind(text[end]) == "S":
+            end += 1
+        if end < len(text) and end - i > 1:
+            end -= 1
+        return end
 
 
 class ByteLevelBPETokenizer:
@@ -121,7 +134,7 @@ class ByteLevelBPETokenizer:
         self.alphabet = ByteAlphabet()
         self.splitter = PieceSplitter(split_digits)
         longest_first = sorted(special_tokens, key=len, reverse=True)
-        self.special_pattern = re.compile("(" + "|".join(map(re.escape, longest_first)) + ")")
+        self.special_pattern = re.compile("(" + "|".join(map(re.escape, longest_first)) + ")") if special_tokens else None
         self.cache = {}
 
     @classmethod
@@ -149,7 +162,8 @@ class ByteLevelBPETokenizer:
 
     def encode(self, text):
         ids = []
-        for part in self.special_pattern.split(text):  # step 1: special tokens stay whole
+        parts = self.special_pattern.split(text) if self.special_pattern else [text]
+        for part in parts:  # step 1: special tokens stay whole
             if part in self.special:
                 ids.append(self.special[part])
             elif part:
@@ -186,5 +200,7 @@ class ByteLevelBPETokenizer:
         return stages
 
     def decode(self, ids):
+        # Like Hugging Face's decoder, this also turns a special token's characters into bytes when it can. That is
+        # right for SmolLM2's special tokens, which are plain ASCII, but would garble one such as "café".
         data = b"".join(self.alphabet.to_bytes(self.token_of[number]) for number in ids)
         return data.decode("utf-8", errors="replace")

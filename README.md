@@ -28,17 +28,19 @@ and copy the place name exactly.
 ```mermaid
 flowchart LR
     subgraph data ["1. data"]
-        C["code writes<br>3,000 messages"]
-        G["Gemini writes 600,<br>code checks each"]
+        C["code writes 3,400 messages:<br>3,000 to train on, 400 to test"]
+        G["Gemini writes 600,<br>code checks each:<br>400 to train on, 200 to test"]
     end
     subgraph train ["2. training"]
         T["fine-tune the<br>pretrained model,<br>under 10 minutes"]
     end
     subgraph test ["3. testing"]
-        E["answer 600 test messages,<br>score strictly"]
+        E["answer the 600 test messages,<br>score strictly"]
     end
     C --> T
     G --> T
+    C -.->|test messages| E
+    G -.->|test messages| E
     T --> E
     E --> R["results table<br>and lessons"]
 ```
@@ -52,8 +54,9 @@ flowchart LR
   learned: the first trained model got only 75.5%<!--r1/test_new--> of those right.
 - **How to fix a weakness with data.** More varied training data raised that to 89.0%<!--r2/test_new-->
   (with Gemini's messages) and 92.5%<!--r3/test_new--> (with made-up place names).
-- **How dense, looped and mixture-of-experts models differ**, and why turning a pretrained model into
-  another kind must keep its answers at the start: a first looped design that did not scored
+- **Three ways to build a model from the same layers:** dense (every layer runs once), looped (some layers
+  run twice) and mixture of experts (each word goes to 2 of 4 specialist copies). And why turning a trained
+  model into another kind must keep its answers at the start: a first looped design that did not scored
   0.0%<!--loop_v1/test_same-->, and the fixed one 93.0%<!--loop_v2/test_new--> to
   96.5%<!--loop_v2/test_same-->.
 
@@ -67,7 +70,7 @@ yourself. Every example in them is run by the tests, so they cannot go out of da
 | 1 | [The job](docs/learn/01-the-job.md) | what the model must do, and what fine-tuning means |
 | 2 | [The data](docs/learn/02-the-data.md) | training data whose answers are always right; why three test files |
 | 3 | [Tokens](docs/learn/03-tokens.md) | how text becomes numbers (BPE) |
-| 4 | [Inside the model](docs/learn/04-the-model.md) | embeddings, attention, the feed-forward part, 134 million weights |
+| 4 | [Inside the model](docs/learn/04-the-model.md) | embeddings, attention, the feed-forward part, 135 million weights |
 | 5 | [Training](docs/learn/05-training.md) | one training step, the loss, the learning rate, the time limit |
 | 6 | [Testing](docs/learn/06-testing.md) | writing answers, strict scoring, reading the mistakes |
 | 7 | [Three kinds of model](docs/learn/07-model-kinds.md) | dense, looped and mixture of experts |

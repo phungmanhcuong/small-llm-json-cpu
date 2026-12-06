@@ -56,8 +56,8 @@ flowchart LR
 
 ## Try it
 
-Start Python in the repo folder (`python3`) and type the lines after `>>>`. The lines without `>>>` are
-what Python answers.
+Start Python in the repo folder and type the lines after `>>>`. The lines without `>>>` are what Python
+answers. Use the Python that has PyTorch installed: after the README's quick start, that is `.venv/bin/python`.
 
 ```python
 >>> from smalljson.task import Answer

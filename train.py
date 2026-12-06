@@ -5,7 +5,8 @@
     python3 train.py --arch moe --schedule time --minutes 8.5 --out model_moe
     python3 train.py --data data --speedtest 6       # time a few steps, save nothing
 
-Only the answer (the JSON) is scored, not the prompt (see smalljson/training.py).
+Only the answer (the JSON) is scored, not the prompt (see smalljson/training.py). --model can also be a model
+folder of a kind (loop or moe): training then continues it, and --arch must name the same kind.
 """
 import argparse
 import json
@@ -52,11 +53,15 @@ def main():
     smalljson.use_threads(options.threads)
     loaded = time.monotonic()
     base = Checkpoint(model_folder(options.model))
-    model, _ = base.load()
+    model, kind = base.load()
     tokenizer = base.tokenizer()
-    settings = {"loop": {"loops": options.loops, "start": options.loop_start},
-                "moe": {"experts": options.experts, "topk": options.topk, "every": options.moe_every}}
-    kind = ModelKind.from_dict({"arch": options.arch, **settings.get(options.arch, {})})
+    if kind.name == "dense":  # start a new kind from the dense model
+        settings = {"loop": {"loops": options.loops, "start": options.loop_start},
+                    "moe": {"experts": options.experts, "topk": options.topk, "every": options.moe_every}}
+        kind = ModelKind.from_dict({"arch": options.arch, **settings.get(options.arch, {})})
+        kind.convert(model, options.seed)
+    elif kind.name != options.arch:
+        cli.error(f"{options.model} is already a {kind.name} model: give --arch {kind.name} to train it further")
     trainer = Trainer(model, kind, tokenizer, TrainingSettings(
         steps=options.steps, minutes=options.minutes, batch=options.batch, lr=options.lr, warmup=options.warmup,
         schedule=options.schedule, balance=options.balance, train_layers=options.train_layers, seed=options.seed))

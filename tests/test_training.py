@@ -103,7 +103,8 @@ def test_time_schedule_falls_with_the_clock():
 
 @pytest.mark.parametrize("kind", [Dense(), Looped(), MixtureOfExperts()], ids=lambda k: k.name)
 def test_a_short_run_learns(kind):
-    model = small_model()
+    model = small_model(kind)
+    assert kind.name == "dense" or sum(1 for _ in model.parameters()) > sum(1 for _ in small_model().parameters())
     trainer = Trainer(model, kind, TOKENIZER, TrainingSettings(steps=8, batch=4, lr=3e-3, warmup=1))
     run = trainer.train(EXAMPLES)
     losses = [row["loss"] for row in run["log"]]
@@ -123,3 +124,35 @@ def test_train_only_the_top_layers():
     trainer = Trainer(model, Dense(), TOKENIZER, TrainingSettings(train_layers=2))
     top = {id(w) for part in [*model.model.layers[-2:], model.model.norm] for w in part.parameters()}
     assert {id(w) for w in trainer.weights} == top
+
+
+def test_the_batcher_refuses_too_few_examples():
+    """Gemini review, round 1: fewer examples than one batch made the batcher loop forever."""
+    with pytest.raises(ValueError):
+        Batcher(EXAMPLES[:3], TOKENIZER, 4, random.Random(0))
+
+
+def test_train_layers_is_for_the_dense_kind_only():
+    """Gemini review, round 1: on a looped model it froze the gates at 0, so the extra passes never counted."""
+    with pytest.raises(ValueError, match="dense"):
+        Trainer(small_model(Looped()), Looped(), TOKENIZER, TrainingSettings(train_layers=2))
+
+
+def test_the_step_schedule_never_goes_below_10_percent():
+    """Gemini review, round 1: past the planned steps the rate went negative."""
+    assert StepSchedule(10, 5).scale(12, 0.0) == 0.1
+
+
+def test_the_moe_padding_mask_is_cleared_even_after_an_error(monkeypatch):
+    model = small_model(MixtureOfExperts())
+    trainer = Trainer(model, MixtureOfExperts(), TOKENIZER, TrainingSettings())
+    monkeypatch.setattr(model, "hidden_states", lambda ids: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        trainer.answer_loss(*a_batch())
+    assert all(part.real is None for part in MixtureOfExperts.expert_parts(model))
+
+
+def test_the_balance_loss_is_computed_only_while_training():
+    model = small_model(MixtureOfExperts()).eval()
+    model(a_batch()[0])
+    assert MixtureOfExperts().extra_loss(model) == 0

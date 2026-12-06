@@ -23,7 +23,7 @@ class ModelFiles:
     def __init__(self, cache=None, base_url=None, files=None):
         root = cache or os.environ.get("SMALLJSON_CACHE") or Path.home() / ".cache" / "smalljson"
         self.folder = Path(root) / f"SmolLM2-135M-Instruct-{REVISION[:7]}"
-        self.base_url = base_url or f"https://huggingface.co/{BASE_MODEL}/resolve/{REVISION}"
+        self.base_url = (base_url or f"https://huggingface.co/{BASE_MODEL}/resolve/{REVISION}").rstrip("/")
         self.files = files or SHA256
 
     def fetch(self):
@@ -34,19 +34,19 @@ class ModelFiles:
             if path.exists() and self.sha256(path) == digest:
                 continue
             print(f"downloading {name} into {self.folder} ...", flush=True)
-            self.download(f"{self.base_url}/{name}", path)
-            if self.sha256(path) != digest:
-                path.unlink()
+            part = path.with_name(path.name + ".part")  # a cut-off or wrong download never takes the file's name
+            self.download(f"{self.base_url}/{name}", part)
+            if self.sha256(part) != digest:
+                part.unlink()
                 raise ValueError(f"{name}: the downloaded file is not the pinned one (its SHA-256 differs)")
+            part.replace(path)
         return self.folder
 
     @staticmethod
     def download(url, path):
-        part = path.with_name(path.name + ".part")  # a cut-off download never looks like a finished file
-        with urllib.request.urlopen(url, timeout=60) as response, open(part, "wb") as out:
+        with urllib.request.urlopen(url, timeout=60) as response, open(path, "wb") as out:
             while chunk := response.read(1 << 20):
                 out.write(chunk)
-        part.replace(path)
 
     @staticmethod
     def sha256(path):

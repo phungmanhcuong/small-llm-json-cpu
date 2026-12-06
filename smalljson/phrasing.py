@@ -13,8 +13,9 @@ NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "
 
 
 class Phrasebook:
-    """All the ways the practice data may say a value. The data maker picks from these lists, and the Gemini
-    checker uses the same lists to recognise what a message says."""
+    """All the ways the code-written data may say a value; the data maker picks from these lists. The Gemini
+    checker (gemini.py) uses the time and number lists too, and adds wider word lists of its own for actions,
+    days and urgency, because people write in more ways than the data maker does."""
 
     @staticmethod
     def verbs(action):

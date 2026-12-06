@@ -12,7 +12,7 @@ import random
 import re
 from pathlib import Path
 
-from .data import TRAIN_PLACES, JsonlFile
+from .data import TRAIN_PLACES, DatasetBuilder, JsonlFile
 from .phrasing import Phrasebook
 from .task import ACTIONS, DAYS, ITEMS, Answer, Example
 
@@ -73,8 +73,9 @@ The facts:
 
 
 ACTION_WORDS = {  # the first action whose words appear decides; "return" is checked before "delivery" ("send back")
-    "cancel": ("cancel", "cancelled", "canceled", "cancelling", "call off", "scrap", "no longer need",
-               "don't need", "do not need"),
+    "cancel": ("cancel", "cancelled", "canceled", "cancelling", "canceling", "call off", "scrap", "no longer need",
+               "don't need the", "do not need the", "don't need them", "do not need them", "don't need it",
+               "do not need it"),
     "return": ("return", "returned", "returning", "returns", "send back", "send them back", "send it back",
                "sent back", "take back", "bring back", "ship back"),
     "pickup": ("pick up", "picked up", "picking up", "pick-up", "pickup", "pick them up", "pick it up", "collect",
@@ -82,7 +83,8 @@ ACTION_WORDS = {  # the first action whose words appear decides; "return" is che
     "delivery": ("deliver", "delivered", "delivering", "delivery", "drop off", "dropped off", "drop-off", "bring",
                  "send over", "send", "sent", "ship", "shipped"),
 }
-URGENT_WORDS = ("urgent", "asap", "as soon as possible", "right away", "immediately", "a.s.a.p")
+URGENT_WORDS = ("urgent", "urgently", "asap", "as soon as possible", "right away", "immediately", "a.s.a.p")
+NEGATIONS = ("not", "no", "non", "isn't", "isnt", "never", "nothing")  # "not urgent" does not say urgent
 
 
 class MessageChecker:
@@ -108,14 +110,28 @@ class MessageChecker:
         return answer.place.lower() in text
 
     def says_quantity(self, text, answer):
-        """The number comes before the item, with at most two words between ("7 big heavy boxes")."""
+        """The number comes before the item, with at most two words between ("7 big heavy boxes"). For one item,
+        "an" counts too ("an envelope"), and the item must be singular: "a dozen boxes" is not one box."""
         nouns = [answer.item, self.book.plural(answer.item)]
         numbers = self.book.quantity_phrases(answer.quantity)
+        if answer.quantity == 1:
+            numbers, nouns = [*numbers, "an"], [answer.item]
         return any(re.search(r"(?<![\w])" + re.escape(n.lower()) + r"(?:\s+\S+){0,2}?\s+" + noun + r"(?![\w])", text)
                    for n in numbers for noun in nouns)
 
     def says_time(self, text, answer):
-        return any(self.has(text, form) for form in self.time_forms(answer.hour, answer.minute))
+        """One of the time's forms appears. A bare clock time such as "9:00" must not be followed by the other half
+        of the day: "9:00 pm" does not say 09:00."""
+        other_half = ("pm", "p.m.", "in the afternoon", "in the evening", "at night") if answer.hour < 12 else \
+            ("am", "a.m.", "in the morning")
+        wrong_after = r"(?!\s*(?:" + "|".join(map(re.escape, other_half)) + r"))"
+        for form in self.time_forms(answer.hour, answer.minute):
+            pattern = r"(?<![\w])" + re.escape(form) + r"(?![\w])"
+            if not re.search(r"[a-z]", form):  # a bare clock time, with no "am", "pm" or day part of its own
+                pattern += wrong_after
+            if re.search(pattern, text):
+                return True
+        return False
 
     def says_day(self, text, answer):
         """Exactly one day is mentioned, and it is the right one."""
@@ -129,7 +145,15 @@ class MessageChecker:
         return False
 
     def says_urgency(self, text, answer):
-        return any(self.has(text, w) for w in URGENT_WORDS) == answer.urgent
+        """An urgency word counts unless "not", "no" or a similar word comes up to two words before it, in the
+        same part of the sentence ("not urgent", "not very urgent"; but "No, it's urgent" is urgent)."""
+        urgent = False
+        for word in URGENT_WORDS:
+            for match in re.finditer(r"(?<![\w])" + re.escape(word) + r"(?![\w])", text):
+                clause = re.split(r"[.,;:!?]", text[:match.start()])[-1]
+                if not set(re.findall(r"[\w']+", clause)[-2:]) & set(NEGATIONS):
+                    urgent = True
+        return urgent == answer.urgent
 
     def time_forms(self, hour, minute):
         """All the ways a person may write this time, in lower case. Wider than the data maker's own list."""
@@ -175,11 +199,18 @@ class GeminiReplies:
                     yield match.group(1), match.group(2)
 
     def check(self, reply_paths, train_sends=4):
-        """Returns the kept examples ({"train": [...], "test": [...]}) and a report of what was dropped and why."""
+        """Returns the kept examples ({"train": [...], "test": [...]}) and a report of what was dropped and why.
+        A message that repeats an earlier one (ignoring capitals and end punctuation) is dropped, so the same
+        message can never be in both the training and the test file."""
         kept = {"train": [], "test": []}
         report = {"replies": len(reply_paths), "lines": 0, "kept": 0, "missing": 0, "dropped": {}}
+        seen = set()
         for ident, message in self.lines(reply_paths):
             report["lines"] += 1
+            if DatasetBuilder.same_text(message) in seen:
+                report["dropped"]["repeated"] = report["dropped"].get("repeated", 0) + 1
+                continue
+            seen.add(DatasetBuilder.same_text(message))
             row = self.answers[ident]
             answer = Answer.from_dict(row["answer"])
             wrong = self.checker.problems(message, answer)
