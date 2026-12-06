@@ -2,10 +2,11 @@
 
     python tests/fixtures/recorders/record_java_fixtures.py
 
-Writes three files, made with the Python standard library only:
+Writes four files, made with the Python standard library only:
     python_random.json  random.Random(seed): the results of random(), choice() and shuffle() in a fixed order
     json_cases.json     values and the exact text json.dumps gives for them: default, compact and indent=1
     float_repr.json     floats and their repr(), the shortest text that reads back as the same float
+    utf8_replace.json   broken UTF-8 bytes and the text bytes.decode("utf-8", errors="replace") makes of them
 """
 import json
 import math
@@ -73,8 +74,22 @@ def float_cases():
     return [repr(value) for value in floats]
 
 
+def utf8_cases():
+    """Broken UTF-8 bytes and the text Python makes of them with errors="replace" (how a tokenizer decodes the
+    bytes of a model's tokens). Each case: the bytes as hex, and the text."""
+    samples = ["41", "c3a9", "e282ac", "f09f93a6", "c3", "e282", "f09f93", "80", "bf41", "c0af", "c180", "e08080",
+               "eda080", "edbfbf", "f4908080", "f8888080", "fe", "ff41", "e2e282ac", "f09f41", "c328", "e28228",
+               "f0288c28", "41c3a9e282f09f93a6", "ef bb bf 41".replace(" ", ""), "00", "7f", "c2a0", "eda080edb080"]
+    rng = random.Random(5)
+    for _ in range(300):  # random short byte strings, mostly broken
+        samples.append(bytes(rng.choice((0x41, 0x80, 0xbf, 0xc2, 0xc3, 0xe0, 0xe2, 0xed, 0xf0, 0xf4, 0xf5, 0xff, 0xa0,
+                                         0x9f)) for _ in range(rng.randint(1, 8))).hex())
+    return [{"hex": sample, "text": bytes.fromhex(sample).decode("utf-8", errors="replace")} for sample in samples]
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "utf8_replace.json").write_text(json.dumps(utf8_cases(), indent=1) + "\n", encoding="utf-8")
     (OUT / "python_random.json").write_text(json.dumps(random_cases()) + "\n", encoding="utf-8")
     (OUT / "json_cases.json").write_text(json.dumps(json_cases(), indent=1) + "\n", encoding="utf-8")
     (OUT / "float_repr.json").write_text(json.dumps({"python": sys.version.split()[0], "repr": float_cases()},

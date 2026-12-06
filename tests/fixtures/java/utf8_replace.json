@@ -1,0 +1,1318 @@
+[
+ {
+  "hex": "41",
+  "text": "A"
+ },
+ {
+  "hex": "c3a9",
+  "text": "\u00e9"
+ },
+ {
+  "hex": "e282ac",
+  "text": "\u20ac"
+ },
+ {
+  "hex": "f09f93a6",
+  "text": "\ud83d\udce6"
+ },
+ {
+  "hex": "c3",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "e282",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "f09f93",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "80",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "bf41",
+  "text": "\ufffdA"
+ },
+ {
+  "hex": "c0af",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "c180",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "e08080",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "eda080",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "edbfbf",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f4908080",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f8888080",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "fe",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "ff41",
+  "text": "\ufffdA"
+ },
+ {
+  "hex": "e2e282ac",
+  "text": "\ufffd\u20ac"
+ },
+ {
+  "hex": "f09f41",
+  "text": "\ufffdA"
+ },
+ {
+  "hex": "c328",
+  "text": "\ufffd("
+ },
+ {
+  "hex": "e28228",
+  "text": "\ufffd("
+ },
+ {
+  "hex": "f0288c28",
+  "text": "\ufffd(\ufffd("
+ },
+ {
+  "hex": "41c3a9e282f09f93a6",
+  "text": "A\u00e9\ufffd\ud83d\udce6"
+ },
+ {
+  "hex": "efbbbf41",
+  "text": "\ufeffA"
+ },
+ {
+  "hex": "00",
+  "text": "\u0000"
+ },
+ {
+  "hex": "7f",
+  "text": "\u007f"
+ },
+ {
+  "hex": "c2a0",
+  "text": "\u00a0"
+ },
+ {
+  "hex": "eda080edb080",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ffe0a0ff9f",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9f",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "a0c2f541bf80e0ed",
+  "text": "\ufffd\ufffd\ufffdA\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e2f080f4",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41ffc2e2",
+  "text": "A\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "bf9fa0e2bf",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "bff4",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "bfbf419f41c2a0c2",
+  "text": "\ufffd\ufffdA\ufffdA\u00a0\ufffd"
+ },
+ {
+  "hex": "9fbfc3",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c2f0f5f5c2bf",
+  "text": "\ufffd\ufffd\ufffd\ufffd\u00bf"
+ },
+ {
+  "hex": "e2c341e0",
+  "text": "\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "bfbfc380e0c39f",
+  "text": "\ufffd\ufffd\u00c0\ufffd\u00df"
+ },
+ {
+  "hex": "f4",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "80c3e09fc3ed",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "bfededffbf41",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffdA"
+ },
+ {
+  "hex": "41ffe09fe2",
+  "text": "A\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f0",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "e0e2f49f41ed41",
+  "text": "\ufffd\ufffd\ufffd\ufffdA\ufffdA"
+ },
+ {
+  "hex": "f4c280",
+  "text": "\ufffd\u0080"
+ },
+ {
+  "hex": "9fede0f0",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f0c3a0ed80f4",
+  "text": "\ufffd\u00e0\ufffd\ufffd"
+ },
+ {
+  "hex": "9fc341e280c2",
+  "text": "\ufffd\ufffdA\ufffd\ufffd"
+ },
+ {
+  "hex": "f0f4e0bfe0c3",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c3f5",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "c3bfa080f5bf",
+  "text": "\u00ff\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "edbfff4180",
+  "text": "\ufffd\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "41c2fff4e09fc3",
+  "text": "A\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f5e2bf41f541a0ed",
+  "text": "\ufffd\ufffdA\ufffdA\ufffd\ufffd"
+ },
+ {
+  "hex": "9fc2bffff4bf",
+  "text": "\ufffd\u00bf\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "80bfe2e0bf419f",
+  "text": "\ufffd\ufffd\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "c3bfedf49fbff0",
+  "text": "\u00ff\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "edffffe0edc3c3ed",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "bf80e29ff0bff5",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9fe0bf80edc3f0a0",
+  "text": "\ufffd\u0fc0\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "80a0a0a0e0ff",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "a0",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "e0f0fff5c3",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c3a0ffffc3e0f5bf",
+  "text": "\u00e0\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ed",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "e0f5c3edc3",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e0c3f5e0ff9f",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e09fbf9f9fffed",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e0f0bff0bfc2",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9fedc3ff80ff",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "bff4a0f4f0f5e2",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f4f0a09ff5",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ff41c2bff4",
+  "text": "\ufffdA\u00bf\ufffd"
+ },
+ {
+  "hex": "f4f5bfc2a0f5bff5",
+  "text": "\ufffd\ufffd\ufffd\u00a0\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ed",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "bf41bf80",
+  "text": "\ufffdA\ufffd\ufffd"
+ },
+ {
+  "hex": "bfedc2f041e2",
+  "text": "\ufffd\ufffd\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "e0e2f5f480f4c2c2",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41e0e2c39fe2",
+  "text": "A\ufffd\ufffd\u00df\ufffd"
+ },
+ {
+  "hex": "ff9f",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "41f0f4c380c3",
+  "text": "A\ufffd\ufffd\u00c0\ufffd"
+ },
+ {
+  "hex": "f4c3e09fbfe2",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9ff4f5f0e0edbf",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f4e2f4",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c2bff480e09ff541",
+  "text": "\u00bf\ufffd\ufffd\ufffd\ufffdA"
+ },
+ {
+  "hex": "80e0f4f4f0bfe0",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e2e2c2edc3edff",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e29fbff4f4c3ff",
+  "text": "\u27ff\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "edc3e241e0",
+  "text": "\ufffd\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "edc3bfed41",
+  "text": "\ufffd\u00ff\ufffdA"
+ },
+ {
+  "hex": "f5f4",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "c2c341a0bf9fe241",
+  "text": "\ufffd\ufffdA\ufffd\ufffd\ufffd\ufffdA"
+ },
+ {
+  "hex": "f0f0c3c2eda041c2",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "c39fbfffc3c3edf4",
+  "text": "\u00df\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f0f59ff4ff8041a0",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "c3c3f0",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f4c3fff041ed",
+  "text": "\ufffd\ufffd\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "e0f5ff9ff4bf",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41",
+  "text": "A"
+ },
+ {
+  "hex": "f0edf580f5",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41e2a0a0",
+  "text": "A\u2820"
+ },
+ {
+  "hex": "f4f4fffff5f5ed",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ede2f59fffc2c3",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9fa080c39f41ffa0",
+  "text": "\ufffd\ufffd\ufffd\u00dfA\ufffd\ufffd"
+ },
+ {
+  "hex": "f4c3f5a0edc3bf",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\u00ff"
+ },
+ {
+  "hex": "edfff0",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e0f0bfe2f4f0a041",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffdA"
+ },
+ {
+  "hex": "ffc2",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "9f80a080f5",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e0",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "80e2ffed41809f",
+  "text": "\ufffd\ufffd\ufffd\ufffdA\ufffd\ufffd"
+ },
+ {
+  "hex": "c2f4",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "ffbf",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "ffedbfbff4",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e2a0bf",
+  "text": "\u283f"
+ },
+ {
+  "hex": "f4c2",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "f0",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "f5e2",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "c341",
+  "text": "\ufffdA"
+ },
+ {
+  "hex": "ffe2",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "41e280",
+  "text": "A\ufffd"
+ },
+ {
+  "hex": "f5f4edede0f5",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41bfffc3bff4",
+  "text": "A\ufffd\ufffd\u00ff\ufffd"
+ },
+ {
+  "hex": "f0f0f4c2c3",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f0c2",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "9fa0c3f0bf",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9fe0edff",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "bfbfff41f5e080",
+  "text": "\ufffd\ufffd\ufffdA\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "80",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "f0f4",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "c2e2edede080a0f0",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f0",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "419fbfe2f5a0c2",
+  "text": "A\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "80f5",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "9fc2bffff4e2e09f",
+  "text": "\ufffd\u00bf\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c3e0f4ff",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "a0e2e2bfff9f",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f5c3a0f5e29f",
+  "text": "\ufffd\u00e0\ufffd\ufffd"
+ },
+ {
+  "hex": "f041f4f4c2ff",
+  "text": "\ufffdA\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e28080",
+  "text": "\u2000"
+ },
+ {
+  "hex": "41",
+  "text": "A"
+ },
+ {
+  "hex": "c2c241",
+  "text": "\ufffd\ufffdA"
+ },
+ {
+  "hex": "edf5a0e041e2edc3",
+  "text": "\ufffd\ufffd\ufffd\ufffdA\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e0eded80c2bff5",
+  "text": "\ufffd\ufffd\ufffd\u00bf\ufffd"
+ },
+ {
+  "hex": "80e09f",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9fedbff0c380c3",
+  "text": "\ufffd\ufffd\ufffd\ufffd\u00c0\ufffd"
+ },
+ {
+  "hex": "a0c3f5",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41ed41e0",
+  "text": "A\ufffdA\ufffd"
+ },
+ {
+  "hex": "e041ff41f5ed",
+  "text": "\ufffdA\ufffdA\ufffd\ufffd"
+ },
+ {
+  "hex": "9fbf80a0f5e0c3ed",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ffbf41c2",
+  "text": "\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "f4",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "f580f4e2",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f5c3bfede0c3",
+  "text": "\ufffd\u00ff\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ffff",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "bfa0c2bff5c241f5",
+  "text": "\ufffd\ufffd\u00bf\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "ffc341ed41eda0",
+  "text": "\ufffd\ufffdA\ufffdA\ufffd\ufffd"
+ },
+ {
+  "hex": "bf4141f09f9ff0",
+  "text": "\ufffdAA\ufffd\ufffd"
+ },
+ {
+  "hex": "80ff80c2a0ed",
+  "text": "\ufffd\ufffd\ufffd\u00a0\ufffd"
+ },
+ {
+  "hex": "ed41",
+  "text": "\ufffdA"
+ },
+ {
+  "hex": "f541ede2",
+  "text": "\ufffdA\ufffd\ufffd"
+ },
+ {
+  "hex": "41",
+  "text": "A"
+ },
+ {
+  "hex": "9fe2edc3f5",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41",
+  "text": "A"
+ },
+ {
+  "hex": "bffff0f5",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c2f0c280e0a080",
+  "text": "\ufffd\ufffd\u0080\u0800"
+ },
+ {
+  "hex": "f0bf",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "9fff",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "f441edf0",
+  "text": "\ufffdA\ufffd\ufffd"
+ },
+ {
+  "hex": "ede2f4a0e2f0",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ff41a0",
+  "text": "\ufffdA\ufffd"
+ },
+ {
+  "hex": "ffed9fc2f0",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "bfc3",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "80a0a0c39fe2e0bf",
+  "text": "\ufffd\ufffd\ufffd\u00df\ufffd\ufffd"
+ },
+ {
+  "hex": "f080ed",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ff80a0e2",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c341edff",
+  "text": "\ufffdA\ufffd\ufffd"
+ },
+ {
+  "hex": "41ffc2a0",
+  "text": "A\ufffd\u00a0"
+ },
+ {
+  "hex": "e08080e2a0",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e2a0a0f041c3",
+  "text": "\u2820\ufffdA\ufffd"
+ },
+ {
+  "hex": "f441ed",
+  "text": "\ufffdA\ufffd"
+ },
+ {
+  "hex": "9ffff5",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ff",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "ff",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "c380a0a0e2f0bf",
+  "text": "\u00c0\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "80c3bfbfc3ed",
+  "text": "\ufffd\u00ff\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c34180f0a0ff",
+  "text": "\ufffdA\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41",
+  "text": "A"
+ },
+ {
+  "hex": "41bf",
+  "text": "A\ufffd"
+ },
+ {
+  "hex": "e29fc3f441c2",
+  "text": "\ufffd\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "bfe0c2e0e041bf",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "ff80c3",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f5ffbf",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "a0e2a0e280e0e0ed",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "edf4e2bf",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41a0f5bff0ededf4",
+  "text": "A\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "80",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "9f9fe2",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c2",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "41",
+  "text": "A"
+ },
+ {
+  "hex": "edffe0e2",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c2c2c39fc2c3f0f0",
+  "text": "\ufffd\ufffd\u00df\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "a0a0a0c2e0e0",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9ff59f9f",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f4",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "e2e0bfbf9fc2ede2",
+  "text": "\ufffd\u0fff\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "80",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "e280a0",
+  "text": "\u2020"
+ },
+ {
+  "hex": "c2a0a0a0e0",
+  "text": "\u00a0\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f5ed9ff0f480a0c2",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ff4180f0f4f4f4",
+  "text": "\ufffdA\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9fe241",
+  "text": "\ufffd\ufffdA"
+ },
+ {
+  "hex": "f541f4c3f0e2",
+  "text": "\ufffdA\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f0ffffe2eda09ff4",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f0",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "a0e2e0",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f5",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "c3c38041",
+  "text": "\ufffd\u00c0A"
+ },
+ {
+  "hex": "a0e0",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "c341c3ffc28041",
+  "text": "\ufffdA\ufffd\ufffd\u0080A"
+ },
+ {
+  "hex": "f5c3",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "ffa09ffff4f4",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "edf08080",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e0a0f0e2",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41f5e2e2bfa0f5",
+  "text": "A\ufffd\ufffd\u2fe0\ufffd"
+ },
+ {
+  "hex": "f5f4e0e2",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "809ffff0ffff",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c280c2c3c3a0",
+  "text": "\u0080\ufffd\ufffd\u00e0"
+ },
+ {
+  "hex": "a0f480bf80",
+  "text": "\ufffd\udbc3\udfc0"
+ },
+ {
+  "hex": "a0bfc2f580f4f4",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e2c2e2edf0f4c2",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e2c380f4e0",
+  "text": "\ufffd\u00c0\ufffd\ufffd"
+ },
+ {
+  "hex": "e241bf",
+  "text": "\ufffdA\ufffd"
+ },
+ {
+  "hex": "c3f4",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "e2c2e0",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f5a0",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "ff8041edbf9f",
+  "text": "\ufffd\ufffdA\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e0c2",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "f5e2c2fff49fa0ed",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41c2",
+  "text": "A\ufffd"
+ },
+ {
+  "hex": "8080e0",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e0f4a0",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f4a0",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "ffe09fa0a0bffff0",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e080",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "c2c2",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "e0bfedf5ffa0",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c2e2",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "e24180f4e0bff541",
+  "text": "\ufffdA\ufffd\ufffd\ufffd\ufffdA"
+ },
+ {
+  "hex": "e2e0ff80eda0ffff",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "4180a0ede0",
+  "text": "A\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e0e2bfc3",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f5ffa0a080f480c3",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e09f80f0e241c2",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "c2c3f5ff80bfc3",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f0ed",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "bff09fe29fc280",
+  "text": "\ufffd\ufffd\ufffd\u0080"
+ },
+ {
+  "hex": "e0bfa080419fa0bf",
+  "text": "\u0fe0\ufffdA\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "a04141c3f0ed",
+  "text": "\ufffdAA\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9ff08041c2c2a0",
+  "text": "\ufffd\ufffd\ufffdA\ufffd\u00a0"
+ },
+ {
+  "hex": "41edf080c3f49ff5",
+  "text": "A\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f04141bfe2a0a0f0",
+  "text": "\ufffdAA\ufffd\u2820\ufffd"
+ },
+ {
+  "hex": "9ff4f5f5f4f5f4",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c2",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "e2",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "a09f9f9fe2e241",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffdA"
+ },
+ {
+  "hex": "e0bfc3",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "e29f80e0",
+  "text": "\u27c0\ufffd"
+ },
+ {
+  "hex": "e2e2c2c3",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ede0c3",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f5",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "a0bf",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "8080f5e241e2bfc2",
+  "text": "\ufffd\ufffd\ufffd\ufffdA\ufffd\ufffd"
+ },
+ {
+  "hex": "ff",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "e0f4edbfedc280e0",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\u0080\ufffd"
+ },
+ {
+  "hex": "41",
+  "text": "A"
+ },
+ {
+  "hex": "a0e280",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "bfa0f5e0e0",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "bfc3f0ff",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c380",
+  "text": "\u00c0"
+ },
+ {
+  "hex": "f5e2",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "c3e0edf0f4ed",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f4bfc341",
+  "text": "\ufffd\ufffd\ufffdA"
+ },
+ {
+  "hex": "ff",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "bfc2edf5ff4141",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffdAA"
+ },
+ {
+  "hex": "a0",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "e2c2f0ff",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "a0c341a0",
+  "text": "\ufffd\ufffdA\ufffd"
+ },
+ {
+  "hex": "41ffe2e0",
+  "text": "A\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f0",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "eded80f580",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f4f0c3fff4f4",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e2c39fbff4f580",
+  "text": "\ufffd\u00df\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41ffc2f0f4e280f0",
+  "text": "A\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9ff0e09fe2",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ede080",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "41f4f4c2f4ed4141",
+  "text": "A\ufffd\ufffd\ufffd\ufffd\ufffdAA"
+ },
+ {
+  "hex": "80e0",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "e0e0c3",
+  "text": "\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "eda0bfff80",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c39f41f5c3",
+  "text": "\u00dfA\ufffd\ufffd"
+ },
+ {
+  "hex": "bff5a0c2ffc3f4",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9fbff4bff441ffe0",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffdA\ufffd\ufffd"
+ },
+ {
+  "hex": "41ed",
+  "text": "A\ufffd"
+ },
+ {
+  "hex": "ff",
+  "text": "\ufffd"
+ },
+ {
+  "hex": "f59ff54141f4e280",
+  "text": "\ufffd\ufffd\ufffdAA\ufffd\ufffd"
+ },
+ {
+  "hex": "fff0f4edf4f4c2",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "ff80",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "4180",
+  "text": "A\ufffd"
+ },
+ {
+  "hex": "c3f5f0f0ff9f80f5",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "80e2a0c3c3",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c3c341a0e0f0f5ed",
+  "text": "\ufffd\ufffdA\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "e2bff5c2c3e0f4c2",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "80bfe080f5e2edf4",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "bfc2bfedbff5f0",
+  "text": "\ufffd\u00bf\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f4e041bfe2c3f4ed",
+  "text": "\ufffd\ufffdA\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f0c2f5bf",
+  "text": "\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "f0a0c39fe0c3f4",
+  "text": "\ufffd\u00df\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "c2c3",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "e09ff0c3edf5ff",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+ },
+ {
+  "hex": "9f80",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "e080",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "9ff5",
+  "text": "\ufffd\ufffd"
+ },
+ {
+  "hex": "9fa0f4bf41",
+  "text": "\ufffd\ufffd\ufffd\ufffdA"
+ },
+ {
+  "hex": "bff5e0ffa0c380",
+  "text": "\ufffd\ufffd\ufffd\ufffd\ufffd\u00c0"
+ },
+ {
+  "hex": "9fe080c380c3ff",
+  "text": "\ufffd\ufffd\ufffd\u00c0\ufffd\ufffd"
+ }
+]

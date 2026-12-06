@@ -1,0 +1,8707 @@
+[
+ {
+  "group": "Lu",
+  "text": "aAb",
+  "ids": [
+   81,
+   5921
+  ],
+  "ids_without_digit_step": [
+   81,
+   5921
+  ],
+  "pieces": [
+   "aAb"
+  ],
+  "decoded": "aAb"
+ },
+ {
+  "group": "Lu",
+  "text": " AA",
+  "ids": [
+   22805
+  ],
+  "ids_without_digit_step": [
+   22805
+  ],
+  "pieces": [
+   " AA"
+  ],
+  "decoded": " AA"
+ },
+ {
+  "group": "Lu",
+  "text": "x A1",
+  "ids": [
+   104,
+   330,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   330,
+   33
+  ],
+  "pieces": [
+   "x",
+   " A",
+   "1"
+  ],
+  "decoded": "x A1"
+ },
+ {
+  "group": "Lu",
+  "text": "A's",
+  "ids": [
+   49,
+   506
+  ],
+  "ids_without_digit_step": [
+   49,
+   506
+  ],
+  "pieces": [
+   "A",
+   "'s"
+  ],
+  "decoded": "A's"
+ },
+ {
+  "group": "Lu",
+  "text": "1A2",
+  "ids": [
+   33,
+   49,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   49,
+   34
+  ],
+  "pieces": [
+   "1",
+   "A",
+   "2"
+  ],
+  "decoded": "1A2"
+ },
+ {
+  "group": "Lu",
+  "text": "A A",
+  "ids": [
+   49,
+   330
+  ],
+  "ids_without_digit_step": [
+   49,
+   330
+  ],
+  "pieces": [
+   "A",
+   " A"
+  ],
+  "decoded": "A A"
+ },
+ {
+  "group": "Lu",
+  "text": "A\n\nA",
+  "ids": [
+   49,
+   198,
+   198,
+   49
+  ],
+  "ids_without_digit_step": [
+   49,
+   198,
+   198,
+   49
+  ],
+  "pieces": [
+   "A",
+   "\n",
+   "\n",
+   "A"
+  ],
+  "decoded": "A\n\nA"
+ },
+ {
+  "group": "Lu",
+  "text": "okA  Ax",
+  "ids": [
+   2231,
+   49,
+   216,
+   29365
+  ],
+  "ids_without_digit_step": [
+   2231,
+   49,
+   216,
+   29365
+  ],
+  "pieces": [
+   "okA",
+   " ",
+   " Ax"
+  ],
+  "decoded": "okA  Ax"
+ },
+ {
+  "group": "Lu",
+  "text": "a\u0416b",
+  "ids": [
+   81,
+   155,
+   240,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   155,
+   240,
+   82
+  ],
+  "pieces": [
+   "a\u0416b"
+  ],
+  "decoded": "a\u0416b"
+ },
+ {
+  "group": "Lu",
+  "text": " \u0416\u0416",
+  "ids": [
+   5470,
+   240,
+   155,
+   240
+  ],
+  "ids_without_digit_step": [
+   5470,
+   240,
+   155,
+   240
+  ],
+  "pieces": [
+   " \u0416\u0416"
+  ],
+  "decoded": " \u0416\u0416"
+ },
+ {
+  "group": "Lu",
+  "text": "x \u04161",
+  "ids": [
+   104,
+   5470,
+   240,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   5470,
+   240,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u0416",
+   "1"
+  ],
+  "decoded": "x \u04161"
+ },
+ {
+  "group": "Lu",
+  "text": "\u0416's",
+  "ids": [
+   155,
+   240,
+   506
+  ],
+  "ids_without_digit_step": [
+   155,
+   240,
+   506
+  ],
+  "pieces": [
+   "\u0416",
+   "'s"
+  ],
+  "decoded": "\u0416's"
+ },
+ {
+  "group": "Lu",
+  "text": "1\u04162",
+  "ids": [
+   33,
+   155,
+   240,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   155,
+   240,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u0416",
+   "2"
+  ],
+  "decoded": "1\u04162"
+ },
+ {
+  "group": "Lu",
+  "text": "\u0416 \u0416",
+  "ids": [
+   155,
+   240,
+   5470,
+   240
+  ],
+  "ids_without_digit_step": [
+   155,
+   240,
+   5470,
+   240
+  ],
+  "pieces": [
+   "\u0416",
+   " \u0416"
+  ],
+  "decoded": "\u0416 \u0416"
+ },
+ {
+  "group": "Lu",
+  "text": "\u0416\n\n\u0416",
+  "ids": [
+   155,
+   240,
+   198,
+   198,
+   155,
+   240
+  ],
+  "ids_without_digit_step": [
+   155,
+   240,
+   198,
+   198,
+   155,
+   240
+  ],
+  "pieces": [
+   "\u0416",
+   "\n",
+   "\n",
+   "\u0416"
+  ],
+  "decoded": "\u0416\n\n\u0416"
+ },
+ {
+  "group": "Lu",
+  "text": "ok\u0416  \u0416x",
+  "ids": [
+   2231,
+   155,
+   240,
+   216,
+   5470,
+   240,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   155,
+   240,
+   216,
+   5470,
+   240,
+   104
+  ],
+  "pieces": [
+   "ok\u0416",
+   " ",
+   " \u0416x"
+  ],
+  "decoded": "ok\u0416  \u0416x"
+ },
+ {
+  "group": "Ll",
+  "text": "aab",
+  "ids": [
+   81,
+   369
+  ],
+  "ids_without_digit_step": [
+   81,
+   369
+  ],
+  "pieces": [
+   "aab"
+  ],
+  "decoded": "aab"
+ },
+ {
+  "group": "Ll",
+  "text": " aa",
+  "ids": [
+   253,
+   81
+  ],
+  "ids_without_digit_step": [
+   253,
+   81
+  ],
+  "pieces": [
+   " aa"
+  ],
+  "decoded": " aa"
+ },
+ {
+  "group": "Ll",
+  "text": "x a1",
+  "ids": [
+   104,
+   253,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   253,
+   33
+  ],
+  "pieces": [
+   "x",
+   " a",
+   "1"
+  ],
+  "decoded": "x a1"
+ },
+ {
+  "group": "Ll",
+  "text": "a's",
+  "ids": [
+   81,
+   506
+  ],
+  "ids_without_digit_step": [
+   81,
+   506
+  ],
+  "pieces": [
+   "a",
+   "'s"
+  ],
+  "decoded": "a's"
+ },
+ {
+  "group": "Ll",
+  "text": "1a2",
+  "ids": [
+   33,
+   81,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   81,
+   34
+  ],
+  "pieces": [
+   "1",
+   "a",
+   "2"
+  ],
+  "decoded": "1a2"
+ },
+ {
+  "group": "Ll",
+  "text": "a a",
+  "ids": [
+   81,
+   253
+  ],
+  "ids_without_digit_step": [
+   81,
+   253
+  ],
+  "pieces": [
+   "a",
+   " a"
+  ],
+  "decoded": "a a"
+ },
+ {
+  "group": "Ll",
+  "text": "a\n\na",
+  "ids": [
+   81,
+   198,
+   198,
+   81
+  ],
+  "ids_without_digit_step": [
+   81,
+   198,
+   198,
+   81
+  ],
+  "pieces": [
+   "a",
+   "\n",
+   "\n",
+   "a"
+  ],
+  "decoded": "a\n\na"
+ },
+ {
+  "group": "Ll",
+  "text": "oka  ax",
+  "ids": [
+   25180,
+   216,
+   3840
+  ],
+  "ids_without_digit_step": [
+   25180,
+   216,
+   3840
+  ],
+  "pieces": [
+   "oka",
+   " ",
+   " ax"
+  ],
+  "decoded": "oka  ax"
+ },
+ {
+  "group": "Ll",
+  "text": "a\u0436b",
+  "ids": [
+   81,
+   40186,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   40186,
+   82
+  ],
+  "pieces": [
+   "a\u0436b"
+  ],
+  "decoded": "a\u0436b"
+ },
+ {
+  "group": "Ll",
+  "text": " \u0436\u0436",
+  "ids": [
+   5470,
+   131,
+   40186
+  ],
+  "ids_without_digit_step": [
+   5470,
+   131,
+   40186
+  ],
+  "pieces": [
+   " \u0436\u0436"
+  ],
+  "decoded": " \u0436\u0436"
+ },
+ {
+  "group": "Ll",
+  "text": "x \u04361",
+  "ids": [
+   104,
+   5470,
+   131,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   5470,
+   131,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u0436",
+   "1"
+  ],
+  "decoded": "x \u04361"
+ },
+ {
+  "group": "Ll",
+  "text": "\u0436's",
+  "ids": [
+   40186,
+   506
+  ],
+  "ids_without_digit_step": [
+   40186,
+   506
+  ],
+  "pieces": [
+   "\u0436",
+   "'s"
+  ],
+  "decoded": "\u0436's"
+ },
+ {
+  "group": "Ll",
+  "text": "1\u04362",
+  "ids": [
+   33,
+   40186,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   40186,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u0436",
+   "2"
+  ],
+  "decoded": "1\u04362"
+ },
+ {
+  "group": "Ll",
+  "text": "\u0436 \u0436",
+  "ids": [
+   40186,
+   5470,
+   131
+  ],
+  "ids_without_digit_step": [
+   40186,
+   5470,
+   131
+  ],
+  "pieces": [
+   "\u0436",
+   " \u0436"
+  ],
+  "decoded": "\u0436 \u0436"
+ },
+ {
+  "group": "Ll",
+  "text": "\u0436\n\n\u0436",
+  "ids": [
+   40186,
+   198,
+   198,
+   40186
+  ],
+  "ids_without_digit_step": [
+   40186,
+   198,
+   198,
+   40186
+  ],
+  "pieces": [
+   "\u0436",
+   "\n",
+   "\n",
+   "\u0436"
+  ],
+  "decoded": "\u0436\n\n\u0436"
+ },
+ {
+  "group": "Ll",
+  "text": "ok\u0436  \u0436x",
+  "ids": [
+   2231,
+   40186,
+   216,
+   5470,
+   131,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   40186,
+   216,
+   5470,
+   131,
+   104
+  ],
+  "pieces": [
+   "ok\u0436",
+   " ",
+   " \u0436x"
+  ],
+  "decoded": "ok\u0436  \u0436x"
+ },
+ {
+  "group": "Lt",
+  "text": "a\u01c5b",
+  "ids": [
+   81,
+   146,
+   223,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   146,
+   223,
+   82
+  ],
+  "pieces": [
+   "a\u01c5b"
+  ],
+  "decoded": "a\u01c5b"
+ },
+ {
+  "group": "Lt",
+  "text": " \u01c5\u01c5",
+  "ids": [
+   216,
+   146,
+   223,
+   146,
+   223
+  ],
+  "ids_without_digit_step": [
+   216,
+   146,
+   223,
+   146,
+   223
+  ],
+  "pieces": [
+   " \u01c5\u01c5"
+  ],
+  "decoded": " \u01c5\u01c5"
+ },
+ {
+  "group": "Lt",
+  "text": "x \u01c51",
+  "ids": [
+   104,
+   216,
+   146,
+   223,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   146,
+   223,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u01c5",
+   "1"
+  ],
+  "decoded": "x \u01c51"
+ },
+ {
+  "group": "Lt",
+  "text": "\u01c5's",
+  "ids": [
+   146,
+   223,
+   506
+  ],
+  "ids_without_digit_step": [
+   146,
+   223,
+   506
+  ],
+  "pieces": [
+   "\u01c5",
+   "'s"
+  ],
+  "decoded": "\u01c5's"
+ },
+ {
+  "group": "Lt",
+  "text": "1\u01c52",
+  "ids": [
+   33,
+   146,
+   223,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   146,
+   223,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u01c5",
+   "2"
+  ],
+  "decoded": "1\u01c52"
+ },
+ {
+  "group": "Lt",
+  "text": "\u01c5 \u01c5",
+  "ids": [
+   146,
+   223,
+   216,
+   146,
+   223
+  ],
+  "ids_without_digit_step": [
+   146,
+   223,
+   216,
+   146,
+   223
+  ],
+  "pieces": [
+   "\u01c5",
+   " \u01c5"
+  ],
+  "decoded": "\u01c5 \u01c5"
+ },
+ {
+  "group": "Lt",
+  "text": "\u01c5\n\n\u01c5",
+  "ids": [
+   146,
+   223,
+   198,
+   198,
+   146,
+   223
+  ],
+  "ids_without_digit_step": [
+   146,
+   223,
+   198,
+   198,
+   146,
+   223
+  ],
+  "pieces": [
+   "\u01c5",
+   "\n",
+   "\n",
+   "\u01c5"
+  ],
+  "decoded": "\u01c5\n\n\u01c5"
+ },
+ {
+  "group": "Lt",
+  "text": "ok\u01c5  \u01c5x",
+  "ids": [
+   2231,
+   146,
+   223,
+   216,
+   216,
+   146,
+   223,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   146,
+   223,
+   216,
+   216,
+   146,
+   223,
+   104
+  ],
+  "pieces": [
+   "ok\u01c5",
+   " ",
+   " \u01c5x"
+  ],
+  "decoded": "ok\u01c5  \u01c5x"
+ },
+ {
+  "group": "Lm",
+  "text": "a\u02b0b",
+  "ids": [
+   81,
+   149,
+   125,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   149,
+   125,
+   82
+  ],
+  "pieces": [
+   "a\u02b0b"
+  ],
+  "decoded": "a\u02b0b"
+ },
+ {
+  "group": "Lm",
+  "text": " \u02b0\u02b0",
+  "ids": [
+   216,
+   149,
+   125,
+   149,
+   125
+  ],
+  "ids_without_digit_step": [
+   216,
+   149,
+   125,
+   149,
+   125
+  ],
+  "pieces": [
+   " \u02b0\u02b0"
+  ],
+  "decoded": " \u02b0\u02b0"
+ },
+ {
+  "group": "Lm",
+  "text": "x \u02b01",
+  "ids": [
+   104,
+   216,
+   149,
+   125,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   149,
+   125,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u02b0",
+   "1"
+  ],
+  "decoded": "x \u02b01"
+ },
+ {
+  "group": "Lm",
+  "text": "\u02b0's",
+  "ids": [
+   149,
+   125,
+   506
+  ],
+  "ids_without_digit_step": [
+   149,
+   125,
+   506
+  ],
+  "pieces": [
+   "\u02b0",
+   "'s"
+  ],
+  "decoded": "\u02b0's"
+ },
+ {
+  "group": "Lm",
+  "text": "1\u02b02",
+  "ids": [
+   33,
+   149,
+   125,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   149,
+   125,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u02b0",
+   "2"
+  ],
+  "decoded": "1\u02b02"
+ },
+ {
+  "group": "Lm",
+  "text": "\u02b0 \u02b0",
+  "ids": [
+   149,
+   125,
+   216,
+   149,
+   125
+  ],
+  "ids_without_digit_step": [
+   149,
+   125,
+   216,
+   149,
+   125
+  ],
+  "pieces": [
+   "\u02b0",
+   " \u02b0"
+  ],
+  "decoded": "\u02b0 \u02b0"
+ },
+ {
+  "group": "Lm",
+  "text": "\u02b0\n\n\u02b0",
+  "ids": [
+   149,
+   125,
+   198,
+   198,
+   149,
+   125
+  ],
+  "ids_without_digit_step": [
+   149,
+   125,
+   198,
+   198,
+   149,
+   125
+  ],
+  "pieces": [
+   "\u02b0",
+   "\n",
+   "\n",
+   "\u02b0"
+  ],
+  "decoded": "\u02b0\n\n\u02b0"
+ },
+ {
+  "group": "Lm",
+  "text": "ok\u02b0  \u02b0x",
+  "ids": [
+   2231,
+   149,
+   125,
+   216,
+   216,
+   149,
+   125,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   149,
+   125,
+   216,
+   216,
+   149,
+   125,
+   104
+  ],
+  "pieces": [
+   "ok\u02b0",
+   " ",
+   " \u02b0x"
+  ],
+  "decoded": "ok\u02b0  \u02b0x"
+ },
+ {
+  "group": "Lm",
+  "text": "a\u30fcb",
+  "ids": [
+   81,
+   35130,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   35130,
+   82
+  ],
+  "pieces": [
+   "a\u30fcb"
+  ],
+  "decoded": "a\u30fcb"
+ },
+ {
+  "group": "Lm",
+  "text": " \u30fc\u30fc",
+  "ids": [
+   216,
+   35130,
+   35130
+  ],
+  "ids_without_digit_step": [
+   216,
+   35130,
+   35130
+  ],
+  "pieces": [
+   " \u30fc\u30fc"
+  ],
+  "decoded": " \u30fc\u30fc"
+ },
+ {
+  "group": "Lm",
+  "text": "x \u30fc1",
+  "ids": [
+   104,
+   216,
+   35130,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   35130,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u30fc",
+   "1"
+  ],
+  "decoded": "x \u30fc1"
+ },
+ {
+  "group": "Lm",
+  "text": "\u30fc's",
+  "ids": [
+   35130,
+   506
+  ],
+  "ids_without_digit_step": [
+   35130,
+   506
+  ],
+  "pieces": [
+   "\u30fc",
+   "'s"
+  ],
+  "decoded": "\u30fc's"
+ },
+ {
+  "group": "Lm",
+  "text": "1\u30fc2",
+  "ids": [
+   33,
+   35130,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   35130,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u30fc",
+   "2"
+  ],
+  "decoded": "1\u30fc2"
+ },
+ {
+  "group": "Lm",
+  "text": "\u30fc \u30fc",
+  "ids": [
+   35130,
+   216,
+   35130
+  ],
+  "ids_without_digit_step": [
+   35130,
+   216,
+   35130
+  ],
+  "pieces": [
+   "\u30fc",
+   " \u30fc"
+  ],
+  "decoded": "\u30fc \u30fc"
+ },
+ {
+  "group": "Lm",
+  "text": "\u30fc\n\n\u30fc",
+  "ids": [
+   35130,
+   198,
+   198,
+   35130
+  ],
+  "ids_without_digit_step": [
+   35130,
+   198,
+   198,
+   35130
+  ],
+  "pieces": [
+   "\u30fc",
+   "\n",
+   "\n",
+   "\u30fc"
+  ],
+  "decoded": "\u30fc\n\n\u30fc"
+ },
+ {
+  "group": "Lm",
+  "text": "ok\u30fc  \u30fcx",
+  "ids": [
+   2231,
+   35130,
+   216,
+   216,
+   35130,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   35130,
+   216,
+   216,
+   35130,
+   104
+  ],
+  "pieces": [
+   "ok\u30fc",
+   " ",
+   " \u30fcx"
+  ],
+  "decoded": "ok\u30fc  \u30fcx"
+ },
+ {
+  "group": "Lm",
+  "text": "a\u3005b",
+  "ids": [
+   81,
+   12109,
+   223,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   12109,
+   223,
+   82
+  ],
+  "pieces": [
+   "a\u3005b"
+  ],
+  "decoded": "a\u3005b"
+ },
+ {
+  "group": "Lm",
+  "text": " \u3005\u3005",
+  "ids": [
+   216,
+   12109,
+   223,
+   12109,
+   223
+  ],
+  "ids_without_digit_step": [
+   216,
+   12109,
+   223,
+   12109,
+   223
+  ],
+  "pieces": [
+   " \u3005\u3005"
+  ],
+  "decoded": " \u3005\u3005"
+ },
+ {
+  "group": "Lm",
+  "text": "x \u30051",
+  "ids": [
+   104,
+   216,
+   12109,
+   223,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   12109,
+   223,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u3005",
+   "1"
+  ],
+  "decoded": "x \u30051"
+ },
+ {
+  "group": "Lm",
+  "text": "\u3005's",
+  "ids": [
+   12109,
+   223,
+   506
+  ],
+  "ids_without_digit_step": [
+   12109,
+   223,
+   506
+  ],
+  "pieces": [
+   "\u3005",
+   "'s"
+  ],
+  "decoded": "\u3005's"
+ },
+ {
+  "group": "Lm",
+  "text": "1\u30052",
+  "ids": [
+   33,
+   12109,
+   223,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   12109,
+   223,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u3005",
+   "2"
+  ],
+  "decoded": "1\u30052"
+ },
+ {
+  "group": "Lm",
+  "text": "\u3005 \u3005",
+  "ids": [
+   12109,
+   223,
+   216,
+   12109,
+   223
+  ],
+  "ids_without_digit_step": [
+   12109,
+   223,
+   216,
+   12109,
+   223
+  ],
+  "pieces": [
+   "\u3005",
+   " \u3005"
+  ],
+  "decoded": "\u3005 \u3005"
+ },
+ {
+  "group": "Lm",
+  "text": "\u3005\n\n\u3005",
+  "ids": [
+   12109,
+   223,
+   198,
+   198,
+   12109,
+   223
+  ],
+  "ids_without_digit_step": [
+   12109,
+   223,
+   198,
+   198,
+   12109,
+   223
+  ],
+  "pieces": [
+   "\u3005",
+   "\n",
+   "\n",
+   "\u3005"
+  ],
+  "decoded": "\u3005\n\n\u3005"
+ },
+ {
+  "group": "Lm",
+  "text": "ok\u3005  \u3005x",
+  "ids": [
+   2231,
+   12109,
+   223,
+   216,
+   216,
+   12109,
+   223,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   12109,
+   223,
+   216,
+   216,
+   12109,
+   223,
+   104
+  ],
+  "pieces": [
+   "ok\u3005",
+   " ",
+   " \u3005x"
+  ],
+  "decoded": "ok\u3005  \u3005x"
+ },
+ {
+  "group": "Lo",
+  "text": "a\u4e2db",
+  "ids": [
+   81,
+   28589,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   28589,
+   82
+  ],
+  "pieces": [
+   "a\u4e2db"
+  ],
+  "decoded": "a\u4e2db"
+ },
+ {
+  "group": "Lo",
+  "text": " \u4e2d\u4e2d",
+  "ids": [
+   216,
+   28589,
+   28589
+  ],
+  "ids_without_digit_step": [
+   216,
+   28589,
+   28589
+  ],
+  "pieces": [
+   " \u4e2d\u4e2d"
+  ],
+  "decoded": " \u4e2d\u4e2d"
+ },
+ {
+  "group": "Lo",
+  "text": "x \u4e2d1",
+  "ids": [
+   104,
+   216,
+   28589,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   28589,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u4e2d",
+   "1"
+  ],
+  "decoded": "x \u4e2d1"
+ },
+ {
+  "group": "Lo",
+  "text": "\u4e2d's",
+  "ids": [
+   28589,
+   506
+  ],
+  "ids_without_digit_step": [
+   28589,
+   506
+  ],
+  "pieces": [
+   "\u4e2d",
+   "'s"
+  ],
+  "decoded": "\u4e2d's"
+ },
+ {
+  "group": "Lo",
+  "text": "1\u4e2d2",
+  "ids": [
+   33,
+   28589,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   28589,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u4e2d",
+   "2"
+  ],
+  "decoded": "1\u4e2d2"
+ },
+ {
+  "group": "Lo",
+  "text": "\u4e2d \u4e2d",
+  "ids": [
+   28589,
+   216,
+   28589
+  ],
+  "ids_without_digit_step": [
+   28589,
+   216,
+   28589
+  ],
+  "pieces": [
+   "\u4e2d",
+   " \u4e2d"
+  ],
+  "decoded": "\u4e2d \u4e2d"
+ },
+ {
+  "group": "Lo",
+  "text": "\u4e2d\n\n\u4e2d",
+  "ids": [
+   28589,
+   198,
+   198,
+   28589
+  ],
+  "ids_without_digit_step": [
+   28589,
+   198,
+   198,
+   28589
+  ],
+  "pieces": [
+   "\u4e2d",
+   "\n",
+   "\n",
+   "\u4e2d"
+  ],
+  "decoded": "\u4e2d\n\n\u4e2d"
+ },
+ {
+  "group": "Lo",
+  "text": "ok\u4e2d  \u4e2dx",
+  "ids": [
+   2231,
+   28589,
+   216,
+   216,
+   28589,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   28589,
+   216,
+   216,
+   28589,
+   104
+  ],
+  "pieces": [
+   "ok\u4e2d",
+   " ",
+   " \u4e2dx"
+  ],
+  "decoded": "ok\u4e2d  \u4e2dx"
+ },
+ {
+  "group": "Lo",
+  "text": "a\u05d0b",
+  "ids": [
+   81,
+   34841,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   34841,
+   82
+  ],
+  "pieces": [
+   "a\u05d0b"
+  ],
+  "decoded": "a\u05d0b"
+ },
+ {
+  "group": "Lo",
+  "text": " \u05d0\u05d0",
+  "ids": [
+   41771,
+   34841
+  ],
+  "ids_without_digit_step": [
+   41771,
+   34841
+  ],
+  "pieces": [
+   " \u05d0\u05d0"
+  ],
+  "decoded": " \u05d0\u05d0"
+ },
+ {
+  "group": "Lo",
+  "text": "x \u05d01",
+  "ids": [
+   104,
+   41771,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   41771,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u05d0",
+   "1"
+  ],
+  "decoded": "x \u05d01"
+ },
+ {
+  "group": "Lo",
+  "text": "\u05d0's",
+  "ids": [
+   34841,
+   506
+  ],
+  "ids_without_digit_step": [
+   34841,
+   506
+  ],
+  "pieces": [
+   "\u05d0",
+   "'s"
+  ],
+  "decoded": "\u05d0's"
+ },
+ {
+  "group": "Lo",
+  "text": "1\u05d02",
+  "ids": [
+   33,
+   34841,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   34841,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u05d0",
+   "2"
+  ],
+  "decoded": "1\u05d02"
+ },
+ {
+  "group": "Lo",
+  "text": "\u05d0 \u05d0",
+  "ids": [
+   34841,
+   41771
+  ],
+  "ids_without_digit_step": [
+   34841,
+   41771
+  ],
+  "pieces": [
+   "\u05d0",
+   " \u05d0"
+  ],
+  "decoded": "\u05d0 \u05d0"
+ },
+ {
+  "group": "Lo",
+  "text": "\u05d0\n\n\u05d0",
+  "ids": [
+   34841,
+   198,
+   198,
+   34841
+  ],
+  "ids_without_digit_step": [
+   34841,
+   198,
+   198,
+   34841
+  ],
+  "pieces": [
+   "\u05d0",
+   "\n",
+   "\n",
+   "\u05d0"
+  ],
+  "decoded": "\u05d0\n\n\u05d0"
+ },
+ {
+  "group": "Lo",
+  "text": "ok\u05d0  \u05d0x",
+  "ids": [
+   2231,
+   34841,
+   216,
+   41771,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   34841,
+   216,
+   41771,
+   104
+  ],
+  "pieces": [
+   "ok\u05d0",
+   " ",
+   " \u05d0x"
+  ],
+  "decoded": "ok\u05d0  \u05d0x"
+ },
+ {
+  "group": "Lo",
+  "text": "a\ud840\udc00b",
+  "ids": [
+   81,
+   187,
+   250,
+   218,
+   218,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   187,
+   250,
+   218,
+   218,
+   82
+  ],
+  "pieces": [
+   "a\ud840\udc00b"
+  ],
+  "decoded": "a\ud840\udc00b"
+ },
+ {
+  "group": "Lo",
+  "text": " \ud840\udc00\ud840\udc00",
+  "ids": [
+   216,
+   187,
+   250,
+   218,
+   218,
+   187,
+   250,
+   218,
+   218
+  ],
+  "ids_without_digit_step": [
+   216,
+   187,
+   250,
+   218,
+   218,
+   187,
+   250,
+   218,
+   218
+  ],
+  "pieces": [
+   " \ud840\udc00\ud840\udc00"
+  ],
+  "decoded": " \ud840\udc00\ud840\udc00"
+ },
+ {
+  "group": "Lo",
+  "text": "x \ud840\udc001",
+  "ids": [
+   104,
+   216,
+   187,
+   250,
+   218,
+   218,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   187,
+   250,
+   218,
+   218,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \ud840\udc00",
+   "1"
+  ],
+  "decoded": "x \ud840\udc001"
+ },
+ {
+  "group": "Lo",
+  "text": "\ud840\udc00's",
+  "ids": [
+   187,
+   250,
+   218,
+   218,
+   506
+  ],
+  "ids_without_digit_step": [
+   187,
+   250,
+   218,
+   218,
+   506
+  ],
+  "pieces": [
+   "\ud840\udc00",
+   "'s"
+  ],
+  "decoded": "\ud840\udc00's"
+ },
+ {
+  "group": "Lo",
+  "text": "1\ud840\udc002",
+  "ids": [
+   33,
+   187,
+   250,
+   218,
+   218,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   187,
+   250,
+   218,
+   218,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\ud840\udc00",
+   "2"
+  ],
+  "decoded": "1\ud840\udc002"
+ },
+ {
+  "group": "Lo",
+  "text": "\ud840\udc00 \ud840\udc00",
+  "ids": [
+   187,
+   250,
+   218,
+   218,
+   216,
+   187,
+   250,
+   218,
+   218
+  ],
+  "ids_without_digit_step": [
+   187,
+   250,
+   218,
+   218,
+   216,
+   187,
+   250,
+   218,
+   218
+  ],
+  "pieces": [
+   "\ud840\udc00",
+   " \ud840\udc00"
+  ],
+  "decoded": "\ud840\udc00 \ud840\udc00"
+ },
+ {
+  "group": "Lo",
+  "text": "\ud840\udc00\n\n\ud840\udc00",
+  "ids": [
+   187,
+   250,
+   218,
+   218,
+   198,
+   198,
+   187,
+   250,
+   218,
+   218
+  ],
+  "ids_without_digit_step": [
+   187,
+   250,
+   218,
+   218,
+   198,
+   198,
+   187,
+   250,
+   218,
+   218
+  ],
+  "pieces": [
+   "\ud840\udc00",
+   "\n",
+   "\n",
+   "\ud840\udc00"
+  ],
+  "decoded": "\ud840\udc00\n\n\ud840\udc00"
+ },
+ {
+  "group": "Lo",
+  "text": "ok\ud840\udc00  \ud840\udc00x",
+  "ids": [
+   2231,
+   187,
+   250,
+   218,
+   218,
+   216,
+   216,
+   187,
+   250,
+   218,
+   218,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   187,
+   250,
+   218,
+   218,
+   216,
+   216,
+   187,
+   250,
+   218,
+   218,
+   104
+  ],
+  "pieces": [
+   "ok\ud840\udc00",
+   " ",
+   " \ud840\udc00x"
+  ],
+  "decoded": "ok\ud840\udc00  \ud840\udc00x"
+ },
+ {
+  "group": "Mn",
+  "text": "a\u0301b",
+  "ids": [
+   81,
+   151,
+   219,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   151,
+   219,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u0301",
+   "b"
+  ],
+  "decoded": "a\u0301b"
+ },
+ {
+  "group": "Mn",
+  "text": " \u0301\u0301",
+  "ids": [
+   216,
+   151,
+   219,
+   151,
+   219
+  ],
+  "ids_without_digit_step": [
+   216,
+   151,
+   219,
+   151,
+   219
+  ],
+  "pieces": [
+   " \u0301\u0301"
+  ],
+  "decoded": " \u0301\u0301"
+ },
+ {
+  "group": "Mn",
+  "text": "x \u03011",
+  "ids": [
+   104,
+   216,
+   151,
+   219,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   151,
+   219,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u0301",
+   "1"
+  ],
+  "decoded": "x \u03011"
+ },
+ {
+  "group": "Mn",
+  "text": "\u0301's",
+  "ids": [
+   151,
+   219,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   151,
+   219,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u0301'",
+   "s"
+  ],
+  "decoded": "\u0301's"
+ },
+ {
+  "group": "Mn",
+  "text": "1\u03012",
+  "ids": [
+   33,
+   151,
+   219,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   151,
+   219,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u0301",
+   "2"
+  ],
+  "decoded": "1\u03012"
+ },
+ {
+  "group": "Mn",
+  "text": "\u0301 \u0301",
+  "ids": [
+   151,
+   219,
+   216,
+   151,
+   219
+  ],
+  "ids_without_digit_step": [
+   151,
+   219,
+   216,
+   151,
+   219
+  ],
+  "pieces": [
+   "\u0301",
+   " \u0301"
+  ],
+  "decoded": "\u0301 \u0301"
+ },
+ {
+  "group": "Mn",
+  "text": "\u0301\n\n\u0301",
+  "ids": [
+   151,
+   219,
+   198,
+   198,
+   151,
+   219
+  ],
+  "ids_without_digit_step": [
+   151,
+   219,
+   198,
+   198,
+   151,
+   219
+  ],
+  "pieces": [
+   "\u0301",
+   "\n",
+   "\n",
+   "\u0301"
+  ],
+  "decoded": "\u0301\n\n\u0301"
+ },
+ {
+  "group": "Mn",
+  "text": "ok\u0301  \u0301x",
+  "ids": [
+   2231,
+   151,
+   219,
+   216,
+   216,
+   151,
+   219,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   151,
+   219,
+   216,
+   216,
+   151,
+   219,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u0301",
+   " ",
+   " \u0301",
+   "x"
+  ],
+  "decoded": "ok\u0301  \u0301x"
+ },
+ {
+  "group": "Mc",
+  "text": "a\u0903b",
+  "ids": [
+   81,
+   4300,
+   221,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   4300,
+   221,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u0903",
+   "b"
+  ],
+  "decoded": "a\u0903b"
+ },
+ {
+  "group": "Mc",
+  "text": " \u0903\u0903",
+  "ids": [
+   12335,
+   221,
+   4300,
+   221
+  ],
+  "ids_without_digit_step": [
+   12335,
+   221,
+   4300,
+   221
+  ],
+  "pieces": [
+   " \u0903\u0903"
+  ],
+  "decoded": " \u0903\u0903"
+ },
+ {
+  "group": "Mc",
+  "text": "x \u09031",
+  "ids": [
+   104,
+   12335,
+   221,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   12335,
+   221,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u0903",
+   "1"
+  ],
+  "decoded": "x \u09031"
+ },
+ {
+  "group": "Mc",
+  "text": "\u0903's",
+  "ids": [
+   4300,
+   221,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   4300,
+   221,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u0903'",
+   "s"
+  ],
+  "decoded": "\u0903's"
+ },
+ {
+  "group": "Mc",
+  "text": "1\u09032",
+  "ids": [
+   33,
+   4300,
+   221,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   4300,
+   221,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u0903",
+   "2"
+  ],
+  "decoded": "1\u09032"
+ },
+ {
+  "group": "Mc",
+  "text": "\u0903 \u0903",
+  "ids": [
+   4300,
+   221,
+   12335,
+   221
+  ],
+  "ids_without_digit_step": [
+   4300,
+   221,
+   12335,
+   221
+  ],
+  "pieces": [
+   "\u0903",
+   " \u0903"
+  ],
+  "decoded": "\u0903 \u0903"
+ },
+ {
+  "group": "Mc",
+  "text": "\u0903\n\n\u0903",
+  "ids": [
+   4300,
+   221,
+   198,
+   198,
+   4300,
+   221
+  ],
+  "ids_without_digit_step": [
+   4300,
+   221,
+   198,
+   198,
+   4300,
+   221
+  ],
+  "pieces": [
+   "\u0903",
+   "\n",
+   "\n",
+   "\u0903"
+  ],
+  "decoded": "\u0903\n\n\u0903"
+ },
+ {
+  "group": "Mc",
+  "text": "ok\u0903  \u0903x",
+  "ids": [
+   2231,
+   4300,
+   221,
+   216,
+   12335,
+   221,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   4300,
+   221,
+   216,
+   12335,
+   221,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u0903",
+   " ",
+   " \u0903",
+   "x"
+  ],
+  "decoded": "ok\u0903  \u0903x"
+ },
+ {
+  "group": "Me",
+  "text": "a\u20ddb",
+  "ids": [
+   81,
+   173,
+   221,
+   247,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   173,
+   221,
+   247,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u20dd",
+   "b"
+  ],
+  "decoded": "a\u20ddb"
+ },
+ {
+  "group": "Me",
+  "text": " \u20dd\u20dd",
+  "ids": [
+   4636,
+   221,
+   247,
+   173,
+   221,
+   247
+  ],
+  "ids_without_digit_step": [
+   4636,
+   221,
+   247,
+   173,
+   221,
+   247
+  ],
+  "pieces": [
+   " \u20dd\u20dd"
+  ],
+  "decoded": " \u20dd\u20dd"
+ },
+ {
+  "group": "Me",
+  "text": "x \u20dd1",
+  "ids": [
+   104,
+   4636,
+   221,
+   247,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   4636,
+   221,
+   247,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u20dd",
+   "1"
+  ],
+  "decoded": "x \u20dd1"
+ },
+ {
+  "group": "Me",
+  "text": "\u20dd's",
+  "ids": [
+   173,
+   221,
+   247,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   173,
+   221,
+   247,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u20dd'",
+   "s"
+  ],
+  "decoded": "\u20dd's"
+ },
+ {
+  "group": "Me",
+  "text": "1\u20dd2",
+  "ids": [
+   33,
+   173,
+   221,
+   247,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   173,
+   221,
+   247,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u20dd",
+   "2"
+  ],
+  "decoded": "1\u20dd2"
+ },
+ {
+  "group": "Me",
+  "text": "\u20dd \u20dd",
+  "ids": [
+   173,
+   221,
+   247,
+   4636,
+   221,
+   247
+  ],
+  "ids_without_digit_step": [
+   173,
+   221,
+   247,
+   4636,
+   221,
+   247
+  ],
+  "pieces": [
+   "\u20dd",
+   " \u20dd"
+  ],
+  "decoded": "\u20dd \u20dd"
+ },
+ {
+  "group": "Me",
+  "text": "\u20dd\n\n\u20dd",
+  "ids": [
+   173,
+   221,
+   247,
+   198,
+   198,
+   173,
+   221,
+   247
+  ],
+  "ids_without_digit_step": [
+   173,
+   221,
+   247,
+   198,
+   198,
+   173,
+   221,
+   247
+  ],
+  "pieces": [
+   "\u20dd",
+   "\n",
+   "\n",
+   "\u20dd"
+  ],
+  "decoded": "\u20dd\n\n\u20dd"
+ },
+ {
+  "group": "Me",
+  "text": "ok\u20dd  \u20ddx",
+  "ids": [
+   2231,
+   173,
+   221,
+   247,
+   216,
+   4636,
+   221,
+   247,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   173,
+   221,
+   247,
+   216,
+   4636,
+   221,
+   247,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u20dd",
+   " ",
+   " \u20dd",
+   "x"
+  ],
+  "decoded": "ok\u20dd  \u20ddx"
+ },
+ {
+  "group": "Nd",
+  "text": "a\u0663b",
+  "ids": [
+   81,
+   164,
+   113,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   164,
+   113,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u0663",
+   "b"
+  ],
+  "decoded": "a\u0663b"
+ },
+ {
+  "group": "Nd",
+  "text": " \u0663\u0663",
+  "ids": [
+   216,
+   164,
+   113,
+   164,
+   113
+  ],
+  "ids_without_digit_step": [
+   16936,
+   113,
+   164,
+   113
+  ],
+  "pieces": [
+   " ",
+   "\u0663",
+   "\u0663"
+  ],
+  "decoded": " \u0663\u0663"
+ },
+ {
+  "group": "Nd",
+  "text": "x \u06631",
+  "ids": [
+   104,
+   216,
+   164,
+   113,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   16936,
+   113,
+   33
+  ],
+  "pieces": [
+   "x",
+   " ",
+   "\u0663",
+   "1"
+  ],
+  "decoded": "x \u06631"
+ },
+ {
+  "group": "Nd",
+  "text": "\u0663's",
+  "ids": [
+   164,
+   113,
+   506
+  ],
+  "ids_without_digit_step": [
+   164,
+   113,
+   506
+  ],
+  "pieces": [
+   "\u0663",
+   "'s"
+  ],
+  "decoded": "\u0663's"
+ },
+ {
+  "group": "Nd",
+  "text": "1\u06632",
+  "ids": [
+   33,
+   164,
+   113,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   164,
+   113,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u0663",
+   "2"
+  ],
+  "decoded": "1\u06632"
+ },
+ {
+  "group": "Nd",
+  "text": "\u0663 \u0663",
+  "ids": [
+   164,
+   113,
+   216,
+   164,
+   113
+  ],
+  "ids_without_digit_step": [
+   164,
+   113,
+   16936,
+   113
+  ],
+  "pieces": [
+   "\u0663",
+   " ",
+   "\u0663"
+  ],
+  "decoded": "\u0663 \u0663"
+ },
+ {
+  "group": "Nd",
+  "text": "\u0663\n\n\u0663",
+  "ids": [
+   164,
+   113,
+   1116,
+   164,
+   113
+  ],
+  "ids_without_digit_step": [
+   164,
+   113,
+   198,
+   198,
+   164,
+   113
+  ],
+  "pieces": [
+   "\u0663",
+   "\n\n",
+   "\u0663"
+  ],
+  "decoded": "\u0663\n\n\u0663"
+ },
+ {
+  "group": "Nd",
+  "text": "ok\u0663  \u0663x",
+  "ids": [
+   2231,
+   164,
+   113,
+   256,
+   164,
+   113,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   164,
+   113,
+   216,
+   16936,
+   113,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u0663",
+   "  ",
+   "\u0663",
+   "x"
+  ],
+  "decoded": "ok\u0663  \u0663x"
+ },
+ {
+  "group": "Nd",
+  "text": "a\uff13b",
+  "ids": [
+   81,
+   8083,
+   237,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   8083,
+   237,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\uff13",
+   "b"
+  ],
+  "decoded": "a\uff13b"
+ },
+ {
+  "group": "Nd",
+  "text": " \uff13\uff13",
+  "ids": [
+   216,
+   8083,
+   237,
+   8083,
+   237
+  ],
+  "ids_without_digit_step": [
+   216,
+   8083,
+   237,
+   8083,
+   237
+  ],
+  "pieces": [
+   " ",
+   "\uff13",
+   "\uff13"
+  ],
+  "decoded": " \uff13\uff13"
+ },
+ {
+  "group": "Nd",
+  "text": "x \uff131",
+  "ids": [
+   104,
+   216,
+   8083,
+   237,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   8083,
+   237,
+   33
+  ],
+  "pieces": [
+   "x",
+   " ",
+   "\uff13",
+   "1"
+  ],
+  "decoded": "x \uff131"
+ },
+ {
+  "group": "Nd",
+  "text": "\uff13's",
+  "ids": [
+   8083,
+   237,
+   506
+  ],
+  "ids_without_digit_step": [
+   8083,
+   237,
+   506
+  ],
+  "pieces": [
+   "\uff13",
+   "'s"
+  ],
+  "decoded": "\uff13's"
+ },
+ {
+  "group": "Nd",
+  "text": "1\uff132",
+  "ids": [
+   33,
+   8083,
+   237,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   8083,
+   237,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\uff13",
+   "2"
+  ],
+  "decoded": "1\uff132"
+ },
+ {
+  "group": "Nd",
+  "text": "\uff13 \uff13",
+  "ids": [
+   8083,
+   237,
+   216,
+   8083,
+   237
+  ],
+  "ids_without_digit_step": [
+   8083,
+   237,
+   216,
+   8083,
+   237
+  ],
+  "pieces": [
+   "\uff13",
+   " ",
+   "\uff13"
+  ],
+  "decoded": "\uff13 \uff13"
+ },
+ {
+  "group": "Nd",
+  "text": "\uff13\n\n\uff13",
+  "ids": [
+   8083,
+   237,
+   1116,
+   8083,
+   237
+  ],
+  "ids_without_digit_step": [
+   8083,
+   237,
+   198,
+   198,
+   8083,
+   237
+  ],
+  "pieces": [
+   "\uff13",
+   "\n\n",
+   "\uff13"
+  ],
+  "decoded": "\uff13\n\n\uff13"
+ },
+ {
+  "group": "Nd",
+  "text": "ok\uff13  \uff13x",
+  "ids": [
+   2231,
+   8083,
+   237,
+   256,
+   8083,
+   237,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   8083,
+   237,
+   216,
+   216,
+   8083,
+   237,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\uff13",
+   "  ",
+   "\uff13",
+   "x"
+  ],
+  "decoded": "ok\uff13  \uff13x"
+ },
+ {
+  "group": "Nd",
+  "text": "a\ud835\udfceb",
+  "ids": [
+   81,
+   23159,
+   249,
+   232,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   23159,
+   249,
+   232,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\ud835\udfce",
+   "b"
+  ],
+  "decoded": "a\ud835\udfceb"
+ },
+ {
+  "group": "Nd",
+  "text": " \ud835\udfce\ud835\udfce",
+  "ids": [
+   216,
+   23159,
+   249,
+   232,
+   23159,
+   249,
+   232
+  ],
+  "ids_without_digit_step": [
+   216,
+   23159,
+   249,
+   232,
+   23159,
+   249,
+   232
+  ],
+  "pieces": [
+   " ",
+   "\ud835\udfce",
+   "\ud835\udfce"
+  ],
+  "decoded": " \ud835\udfce\ud835\udfce"
+ },
+ {
+  "group": "Nd",
+  "text": "x \ud835\udfce1",
+  "ids": [
+   104,
+   216,
+   23159,
+   249,
+   232,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   23159,
+   249,
+   232,
+   33
+  ],
+  "pieces": [
+   "x",
+   " ",
+   "\ud835\udfce",
+   "1"
+  ],
+  "decoded": "x \ud835\udfce1"
+ },
+ {
+  "group": "Nd",
+  "text": "\ud835\udfce's",
+  "ids": [
+   23159,
+   249,
+   232,
+   506
+  ],
+  "ids_without_digit_step": [
+   23159,
+   249,
+   232,
+   506
+  ],
+  "pieces": [
+   "\ud835\udfce",
+   "'s"
+  ],
+  "decoded": "\ud835\udfce's"
+ },
+ {
+  "group": "Nd",
+  "text": "1\ud835\udfce2",
+  "ids": [
+   33,
+   23159,
+   249,
+   232,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   23159,
+   249,
+   232,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\ud835\udfce",
+   "2"
+  ],
+  "decoded": "1\ud835\udfce2"
+ },
+ {
+  "group": "Nd",
+  "text": "\ud835\udfce \ud835\udfce",
+  "ids": [
+   23159,
+   249,
+   232,
+   216,
+   23159,
+   249,
+   232
+  ],
+  "ids_without_digit_step": [
+   23159,
+   249,
+   232,
+   216,
+   23159,
+   249,
+   232
+  ],
+  "pieces": [
+   "\ud835\udfce",
+   " ",
+   "\ud835\udfce"
+  ],
+  "decoded": "\ud835\udfce \ud835\udfce"
+ },
+ {
+  "group": "Nd",
+  "text": "\ud835\udfce\n\n\ud835\udfce",
+  "ids": [
+   23159,
+   249,
+   232,
+   1116,
+   23159,
+   249,
+   232
+  ],
+  "ids_without_digit_step": [
+   23159,
+   249,
+   232,
+   198,
+   198,
+   23159,
+   249,
+   232
+  ],
+  "pieces": [
+   "\ud835\udfce",
+   "\n\n",
+   "\ud835\udfce"
+  ],
+  "decoded": "\ud835\udfce\n\n\ud835\udfce"
+ },
+ {
+  "group": "Nd",
+  "text": "ok\ud835\udfce  \ud835\udfcex",
+  "ids": [
+   2231,
+   23159,
+   249,
+   232,
+   256,
+   23159,
+   249,
+   232,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   23159,
+   249,
+   232,
+   216,
+   216,
+   23159,
+   249,
+   232,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\ud835\udfce",
+   "  ",
+   "\ud835\udfce",
+   "x"
+  ],
+  "decoded": "ok\ud835\udfce  \ud835\udfcex"
+ },
+ {
+  "group": "Nl",
+  "text": "a\u2167b",
+  "ids": [
+   81,
+   173,
+   223,
+   117,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   173,
+   223,
+   117,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u2167",
+   "b"
+  ],
+  "decoded": "a\u2167b"
+ },
+ {
+  "group": "Nl",
+  "text": " \u2167\u2167",
+  "ids": [
+   216,
+   173,
+   223,
+   117,
+   173,
+   223,
+   117
+  ],
+  "ids_without_digit_step": [
+   4636,
+   223,
+   117,
+   173,
+   223,
+   117
+  ],
+  "pieces": [
+   " ",
+   "\u2167",
+   "\u2167"
+  ],
+  "decoded": " \u2167\u2167"
+ },
+ {
+  "group": "Nl",
+  "text": "x \u21671",
+  "ids": [
+   104,
+   216,
+   173,
+   223,
+   117,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   4636,
+   223,
+   117,
+   33
+  ],
+  "pieces": [
+   "x",
+   " ",
+   "\u2167",
+   "1"
+  ],
+  "decoded": "x \u21671"
+ },
+ {
+  "group": "Nl",
+  "text": "\u2167's",
+  "ids": [
+   173,
+   223,
+   117,
+   506
+  ],
+  "ids_without_digit_step": [
+   173,
+   223,
+   117,
+   506
+  ],
+  "pieces": [
+   "\u2167",
+   "'s"
+  ],
+  "decoded": "\u2167's"
+ },
+ {
+  "group": "Nl",
+  "text": "1\u21672",
+  "ids": [
+   33,
+   173,
+   223,
+   117,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   173,
+   223,
+   117,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u2167",
+   "2"
+  ],
+  "decoded": "1\u21672"
+ },
+ {
+  "group": "Nl",
+  "text": "\u2167 \u2167",
+  "ids": [
+   173,
+   223,
+   117,
+   216,
+   173,
+   223,
+   117
+  ],
+  "ids_without_digit_step": [
+   173,
+   223,
+   117,
+   4636,
+   223,
+   117
+  ],
+  "pieces": [
+   "\u2167",
+   " ",
+   "\u2167"
+  ],
+  "decoded": "\u2167 \u2167"
+ },
+ {
+  "group": "Nl",
+  "text": "\u2167\n\n\u2167",
+  "ids": [
+   173,
+   223,
+   117,
+   1116,
+   173,
+   223,
+   117
+  ],
+  "ids_without_digit_step": [
+   173,
+   223,
+   117,
+   198,
+   198,
+   173,
+   223,
+   117
+  ],
+  "pieces": [
+   "\u2167",
+   "\n\n",
+   "\u2167"
+  ],
+  "decoded": "\u2167\n\n\u2167"
+ },
+ {
+  "group": "Nl",
+  "text": "ok\u2167  \u2167x",
+  "ids": [
+   2231,
+   173,
+   223,
+   117,
+   256,
+   173,
+   223,
+   117,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   173,
+   223,
+   117,
+   216,
+   4636,
+   223,
+   117,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u2167",
+   "  ",
+   "\u2167",
+   "x"
+  ],
+  "decoded": "ok\u2167  \u2167x"
+ },
+ {
+  "group": "No",
+  "text": "a\u00b2b",
+  "ids": [
+   81,
+   19133,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   19133,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u00b2",
+   "b"
+  ],
+  "decoded": "a\u00b2b"
+ },
+ {
+  "group": "No",
+  "text": " \u00b2\u00b2",
+  "ids": [
+   216,
+   19133,
+   19133
+  ],
+  "ids_without_digit_step": [
+   3351,
+   127,
+   19133
+  ],
+  "pieces": [
+   " ",
+   "\u00b2",
+   "\u00b2"
+  ],
+  "decoded": " \u00b2\u00b2"
+ },
+ {
+  "group": "No",
+  "text": "x \u00b21",
+  "ids": [
+   104,
+   216,
+   19133,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   3351,
+   127,
+   33
+  ],
+  "pieces": [
+   "x",
+   " ",
+   "\u00b2",
+   "1"
+  ],
+  "decoded": "x \u00b21"
+ },
+ {
+  "group": "No",
+  "text": "\u00b2's",
+  "ids": [
+   19133,
+   506
+  ],
+  "ids_without_digit_step": [
+   19133,
+   506
+  ],
+  "pieces": [
+   "\u00b2",
+   "'s"
+  ],
+  "decoded": "\u00b2's"
+ },
+ {
+  "group": "No",
+  "text": "1\u00b22",
+  "ids": [
+   33,
+   19133,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   19133,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u00b2",
+   "2"
+  ],
+  "decoded": "1\u00b22"
+ },
+ {
+  "group": "No",
+  "text": "\u00b2 \u00b2",
+  "ids": [
+   19133,
+   216,
+   19133
+  ],
+  "ids_without_digit_step": [
+   19133,
+   3351,
+   127
+  ],
+  "pieces": [
+   "\u00b2",
+   " ",
+   "\u00b2"
+  ],
+  "decoded": "\u00b2 \u00b2"
+ },
+ {
+  "group": "No",
+  "text": "\u00b2\n\n\u00b2",
+  "ids": [
+   19133,
+   1116,
+   19133
+  ],
+  "ids_without_digit_step": [
+   19133,
+   198,
+   198,
+   19133
+  ],
+  "pieces": [
+   "\u00b2",
+   "\n\n",
+   "\u00b2"
+  ],
+  "decoded": "\u00b2\n\n\u00b2"
+ },
+ {
+  "group": "No",
+  "text": "ok\u00b2  \u00b2x",
+  "ids": [
+   2231,
+   19133,
+   256,
+   19133,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   19133,
+   216,
+   3351,
+   127,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u00b2",
+   "  ",
+   "\u00b2",
+   "x"
+  ],
+  "decoded": "ok\u00b2  \u00b2x"
+ },
+ {
+  "group": "No",
+  "text": "a\u00bdb",
+  "ids": [
+   81,
+   16738,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   16738,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u00bd",
+   "b"
+  ],
+  "decoded": "a\u00bdb"
+ },
+ {
+  "group": "No",
+  "text": " \u00bd\u00bd",
+  "ids": [
+   216,
+   16738,
+   16738
+  ],
+  "ids_without_digit_step": [
+   3351,
+   138,
+   16738
+  ],
+  "pieces": [
+   " ",
+   "\u00bd",
+   "\u00bd"
+  ],
+  "decoded": " \u00bd\u00bd"
+ },
+ {
+  "group": "No",
+  "text": "x \u00bd1",
+  "ids": [
+   104,
+   216,
+   16738,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   3351,
+   138,
+   33
+  ],
+  "pieces": [
+   "x",
+   " ",
+   "\u00bd",
+   "1"
+  ],
+  "decoded": "x \u00bd1"
+ },
+ {
+  "group": "No",
+  "text": "\u00bd's",
+  "ids": [
+   16738,
+   506
+  ],
+  "ids_without_digit_step": [
+   16738,
+   506
+  ],
+  "pieces": [
+   "\u00bd",
+   "'s"
+  ],
+  "decoded": "\u00bd's"
+ },
+ {
+  "group": "No",
+  "text": "1\u00bd2",
+  "ids": [
+   33,
+   16738,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   16738,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u00bd",
+   "2"
+  ],
+  "decoded": "1\u00bd2"
+ },
+ {
+  "group": "No",
+  "text": "\u00bd \u00bd",
+  "ids": [
+   16738,
+   216,
+   16738
+  ],
+  "ids_without_digit_step": [
+   16738,
+   3351,
+   138
+  ],
+  "pieces": [
+   "\u00bd",
+   " ",
+   "\u00bd"
+  ],
+  "decoded": "\u00bd \u00bd"
+ },
+ {
+  "group": "No",
+  "text": "\u00bd\n\n\u00bd",
+  "ids": [
+   16738,
+   1116,
+   16738
+  ],
+  "ids_without_digit_step": [
+   16738,
+   198,
+   198,
+   16738
+  ],
+  "pieces": [
+   "\u00bd",
+   "\n\n",
+   "\u00bd"
+  ],
+  "decoded": "\u00bd\n\n\u00bd"
+ },
+ {
+  "group": "No",
+  "text": "ok\u00bd  \u00bdx",
+  "ids": [
+   2231,
+   16738,
+   256,
+   16738,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   16738,
+   216,
+   3351,
+   138,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u00bd",
+   "  ",
+   "\u00bd",
+   "x"
+  ],
+  "decoded": "ok\u00bd  \u00bdx"
+ },
+ {
+  "group": "Pc",
+  "text": "a_b",
+  "ids": [
+   81,
+   79,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   79,
+   82
+  ],
+  "pieces": [
+   "a",
+   "_",
+   "b"
+  ],
+  "decoded": "a_b"
+ },
+ {
+  "group": "Pc",
+  "text": " __",
+  "ids": [
+   2758
+  ],
+  "ids_without_digit_step": [
+   2758
+  ],
+  "pieces": [
+   " __"
+  ],
+  "decoded": " __"
+ },
+ {
+  "group": "Pc",
+  "text": "x _1",
+  "ids": [
+   104,
+   2483,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   2483,
+   33
+  ],
+  "pieces": [
+   "x",
+   " _",
+   "1"
+  ],
+  "decoded": "x _1"
+ },
+ {
+  "group": "Pc",
+  "text": "_'s",
+  "ids": [
+   39710,
+   99
+  ],
+  "ids_without_digit_step": [
+   39710,
+   99
+  ],
+  "pieces": [
+   "_'",
+   "s"
+  ],
+  "decoded": "_'s"
+ },
+ {
+  "group": "Pc",
+  "text": "1_2",
+  "ids": [
+   33,
+   79,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   79,
+   34
+  ],
+  "pieces": [
+   "1",
+   "_",
+   "2"
+  ],
+  "decoded": "1_2"
+ },
+ {
+  "group": "Pc",
+  "text": "_ _",
+  "ids": [
+   79,
+   2483
+  ],
+  "ids_without_digit_step": [
+   79,
+   2483
+  ],
+  "pieces": [
+   "_",
+   " _"
+  ],
+  "decoded": "_ _"
+ },
+ {
+  "group": "Pc",
+  "text": "_\n\n_",
+  "ids": [
+   79,
+   198,
+   198,
+   79
+  ],
+  "ids_without_digit_step": [
+   79,
+   198,
+   198,
+   79
+  ],
+  "pieces": [
+   "_",
+   "\n",
+   "\n",
+   "_"
+  ],
+  "decoded": "_\n\n_"
+ },
+ {
+  "group": "Pc",
+  "text": "ok_  _x",
+  "ids": [
+   2231,
+   79,
+   216,
+   2483,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   79,
+   216,
+   2483,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "_",
+   " ",
+   " _",
+   "x"
+  ],
+  "decoded": "ok_  _x"
+ },
+ {
+  "group": "Pc",
+  "text": "a\u203fb",
+  "ids": [
+   81,
+   321,
+   140,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   321,
+   140,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u203f",
+   "b"
+  ],
+  "decoded": "a\u203fb"
+ },
+ {
+  "group": "Pc",
+  "text": " \u203f\u203f",
+  "ids": [
+   459,
+   140,
+   321,
+   140
+  ],
+  "ids_without_digit_step": [
+   459,
+   140,
+   321,
+   140
+  ],
+  "pieces": [
+   " \u203f\u203f"
+  ],
+  "decoded": " \u203f\u203f"
+ },
+ {
+  "group": "Pc",
+  "text": "x \u203f1",
+  "ids": [
+   104,
+   459,
+   140,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   459,
+   140,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u203f",
+   "1"
+  ],
+  "decoded": "x \u203f1"
+ },
+ {
+  "group": "Pc",
+  "text": "\u203f's",
+  "ids": [
+   321,
+   140,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   321,
+   140,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u203f'",
+   "s"
+  ],
+  "decoded": "\u203f's"
+ },
+ {
+  "group": "Pc",
+  "text": "1\u203f2",
+  "ids": [
+   33,
+   321,
+   140,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   321,
+   140,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u203f",
+   "2"
+  ],
+  "decoded": "1\u203f2"
+ },
+ {
+  "group": "Pc",
+  "text": "\u203f \u203f",
+  "ids": [
+   321,
+   140,
+   459,
+   140
+  ],
+  "ids_without_digit_step": [
+   321,
+   140,
+   459,
+   140
+  ],
+  "pieces": [
+   "\u203f",
+   " \u203f"
+  ],
+  "decoded": "\u203f \u203f"
+ },
+ {
+  "group": "Pc",
+  "text": "\u203f\n\n\u203f",
+  "ids": [
+   321,
+   140,
+   198,
+   198,
+   321,
+   140
+  ],
+  "ids_without_digit_step": [
+   321,
+   140,
+   198,
+   198,
+   321,
+   140
+  ],
+  "pieces": [
+   "\u203f",
+   "\n",
+   "\n",
+   "\u203f"
+  ],
+  "decoded": "\u203f\n\n\u203f"
+ },
+ {
+  "group": "Pc",
+  "text": "ok\u203f  \u203fx",
+  "ids": [
+   2231,
+   321,
+   140,
+   216,
+   459,
+   140,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   321,
+   140,
+   216,
+   459,
+   140,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u203f",
+   " ",
+   " \u203f",
+   "x"
+  ],
+  "decoded": "ok\u203f  \u203fx"
+ },
+ {
+  "group": "Pd",
+  "text": "a-b",
+  "ids": [
+   81,
+   29,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   29,
+   82
+  ],
+  "pieces": [
+   "a",
+   "-",
+   "b"
+  ],
+  "decoded": "a-b"
+ },
+ {
+  "group": "Pd",
+  "text": " --",
+  "ids": [
+   3009
+  ],
+  "ids_without_digit_step": [
+   3009
+  ],
+  "pieces": [
+   " --"
+  ],
+  "decoded": " --"
+ },
+ {
+  "group": "Pd",
+  "text": "x -1",
+  "ids": [
+   104,
+   731,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   731,
+   33
+  ],
+  "pieces": [
+   "x",
+   " -",
+   "1"
+  ],
+  "decoded": "x -1"
+ },
+ {
+  "group": "Pd",
+  "text": "-'s",
+  "ids": [
+   42086,
+   99
+  ],
+  "ids_without_digit_step": [
+   42086,
+   99
+  ],
+  "pieces": [
+   "-'",
+   "s"
+  ],
+  "decoded": "-'s"
+ },
+ {
+  "group": "Pd",
+  "text": "1-2",
+  "ids": [
+   33,
+   29,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   29,
+   34
+  ],
+  "pieces": [
+   "1",
+   "-",
+   "2"
+  ],
+  "decoded": "1-2"
+ },
+ {
+  "group": "Pd",
+  "text": "- -",
+  "ids": [
+   29,
+   731
+  ],
+  "ids_without_digit_step": [
+   29,
+   731
+  ],
+  "pieces": [
+   "-",
+   " -"
+  ],
+  "decoded": "- -"
+ },
+ {
+  "group": "Pd",
+  "text": "-\n\n-",
+  "ids": [
+   29,
+   198,
+   198,
+   29
+  ],
+  "ids_without_digit_step": [
+   29,
+   198,
+   198,
+   29
+  ],
+  "pieces": [
+   "-",
+   "\n",
+   "\n",
+   "-"
+  ],
+  "decoded": "-\n\n-"
+ },
+ {
+  "group": "Pd",
+  "text": "ok-  -x",
+  "ids": [
+   2231,
+   29,
+   216,
+   731,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   29,
+   216,
+   731,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "-",
+   " ",
+   " -",
+   "x"
+  ],
+  "decoded": "ok-  -x"
+ },
+ {
+  "group": "Pd",
+  "text": "a\u2013b",
+  "ids": [
+   81,
+   1494,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   1494,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u2013",
+   "b"
+  ],
+  "decoded": "a\u2013b"
+ },
+ {
+  "group": "Pd",
+  "text": " \u2013\u2013",
+  "ids": [
+   816,
+   1494
+  ],
+  "ids_without_digit_step": [
+   816,
+   1494
+  ],
+  "pieces": [
+   " \u2013\u2013"
+  ],
+  "decoded": " \u2013\u2013"
+ },
+ {
+  "group": "Pd",
+  "text": "x \u20131",
+  "ids": [
+   104,
+   816,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   816,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u2013",
+   "1"
+  ],
+  "decoded": "x \u20131"
+ },
+ {
+  "group": "Pd",
+  "text": "\u2013's",
+  "ids": [
+   1494,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   1494,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u2013'",
+   "s"
+  ],
+  "decoded": "\u2013's"
+ },
+ {
+  "group": "Pd",
+  "text": "1\u20132",
+  "ids": [
+   33,
+   1494,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   1494,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u2013",
+   "2"
+  ],
+  "decoded": "1\u20132"
+ },
+ {
+  "group": "Pd",
+  "text": "\u2013 \u2013",
+  "ids": [
+   1494,
+   816
+  ],
+  "ids_without_digit_step": [
+   1494,
+   816
+  ],
+  "pieces": [
+   "\u2013",
+   " \u2013"
+  ],
+  "decoded": "\u2013 \u2013"
+ },
+ {
+  "group": "Pd",
+  "text": "\u2013\n\n\u2013",
+  "ids": [
+   1494,
+   198,
+   198,
+   1494
+  ],
+  "ids_without_digit_step": [
+   1494,
+   198,
+   198,
+   1494
+  ],
+  "pieces": [
+   "\u2013",
+   "\n",
+   "\n",
+   "\u2013"
+  ],
+  "decoded": "\u2013\n\n\u2013"
+ },
+ {
+  "group": "Pd",
+  "text": "ok\u2013  \u2013x",
+  "ids": [
+   2231,
+   1494,
+   216,
+   816,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   1494,
+   216,
+   816,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u2013",
+   " ",
+   " \u2013",
+   "x"
+  ],
+  "decoded": "ok\u2013  \u2013x"
+ },
+ {
+  "group": "Ps",
+  "text": "a(b",
+  "ids": [
+   81,
+   24,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   24,
+   82
+  ],
+  "pieces": [
+   "a",
+   "(",
+   "b"
+  ],
+  "decoded": "a(b"
+ },
+ {
+  "group": "Ps",
+  "text": " ((",
+  "ids": [
+   18048
+  ],
+  "ids_without_digit_step": [
+   18048
+  ],
+  "pieces": [
+   " (("
+  ],
+  "decoded": " (("
+ },
+ {
+  "group": "Ps",
+  "text": "x (1",
+  "ids": [
+   104,
+   365,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   365,
+   33
+  ],
+  "pieces": [
+   "x",
+   " (",
+   "1"
+  ],
+  "decoded": "x (1"
+ },
+ {
+  "group": "Ps",
+  "text": "('s",
+  "ids": [
+   1305,
+   99
+  ],
+  "ids_without_digit_step": [
+   1305,
+   99
+  ],
+  "pieces": [
+   "('",
+   "s"
+  ],
+  "decoded": "('s"
+ },
+ {
+  "group": "Ps",
+  "text": "1(2",
+  "ids": [
+   33,
+   24,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   24,
+   34
+  ],
+  "pieces": [
+   "1",
+   "(",
+   "2"
+  ],
+  "decoded": "1(2"
+ },
+ {
+  "group": "Ps",
+  "text": "( (",
+  "ids": [
+   24,
+   365
+  ],
+  "ids_without_digit_step": [
+   24,
+   365
+  ],
+  "pieces": [
+   "(",
+   " ("
+  ],
+  "decoded": "( ("
+ },
+ {
+  "group": "Ps",
+  "text": "(\n\n(",
+  "ids": [
+   24,
+   198,
+   198,
+   24
+  ],
+  "ids_without_digit_step": [
+   24,
+   198,
+   198,
+   24
+  ],
+  "pieces": [
+   "(",
+   "\n",
+   "\n",
+   "("
+  ],
+  "decoded": "(\n\n("
+ },
+ {
+  "group": "Ps",
+  "text": "ok(  (x",
+  "ids": [
+   2231,
+   24,
+   216,
+   365,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   24,
+   216,
+   365,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "(",
+   " ",
+   " (",
+   "x"
+  ],
+  "decoded": "ok(  (x"
+ },
+ {
+  "group": "Pe",
+  "text": "a)b",
+  "ids": [
+   81,
+   25,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   25,
+   82
+  ],
+  "pieces": [
+   "a",
+   ")",
+   "b"
+  ],
+  "decoded": "a)b"
+ },
+ {
+  "group": "Pe",
+  "text": " ))",
+  "ids": [
+   28192
+  ],
+  "ids_without_digit_step": [
+   28192
+  ],
+  "pieces": [
+   " ))"
+  ],
+  "decoded": " ))"
+ },
+ {
+  "group": "Pe",
+  "text": "x )1",
+  "ids": [
+   104,
+   2481,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   2481,
+   33
+  ],
+  "pieces": [
+   "x",
+   " )",
+   "1"
+  ],
+  "decoded": "x )1"
+ },
+ {
+  "group": "Pe",
+  "text": ")'s",
+  "ids": [
+   28392,
+   99
+  ],
+  "ids_without_digit_step": [
+   28392,
+   99
+  ],
+  "pieces": [
+   ")'",
+   "s"
+  ],
+  "decoded": ")'s"
+ },
+ {
+  "group": "Pe",
+  "text": "1)2",
+  "ids": [
+   33,
+   25,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   25,
+   34
+  ],
+  "pieces": [
+   "1",
+   ")",
+   "2"
+  ],
+  "decoded": "1)2"
+ },
+ {
+  "group": "Pe",
+  "text": ") )",
+  "ids": [
+   25,
+   2481
+  ],
+  "ids_without_digit_step": [
+   25,
+   2481
+  ],
+  "pieces": [
+   ")",
+   " )"
+  ],
+  "decoded": ") )"
+ },
+ {
+  "group": "Pe",
+  "text": ")\n\n)",
+  "ids": [
+   25,
+   198,
+   198,
+   25
+  ],
+  "ids_without_digit_step": [
+   25,
+   198,
+   198,
+   25
+  ],
+  "pieces": [
+   ")",
+   "\n",
+   "\n",
+   ")"
+  ],
+  "decoded": ")\n\n)"
+ },
+ {
+  "group": "Pe",
+  "text": "ok)  )x",
+  "ids": [
+   2231,
+   25,
+   216,
+   2481,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   25,
+   216,
+   2481,
+   104
+  ],
+  "pieces": [
+   "ok",
+   ")",
+   " ",
+   " )",
+   "x"
+  ],
+  "decoded": "ok)  )x"
+ },
+ {
+  "group": "Pi",
+  "text": "a\u00abb",
+  "ids": [
+   81,
+   39969,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   39969,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u00ab",
+   "b"
+  ],
+  "decoded": "a\u00abb"
+ },
+ {
+  "group": "Pi",
+  "text": " \u00ab\u00ab",
+  "ids": [
+   23708,
+   39969
+  ],
+  "ids_without_digit_step": [
+   23708,
+   39969
+  ],
+  "pieces": [
+   " \u00ab\u00ab"
+  ],
+  "decoded": " \u00ab\u00ab"
+ },
+ {
+  "group": "Pi",
+  "text": "x \u00ab1",
+  "ids": [
+   104,
+   23708,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   23708,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u00ab",
+   "1"
+  ],
+  "decoded": "x \u00ab1"
+ },
+ {
+  "group": "Pi",
+  "text": "\u00ab's",
+  "ids": [
+   39969,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   39969,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u00ab'",
+   "s"
+  ],
+  "decoded": "\u00ab's"
+ },
+ {
+  "group": "Pi",
+  "text": "1\u00ab2",
+  "ids": [
+   33,
+   39969,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   39969,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u00ab",
+   "2"
+  ],
+  "decoded": "1\u00ab2"
+ },
+ {
+  "group": "Pi",
+  "text": "\u00ab \u00ab",
+  "ids": [
+   39969,
+   23708
+  ],
+  "ids_without_digit_step": [
+   39969,
+   23708
+  ],
+  "pieces": [
+   "\u00ab",
+   " \u00ab"
+  ],
+  "decoded": "\u00ab \u00ab"
+ },
+ {
+  "group": "Pi",
+  "text": "\u00ab\n\n\u00ab",
+  "ids": [
+   39969,
+   198,
+   198,
+   39969
+  ],
+  "ids_without_digit_step": [
+   39969,
+   198,
+   198,
+   39969
+  ],
+  "pieces": [
+   "\u00ab",
+   "\n",
+   "\n",
+   "\u00ab"
+  ],
+  "decoded": "\u00ab\n\n\u00ab"
+ },
+ {
+  "group": "Pi",
+  "text": "ok\u00ab  \u00abx",
+  "ids": [
+   2231,
+   39969,
+   216,
+   23708,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   39969,
+   216,
+   23708,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u00ab",
+   " ",
+   " \u00ab",
+   "x"
+  ],
+  "decoded": "ok\u00ab  \u00abx"
+ },
+ {
+  "group": "Pf",
+  "text": "a\u00bbb",
+  "ids": [
+   81,
+   20306,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   20306,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u00bb",
+   "b"
+  ],
+  "decoded": "a\u00bbb"
+ },
+ {
+  "group": "Pf",
+  "text": " \u00bb\u00bb",
+  "ids": [
+   17228,
+   20306
+  ],
+  "ids_without_digit_step": [
+   17228,
+   20306
+  ],
+  "pieces": [
+   " \u00bb\u00bb"
+  ],
+  "decoded": " \u00bb\u00bb"
+ },
+ {
+  "group": "Pf",
+  "text": "x \u00bb1",
+  "ids": [
+   104,
+   17228,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   17228,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u00bb",
+   "1"
+  ],
+  "decoded": "x \u00bb1"
+ },
+ {
+  "group": "Pf",
+  "text": "\u00bb's",
+  "ids": [
+   20306,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   20306,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u00bb'",
+   "s"
+  ],
+  "decoded": "\u00bb's"
+ },
+ {
+  "group": "Pf",
+  "text": "1\u00bb2",
+  "ids": [
+   33,
+   20306,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   20306,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u00bb",
+   "2"
+  ],
+  "decoded": "1\u00bb2"
+ },
+ {
+  "group": "Pf",
+  "text": "\u00bb \u00bb",
+  "ids": [
+   20306,
+   17228
+  ],
+  "ids_without_digit_step": [
+   20306,
+   17228
+  ],
+  "pieces": [
+   "\u00bb",
+   " \u00bb"
+  ],
+  "decoded": "\u00bb \u00bb"
+ },
+ {
+  "group": "Pf",
+  "text": "\u00bb\n\n\u00bb",
+  "ids": [
+   20306,
+   198,
+   198,
+   20306
+  ],
+  "ids_without_digit_step": [
+   20306,
+   198,
+   198,
+   20306
+  ],
+  "pieces": [
+   "\u00bb",
+   "\n",
+   "\n",
+   "\u00bb"
+  ],
+  "decoded": "\u00bb\n\n\u00bb"
+ },
+ {
+  "group": "Pf",
+  "text": "ok\u00bb  \u00bbx",
+  "ids": [
+   2231,
+   20306,
+   216,
+   17228,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   20306,
+   216,
+   17228,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u00bb",
+   " ",
+   " \u00bb",
+   "x"
+  ],
+  "decoded": "ok\u00bb  \u00bbx"
+ },
+ {
+  "group": "Po",
+  "text": "a!b",
+  "ids": [
+   81,
+   17,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   17,
+   82
+  ],
+  "pieces": [
+   "a",
+   "!",
+   "b"
+  ],
+  "decoded": "a!b"
+ },
+ {
+  "group": "Po",
+  "text": " !!",
+  "ids": [
+   5728,
+   17
+  ],
+  "ids_without_digit_step": [
+   5728,
+   17
+  ],
+  "pieces": [
+   " !!"
+  ],
+  "decoded": " !!"
+ },
+ {
+  "group": "Po",
+  "text": "x !1",
+  "ids": [
+   104,
+   5728,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   5728,
+   33
+  ],
+  "pieces": [
+   "x",
+   " !",
+   "1"
+  ],
+  "decoded": "x !1"
+ },
+ {
+  "group": "Po",
+  "text": "!'s",
+  "ids": [
+   34379,
+   99
+  ],
+  "ids_without_digit_step": [
+   34379,
+   99
+  ],
+  "pieces": [
+   "!'",
+   "s"
+  ],
+  "decoded": "!'s"
+ },
+ {
+  "group": "Po",
+  "text": "1!2",
+  "ids": [
+   33,
+   17,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   17,
+   34
+  ],
+  "pieces": [
+   "1",
+   "!",
+   "2"
+  ],
+  "decoded": "1!2"
+ },
+ {
+  "group": "Po",
+  "text": "! !",
+  "ids": [
+   17,
+   5728
+  ],
+  "ids_without_digit_step": [
+   17,
+   5728
+  ],
+  "pieces": [
+   "!",
+   " !"
+  ],
+  "decoded": "! !"
+ },
+ {
+  "group": "Po",
+  "text": "!\n\n!",
+  "ids": [
+   17,
+   198,
+   198,
+   17
+  ],
+  "ids_without_digit_step": [
+   17,
+   198,
+   198,
+   17
+  ],
+  "pieces": [
+   "!",
+   "\n",
+   "\n",
+   "!"
+  ],
+  "decoded": "!\n\n!"
+ },
+ {
+  "group": "Po",
+  "text": "ok!  !x",
+  "ids": [
+   2231,
+   17,
+   216,
+   5728,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   17,
+   216,
+   5728,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "!",
+   " ",
+   " !",
+   "x"
+  ],
+  "decoded": "ok!  !x"
+ },
+ {
+  "group": "Po",
+  "text": "a'b",
+  "ids": [
+   81,
+   23,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   23,
+   82
+  ],
+  "pieces": [
+   "a",
+   "'",
+   "b"
+  ],
+  "decoded": "a'b"
+ },
+ {
+  "group": "Po",
+  "text": " ''",
+  "ids": [
+   10922
+  ],
+  "ids_without_digit_step": [
+   10922
+  ],
+  "pieces": [
+   " ''"
+  ],
+  "decoded": " ''"
+ },
+ {
+  "group": "Po",
+  "text": "x '1",
+  "ids": [
+   104,
+   637,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   637,
+   33
+  ],
+  "pieces": [
+   "x",
+   " '",
+   "1"
+  ],
+  "decoded": "x '1"
+ },
+ {
+  "group": "Po",
+  "text": "''s",
+  "ids": [
+   3816,
+   99
+  ],
+  "ids_without_digit_step": [
+   3816,
+   99
+  ],
+  "pieces": [
+   "''",
+   "s"
+  ],
+  "decoded": "''s"
+ },
+ {
+  "group": "Po",
+  "text": "1'2",
+  "ids": [
+   33,
+   23,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   23,
+   34
+  ],
+  "pieces": [
+   "1",
+   "'",
+   "2"
+  ],
+  "decoded": "1'2"
+ },
+ {
+  "group": "Po",
+  "text": "' '",
+  "ids": [
+   23,
+   637
+  ],
+  "ids_without_digit_step": [
+   23,
+   637
+  ],
+  "pieces": [
+   "'",
+   " '"
+  ],
+  "decoded": "' '"
+ },
+ {
+  "group": "Po",
+  "text": "'\n\n'",
+  "ids": [
+   23,
+   198,
+   198,
+   23
+  ],
+  "ids_without_digit_step": [
+   23,
+   198,
+   198,
+   23
+  ],
+  "pieces": [
+   "'",
+   "\n",
+   "\n",
+   "'"
+  ],
+  "decoded": "'\n\n'"
+ },
+ {
+  "group": "Po",
+  "text": "ok'  'x",
+  "ids": [
+   2231,
+   23,
+   216,
+   637,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   23,
+   216,
+   637,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "'",
+   " ",
+   " '",
+   "x"
+  ],
+  "decoded": "ok'  'x"
+ },
+ {
+  "group": "Sm",
+  "text": "a+b",
+  "ids": [
+   81,
+   27,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   27,
+   82
+  ],
+  "pieces": [
+   "a",
+   "+",
+   "b"
+  ],
+  "decoded": "a+b"
+ },
+ {
+  "group": "Sm",
+  "text": " ++",
+  "ids": [
+   1232,
+   27
+  ],
+  "ids_without_digit_step": [
+   1232,
+   27
+  ],
+  "pieces": [
+   " ++"
+  ],
+  "decoded": " ++"
+ },
+ {
+  "group": "Sm",
+  "text": "x +1",
+  "ids": [
+   104,
+   1232,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   1232,
+   33
+  ],
+  "pieces": [
+   "x",
+   " +",
+   "1"
+  ],
+  "decoded": "x +1"
+ },
+ {
+  "group": "Sm",
+  "text": "+'s",
+  "ids": [
+   16515,
+   99
+  ],
+  "ids_without_digit_step": [
+   16515,
+   99
+  ],
+  "pieces": [
+   "+'",
+   "s"
+  ],
+  "decoded": "+'s"
+ },
+ {
+  "group": "Sm",
+  "text": "1+2",
+  "ids": [
+   33,
+   27,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   27,
+   34
+  ],
+  "pieces": [
+   "1",
+   "+",
+   "2"
+  ],
+  "decoded": "1+2"
+ },
+ {
+  "group": "Sm",
+  "text": "+ +",
+  "ids": [
+   27,
+   1232
+  ],
+  "ids_without_digit_step": [
+   27,
+   1232
+  ],
+  "pieces": [
+   "+",
+   " +"
+  ],
+  "decoded": "+ +"
+ },
+ {
+  "group": "Sm",
+  "text": "+\n\n+",
+  "ids": [
+   27,
+   198,
+   198,
+   27
+  ],
+  "ids_without_digit_step": [
+   27,
+   198,
+   198,
+   27
+  ],
+  "pieces": [
+   "+",
+   "\n",
+   "\n",
+   "+"
+  ],
+  "decoded": "+\n\n+"
+ },
+ {
+  "group": "Sm",
+  "text": "ok+  +x",
+  "ids": [
+   2231,
+   27,
+   216,
+   1232,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   27,
+   216,
+   1232,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "+",
+   " ",
+   " +",
+   "x"
+  ],
+  "decoded": "ok+  +x"
+ },
+ {
+  "group": "Sm",
+  "text": "a\u2264b",
+  "ids": [
+   81,
+   40533,
+   114,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   40533,
+   114,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u2264",
+   "b"
+  ],
+  "decoded": "a\u2264b"
+ },
+ {
+  "group": "Sm",
+  "text": " \u2264\u2264",
+  "ids": [
+   38599,
+   40533,
+   114
+  ],
+  "ids_without_digit_step": [
+   38599,
+   40533,
+   114
+  ],
+  "pieces": [
+   " \u2264\u2264"
+  ],
+  "decoded": " \u2264\u2264"
+ },
+ {
+  "group": "Sm",
+  "text": "x \u22641",
+  "ids": [
+   104,
+   38599,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   38599,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u2264",
+   "1"
+  ],
+  "decoded": "x \u22641"
+ },
+ {
+  "group": "Sm",
+  "text": "\u2264's",
+  "ids": [
+   40533,
+   114,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   40533,
+   114,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u2264'",
+   "s"
+  ],
+  "decoded": "\u2264's"
+ },
+ {
+  "group": "Sm",
+  "text": "1\u22642",
+  "ids": [
+   33,
+   40533,
+   114,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   40533,
+   114,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u2264",
+   "2"
+  ],
+  "decoded": "1\u22642"
+ },
+ {
+  "group": "Sm",
+  "text": "\u2264 \u2264",
+  "ids": [
+   40533,
+   114,
+   38599
+  ],
+  "ids_without_digit_step": [
+   40533,
+   114,
+   38599
+  ],
+  "pieces": [
+   "\u2264",
+   " \u2264"
+  ],
+  "decoded": "\u2264 \u2264"
+ },
+ {
+  "group": "Sm",
+  "text": "\u2264\n\n\u2264",
+  "ids": [
+   40533,
+   114,
+   198,
+   198,
+   40533,
+   114
+  ],
+  "ids_without_digit_step": [
+   40533,
+   114,
+   198,
+   198,
+   40533,
+   114
+  ],
+  "pieces": [
+   "\u2264",
+   "\n",
+   "\n",
+   "\u2264"
+  ],
+  "decoded": "\u2264\n\n\u2264"
+ },
+ {
+  "group": "Sm",
+  "text": "ok\u2264  \u2264x",
+  "ids": [
+   2231,
+   40533,
+   114,
+   216,
+   38599,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   40533,
+   114,
+   216,
+   38599,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u2264",
+   " ",
+   " \u2264",
+   "x"
+  ],
+  "decoded": "ok\u2264  \u2264x"
+ },
+ {
+  "group": "Sc",
+  "text": "a$b",
+  "ids": [
+   81,
+   20,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   20,
+   82
+  ],
+  "pieces": [
+   "a",
+   "$",
+   "b"
+  ],
+  "decoded": "a$b"
+ },
+ {
+  "group": "Sc",
+  "text": " $$",
+  "ids": [
+   17410
+  ],
+  "ids_without_digit_step": [
+   17410
+  ],
+  "pieces": [
+   " $$"
+  ],
+  "decoded": " $$"
+ },
+ {
+  "group": "Sc",
+  "text": "x $1",
+  "ids": [
+   104,
+   1885,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   1885,
+   33
+  ],
+  "pieces": [
+   "x",
+   " $",
+   "1"
+  ],
+  "decoded": "x $1"
+ },
+ {
+  "group": "Sc",
+  "text": "$'s",
+  "ids": [
+   20,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   20,
+   23,
+   99
+  ],
+  "pieces": [
+   "$'",
+   "s"
+  ],
+  "decoded": "$'s"
+ },
+ {
+  "group": "Sc",
+  "text": "1$2",
+  "ids": [
+   33,
+   20,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   20,
+   34
+  ],
+  "pieces": [
+   "1",
+   "$",
+   "2"
+  ],
+  "decoded": "1$2"
+ },
+ {
+  "group": "Sc",
+  "text": "$ $",
+  "ids": [
+   20,
+   1885
+  ],
+  "ids_without_digit_step": [
+   20,
+   1885
+  ],
+  "pieces": [
+   "$",
+   " $"
+  ],
+  "decoded": "$ $"
+ },
+ {
+  "group": "Sc",
+  "text": "$\n\n$",
+  "ids": [
+   20,
+   198,
+   198,
+   20
+  ],
+  "ids_without_digit_step": [
+   20,
+   198,
+   198,
+   20
+  ],
+  "pieces": [
+   "$",
+   "\n",
+   "\n",
+   "$"
+  ],
+  "decoded": "$\n\n$"
+ },
+ {
+  "group": "Sc",
+  "text": "ok$  $x",
+  "ids": [
+   2231,
+   20,
+   216,
+   1885,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   20,
+   216,
+   1885,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "$",
+   " ",
+   " $",
+   "x"
+  ],
+  "decoded": "ok$  $x"
+ },
+ {
+  "group": "Sc",
+  "text": "a\u20acb",
+  "ids": [
+   81,
+   14195,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   14195,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u20ac",
+   "b"
+  ],
+  "decoded": "a\u20acb"
+ },
+ {
+  "group": "Sc",
+  "text": " \u20ac\u20ac",
+  "ids": [
+   24927,
+   14195
+  ],
+  "ids_without_digit_step": [
+   24927,
+   14195
+  ],
+  "pieces": [
+   " \u20ac\u20ac"
+  ],
+  "decoded": " \u20ac\u20ac"
+ },
+ {
+  "group": "Sc",
+  "text": "x \u20ac1",
+  "ids": [
+   104,
+   24927,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   24927,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u20ac",
+   "1"
+  ],
+  "decoded": "x \u20ac1"
+ },
+ {
+  "group": "Sc",
+  "text": "\u20ac's",
+  "ids": [
+   14195,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   14195,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u20ac'",
+   "s"
+  ],
+  "decoded": "\u20ac's"
+ },
+ {
+  "group": "Sc",
+  "text": "1\u20ac2",
+  "ids": [
+   33,
+   14195,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   14195,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u20ac",
+   "2"
+  ],
+  "decoded": "1\u20ac2"
+ },
+ {
+  "group": "Sc",
+  "text": "\u20ac \u20ac",
+  "ids": [
+   14195,
+   24927
+  ],
+  "ids_without_digit_step": [
+   14195,
+   24927
+  ],
+  "pieces": [
+   "\u20ac",
+   " \u20ac"
+  ],
+  "decoded": "\u20ac \u20ac"
+ },
+ {
+  "group": "Sc",
+  "text": "\u20ac\n\n\u20ac",
+  "ids": [
+   14195,
+   198,
+   198,
+   14195
+  ],
+  "ids_without_digit_step": [
+   14195,
+   198,
+   198,
+   14195
+  ],
+  "pieces": [
+   "\u20ac",
+   "\n",
+   "\n",
+   "\u20ac"
+  ],
+  "decoded": "\u20ac\n\n\u20ac"
+ },
+ {
+  "group": "Sc",
+  "text": "ok\u20ac  \u20acx",
+  "ids": [
+   2231,
+   14195,
+   216,
+   24927,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   14195,
+   216,
+   24927,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u20ac",
+   " ",
+   " \u20ac",
+   "x"
+  ],
+  "decoded": "ok\u20ac  \u20acx"
+ },
+ {
+  "group": "Sk",
+  "text": "a^b",
+  "ids": [
+   81,
+   78,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   78,
+   82
+  ],
+  "pieces": [
+   "a",
+   "^",
+   "b"
+  ],
+  "decoded": "a^b"
+ },
+ {
+  "group": "Sk",
+  "text": " ^^",
+  "ids": [
+   13481,
+   78
+  ],
+  "ids_without_digit_step": [
+   13481,
+   78
+  ],
+  "pieces": [
+   " ^^"
+  ],
+  "decoded": " ^^"
+ },
+ {
+  "group": "Sk",
+  "text": "x ^1",
+  "ids": [
+   104,
+   13481,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   13481,
+   33
+  ],
+  "pieces": [
+   "x",
+   " ^",
+   "1"
+  ],
+  "decoded": "x ^1"
+ },
+ {
+  "group": "Sk",
+  "text": "^'s",
+  "ids": [
+   78,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   78,
+   23,
+   99
+  ],
+  "pieces": [
+   "^'",
+   "s"
+  ],
+  "decoded": "^'s"
+ },
+ {
+  "group": "Sk",
+  "text": "1^2",
+  "ids": [
+   33,
+   78,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   78,
+   34
+  ],
+  "pieces": [
+   "1",
+   "^",
+   "2"
+  ],
+  "decoded": "1^2"
+ },
+ {
+  "group": "Sk",
+  "text": "^ ^",
+  "ids": [
+   78,
+   13481
+  ],
+  "ids_without_digit_step": [
+   78,
+   13481
+  ],
+  "pieces": [
+   "^",
+   " ^"
+  ],
+  "decoded": "^ ^"
+ },
+ {
+  "group": "Sk",
+  "text": "^\n\n^",
+  "ids": [
+   78,
+   198,
+   198,
+   78
+  ],
+  "ids_without_digit_step": [
+   78,
+   198,
+   198,
+   78
+  ],
+  "pieces": [
+   "^",
+   "\n",
+   "\n",
+   "^"
+  ],
+  "decoded": "^\n\n^"
+ },
+ {
+  "group": "Sk",
+  "text": "ok^  ^x",
+  "ids": [
+   2231,
+   78,
+   216,
+   13481,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   78,
+   216,
+   13481,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "^",
+   " ",
+   " ^",
+   "x"
+  ],
+  "decoded": "ok^  ^x"
+ },
+ {
+  "group": "Sk",
+  "text": "a\u02dcb",
+  "ids": [
+   81,
+   150,
+   246,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   150,
+   246,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u02dc",
+   "b"
+  ],
+  "decoded": "a\u02dcb"
+ },
+ {
+  "group": "Sk",
+  "text": " \u02dc\u02dc",
+  "ids": [
+   216,
+   150,
+   246,
+   150,
+   246
+  ],
+  "ids_without_digit_step": [
+   216,
+   150,
+   246,
+   150,
+   246
+  ],
+  "pieces": [
+   " \u02dc\u02dc"
+  ],
+  "decoded": " \u02dc\u02dc"
+ },
+ {
+  "group": "Sk",
+  "text": "x \u02dc1",
+  "ids": [
+   104,
+   216,
+   150,
+   246,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   150,
+   246,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u02dc",
+   "1"
+  ],
+  "decoded": "x \u02dc1"
+ },
+ {
+  "group": "Sk",
+  "text": "\u02dc's",
+  "ids": [
+   150,
+   246,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   150,
+   246,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u02dc'",
+   "s"
+  ],
+  "decoded": "\u02dc's"
+ },
+ {
+  "group": "Sk",
+  "text": "1\u02dc2",
+  "ids": [
+   33,
+   150,
+   246,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   150,
+   246,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u02dc",
+   "2"
+  ],
+  "decoded": "1\u02dc2"
+ },
+ {
+  "group": "Sk",
+  "text": "\u02dc \u02dc",
+  "ids": [
+   150,
+   246,
+   216,
+   150,
+   246
+  ],
+  "ids_without_digit_step": [
+   150,
+   246,
+   216,
+   150,
+   246
+  ],
+  "pieces": [
+   "\u02dc",
+   " \u02dc"
+  ],
+  "decoded": "\u02dc \u02dc"
+ },
+ {
+  "group": "Sk",
+  "text": "\u02dc\n\n\u02dc",
+  "ids": [
+   150,
+   246,
+   198,
+   198,
+   150,
+   246
+  ],
+  "ids_without_digit_step": [
+   150,
+   246,
+   198,
+   198,
+   150,
+   246
+  ],
+  "pieces": [
+   "\u02dc",
+   "\n",
+   "\n",
+   "\u02dc"
+  ],
+  "decoded": "\u02dc\n\n\u02dc"
+ },
+ {
+  "group": "Sk",
+  "text": "ok\u02dc  \u02dcx",
+  "ids": [
+   2231,
+   150,
+   246,
+   216,
+   216,
+   150,
+   246,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   150,
+   246,
+   216,
+   216,
+   150,
+   246,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u02dc",
+   " ",
+   " \u02dc",
+   "x"
+  ],
+  "decoded": "ok\u02dc  \u02dcx"
+ },
+ {
+  "group": "So",
+  "text": "a\u00a9b",
+  "ids": [
+   81,
+   14115,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   14115,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u00a9",
+   "b"
+  ],
+  "decoded": "a\u00a9b"
+ },
+ {
+  "group": "So",
+  "text": " \u00a9\u00a9",
+  "ids": [
+   11435,
+   14115
+  ],
+  "ids_without_digit_step": [
+   11435,
+   14115
+  ],
+  "pieces": [
+   " \u00a9\u00a9"
+  ],
+  "decoded": " \u00a9\u00a9"
+ },
+ {
+  "group": "So",
+  "text": "x \u00a91",
+  "ids": [
+   104,
+   11435,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   11435,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u00a9",
+   "1"
+  ],
+  "decoded": "x \u00a91"
+ },
+ {
+  "group": "So",
+  "text": "\u00a9's",
+  "ids": [
+   14115,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   14115,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u00a9'",
+   "s"
+  ],
+  "decoded": "\u00a9's"
+ },
+ {
+  "group": "So",
+  "text": "1\u00a92",
+  "ids": [
+   33,
+   14115,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   14115,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u00a9",
+   "2"
+  ],
+  "decoded": "1\u00a92"
+ },
+ {
+  "group": "So",
+  "text": "\u00a9 \u00a9",
+  "ids": [
+   14115,
+   11435
+  ],
+  "ids_without_digit_step": [
+   14115,
+   11435
+  ],
+  "pieces": [
+   "\u00a9",
+   " \u00a9"
+  ],
+  "decoded": "\u00a9 \u00a9"
+ },
+ {
+  "group": "So",
+  "text": "\u00a9\n\n\u00a9",
+  "ids": [
+   14115,
+   198,
+   198,
+   14115
+  ],
+  "ids_without_digit_step": [
+   14115,
+   198,
+   198,
+   14115
+  ],
+  "pieces": [
+   "\u00a9",
+   "\n",
+   "\n",
+   "\u00a9"
+  ],
+  "decoded": "\u00a9\n\n\u00a9"
+ },
+ {
+  "group": "So",
+  "text": "ok\u00a9  \u00a9x",
+  "ids": [
+   2231,
+   14115,
+   216,
+   11435,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   14115,
+   216,
+   11435,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u00a9",
+   " ",
+   " \u00a9",
+   "x"
+  ],
+  "decoded": "ok\u00a9  \u00a9x"
+ },
+ {
+  "group": "So",
+  "text": "a\ud83d\udce6b",
+  "ids": [
+   81,
+   10813,
+   237,
+   116,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   10813,
+   237,
+   116,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\ud83d\udce6",
+   "b"
+  ],
+  "decoded": "a\ud83d\udce6b"
+ },
+ {
+  "group": "So",
+  "text": " \ud83d\udce6\ud83d\udce6",
+  "ids": [
+   15107,
+   237,
+   116,
+   10813,
+   237,
+   116
+  ],
+  "ids_without_digit_step": [
+   15107,
+   237,
+   116,
+   10813,
+   237,
+   116
+  ],
+  "pieces": [
+   " \ud83d\udce6\ud83d\udce6"
+  ],
+  "decoded": " \ud83d\udce6\ud83d\udce6"
+ },
+ {
+  "group": "So",
+  "text": "x \ud83d\udce61",
+  "ids": [
+   104,
+   15107,
+   237,
+   116,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   15107,
+   237,
+   116,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \ud83d\udce6",
+   "1"
+  ],
+  "decoded": "x \ud83d\udce61"
+ },
+ {
+  "group": "So",
+  "text": "\ud83d\udce6's",
+  "ids": [
+   10813,
+   237,
+   116,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   10813,
+   237,
+   116,
+   23,
+   99
+  ],
+  "pieces": [
+   "\ud83d\udce6'",
+   "s"
+  ],
+  "decoded": "\ud83d\udce6's"
+ },
+ {
+  "group": "So",
+  "text": "1\ud83d\udce62",
+  "ids": [
+   33,
+   10813,
+   237,
+   116,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   10813,
+   237,
+   116,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\ud83d\udce6",
+   "2"
+  ],
+  "decoded": "1\ud83d\udce62"
+ },
+ {
+  "group": "So",
+  "text": "\ud83d\udce6 \ud83d\udce6",
+  "ids": [
+   10813,
+   237,
+   116,
+   15107,
+   237,
+   116
+  ],
+  "ids_without_digit_step": [
+   10813,
+   237,
+   116,
+   15107,
+   237,
+   116
+  ],
+  "pieces": [
+   "\ud83d\udce6",
+   " \ud83d\udce6"
+  ],
+  "decoded": "\ud83d\udce6 \ud83d\udce6"
+ },
+ {
+  "group": "So",
+  "text": "\ud83d\udce6\n\n\ud83d\udce6",
+  "ids": [
+   10813,
+   237,
+   116,
+   198,
+   198,
+   10813,
+   237,
+   116
+  ],
+  "ids_without_digit_step": [
+   10813,
+   237,
+   116,
+   198,
+   198,
+   10813,
+   237,
+   116
+  ],
+  "pieces": [
+   "\ud83d\udce6",
+   "\n",
+   "\n",
+   "\ud83d\udce6"
+  ],
+  "decoded": "\ud83d\udce6\n\n\ud83d\udce6"
+ },
+ {
+  "group": "So",
+  "text": "ok\ud83d\udce6  \ud83d\udce6x",
+  "ids": [
+   2231,
+   10813,
+   237,
+   116,
+   216,
+   15107,
+   237,
+   116,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   10813,
+   237,
+   116,
+   216,
+   15107,
+   237,
+   116,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\ud83d\udce6",
+   " ",
+   " \ud83d\udce6",
+   "x"
+  ],
+  "decoded": "ok\ud83d\udce6  \ud83d\udce6x"
+ },
+ {
+  "group": "Zs",
+  "text": "a b",
+  "ids": [
+   81,
+   278
+  ],
+  "ids_without_digit_step": [
+   81,
+   278
+  ],
+  "pieces": [
+   "a",
+   " b"
+  ],
+  "decoded": "a b"
+ },
+ {
+  "group": "Zs",
+  "text": "   ",
+  "ids": [
+   333
+  ],
+  "ids_without_digit_step": [
+   333
+  ],
+  "pieces": [
+   "   "
+  ],
+  "decoded": "   "
+ },
+ {
+  "group": "Zs",
+  "text": "x  1",
+  "ids": [
+   104,
+   256,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   216,
+   33
+  ],
+  "pieces": [
+   "x",
+   "  ",
+   "1"
+  ],
+  "decoded": "x  1"
+ },
+ {
+  "group": "Zs",
+  "text": " 's",
+  "ids": [
+   637,
+   99
+  ],
+  "ids_without_digit_step": [
+   637,
+   99
+  ],
+  "pieces": [
+   " '",
+   "s"
+  ],
+  "decoded": " 's"
+ },
+ {
+  "group": "Zs",
+  "text": "1 2",
+  "ids": [
+   33,
+   216,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   216,
+   34
+  ],
+  "pieces": [
+   "1",
+   " ",
+   "2"
+  ],
+  "decoded": "1 2"
+ },
+ {
+  "group": "Zs",
+  "text": "   ",
+  "ids": [
+   333
+  ],
+  "ids_without_digit_step": [
+   333
+  ],
+  "pieces": [
+   "   "
+  ],
+  "decoded": "   "
+ },
+ {
+  "group": "Zs",
+  "text": " \n\n ",
+  "ids": [
+   216,
+   8866
+  ],
+  "ids_without_digit_step": [
+   216,
+   8866
+  ],
+  "pieces": [
+   " \n\n "
+  ],
+  "decoded": " \n\n "
+ },
+ {
+  "group": "Zs",
+  "text": "ok    x",
+  "ids": [
+   2231,
+   333,
+   1792
+  ],
+  "ids_without_digit_step": [
+   2231,
+   333,
+   1792
+  ],
+  "pieces": [
+   "ok",
+   "   ",
+   " x"
+  ],
+  "decoded": "ok    x"
+ },
+ {
+  "group": "Zs",
+  "text": "a\u00a0b",
+  "ids": [
+   81,
+   15442,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   15442,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u00a0",
+   "b"
+  ],
+  "decoded": "a\u00a0b"
+ },
+ {
+  "group": "Zs",
+  "text": " \u00a0\u00a0",
+  "ids": [
+   3351,
+   250,
+   15442
+  ],
+  "ids_without_digit_step": [
+   3351,
+   250,
+   15442
+  ],
+  "pieces": [
+   " \u00a0\u00a0"
+  ],
+  "decoded": " \u00a0\u00a0"
+ },
+ {
+  "group": "Zs",
+  "text": "x \u00a01",
+  "ids": [
+   104,
+   3351,
+   250,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   15442,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u00a0",
+   "1"
+  ],
+  "decoded": "x \u00a01"
+ },
+ {
+  "group": "Zs",
+  "text": "\u00a0's",
+  "ids": [
+   15442,
+   506
+  ],
+  "ids_without_digit_step": [
+   15442,
+   506
+  ],
+  "pieces": [
+   "\u00a0",
+   "'s"
+  ],
+  "decoded": "\u00a0's"
+ },
+ {
+  "group": "Zs",
+  "text": "1\u00a02",
+  "ids": [
+   33,
+   15442,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   15442,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u00a0",
+   "2"
+  ],
+  "decoded": "1\u00a02"
+ },
+ {
+  "group": "Zs",
+  "text": "\u00a0 \u00a0",
+  "ids": [
+   15442,
+   3351,
+   250
+  ],
+  "ids_without_digit_step": [
+   15442,
+   3351,
+   250
+  ],
+  "pieces": [
+   "\u00a0 \u00a0"
+  ],
+  "decoded": "\u00a0 \u00a0"
+ },
+ {
+  "group": "Zs",
+  "text": "\u00a0\n\n\u00a0",
+  "ids": [
+   15442,
+   1116,
+   15442
+  ],
+  "ids_without_digit_step": [
+   15442,
+   1116,
+   15442
+  ],
+  "pieces": [
+   "\u00a0\n\n\u00a0"
+  ],
+  "decoded": "\u00a0\n\n\u00a0"
+ },
+ {
+  "group": "Zs",
+  "text": "ok\u00a0  \u00a0x",
+  "ids": [
+   2231,
+   15442,
+   256,
+   15442,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   15442,
+   256,
+   15442,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u00a0  ",
+   "\u00a0",
+   "x"
+  ],
+  "decoded": "ok\u00a0  \u00a0x"
+ },
+ {
+  "group": "Zs",
+  "text": "a\u3000b",
+  "ids": [
+   81,
+   12109,
+   218,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   12109,
+   218,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u3000",
+   "b"
+  ],
+  "decoded": "a\u3000b"
+ },
+ {
+  "group": "Zs",
+  "text": " \u3000\u3000",
+  "ids": [
+   216,
+   12109,
+   218,
+   12109,
+   218
+  ],
+  "ids_without_digit_step": [
+   216,
+   12109,
+   218,
+   12109,
+   218
+  ],
+  "pieces": [
+   " \u3000\u3000"
+  ],
+  "decoded": " \u3000\u3000"
+ },
+ {
+  "group": "Zs",
+  "text": "x \u30001",
+  "ids": [
+   104,
+   216,
+   12109,
+   218,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   12109,
+   218,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u3000",
+   "1"
+  ],
+  "decoded": "x \u30001"
+ },
+ {
+  "group": "Zs",
+  "text": "\u3000's",
+  "ids": [
+   12109,
+   218,
+   506
+  ],
+  "ids_without_digit_step": [
+   12109,
+   218,
+   506
+  ],
+  "pieces": [
+   "\u3000",
+   "'s"
+  ],
+  "decoded": "\u3000's"
+ },
+ {
+  "group": "Zs",
+  "text": "1\u30002",
+  "ids": [
+   33,
+   12109,
+   218,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   12109,
+   218,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u3000",
+   "2"
+  ],
+  "decoded": "1\u30002"
+ },
+ {
+  "group": "Zs",
+  "text": "\u3000 \u3000",
+  "ids": [
+   12109,
+   218,
+   216,
+   12109,
+   218
+  ],
+  "ids_without_digit_step": [
+   12109,
+   218,
+   216,
+   12109,
+   218
+  ],
+  "pieces": [
+   "\u3000 \u3000"
+  ],
+  "decoded": "\u3000 \u3000"
+ },
+ {
+  "group": "Zs",
+  "text": "\u3000\n\n\u3000",
+  "ids": [
+   12109,
+   218,
+   1116,
+   12109,
+   218
+  ],
+  "ids_without_digit_step": [
+   12109,
+   218,
+   1116,
+   12109,
+   218
+  ],
+  "pieces": [
+   "\u3000\n\n\u3000"
+  ],
+  "decoded": "\u3000\n\n\u3000"
+ },
+ {
+  "group": "Zs",
+  "text": "ok\u3000  \u3000x",
+  "ids": [
+   2231,
+   12109,
+   218,
+   256,
+   12109,
+   218,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   12109,
+   218,
+   256,
+   12109,
+   218,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u3000  ",
+   "\u3000",
+   "x"
+  ],
+  "decoded": "ok\u3000  \u3000x"
+ },
+ {
+  "group": "Zl",
+  "text": "a\u2028b",
+  "ids": [
+   81,
+   321,
+   118,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   321,
+   118,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u2028",
+   "b"
+  ],
+  "decoded": "a\u2028b"
+ },
+ {
+  "group": "Zl",
+  "text": " \u2028\u2028",
+  "ids": [
+   459,
+   118,
+   321,
+   118
+  ],
+  "ids_without_digit_step": [
+   459,
+   118,
+   321,
+   118
+  ],
+  "pieces": [
+   " \u2028\u2028"
+  ],
+  "decoded": " \u2028\u2028"
+ },
+ {
+  "group": "Zl",
+  "text": "x \u20281",
+  "ids": [
+   104,
+   459,
+   118,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   321,
+   118,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u2028",
+   "1"
+  ],
+  "decoded": "x \u20281"
+ },
+ {
+  "group": "Zl",
+  "text": "\u2028's",
+  "ids": [
+   321,
+   118,
+   506
+  ],
+  "ids_without_digit_step": [
+   321,
+   118,
+   506
+  ],
+  "pieces": [
+   "\u2028",
+   "'s"
+  ],
+  "decoded": "\u2028's"
+ },
+ {
+  "group": "Zl",
+  "text": "1\u20282",
+  "ids": [
+   33,
+   321,
+   118,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   321,
+   118,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u2028",
+   "2"
+  ],
+  "decoded": "1\u20282"
+ },
+ {
+  "group": "Zl",
+  "text": "\u2028 \u2028",
+  "ids": [
+   321,
+   118,
+   459,
+   118
+  ],
+  "ids_without_digit_step": [
+   321,
+   118,
+   459,
+   118
+  ],
+  "pieces": [
+   "\u2028 \u2028"
+  ],
+  "decoded": "\u2028 \u2028"
+ },
+ {
+  "group": "Zl",
+  "text": "\u2028\n\n\u2028",
+  "ids": [
+   321,
+   118,
+   1116,
+   321,
+   118
+  ],
+  "ids_without_digit_step": [
+   321,
+   118,
+   1116,
+   321,
+   118
+  ],
+  "pieces": [
+   "\u2028\n\n\u2028"
+  ],
+  "decoded": "\u2028\n\n\u2028"
+ },
+ {
+  "group": "Zl",
+  "text": "ok\u2028  \u2028x",
+  "ids": [
+   2231,
+   321,
+   118,
+   256,
+   321,
+   118,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   321,
+   118,
+   256,
+   321,
+   118,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u2028  ",
+   "\u2028",
+   "x"
+  ],
+  "decoded": "ok\u2028  \u2028x"
+ },
+ {
+  "group": "Zp",
+  "text": "a\u2029b",
+  "ids": [
+   81,
+   321,
+   119,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   321,
+   119,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u2029",
+   "b"
+  ],
+  "decoded": "a\u2029b"
+ },
+ {
+  "group": "Zp",
+  "text": " \u2029\u2029",
+  "ids": [
+   459,
+   119,
+   321,
+   119
+  ],
+  "ids_without_digit_step": [
+   459,
+   119,
+   321,
+   119
+  ],
+  "pieces": [
+   " \u2029\u2029"
+  ],
+  "decoded": " \u2029\u2029"
+ },
+ {
+  "group": "Zp",
+  "text": "x \u20291",
+  "ids": [
+   104,
+   459,
+   119,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   321,
+   119,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u2029",
+   "1"
+  ],
+  "decoded": "x \u20291"
+ },
+ {
+  "group": "Zp",
+  "text": "\u2029's",
+  "ids": [
+   321,
+   119,
+   506
+  ],
+  "ids_without_digit_step": [
+   321,
+   119,
+   506
+  ],
+  "pieces": [
+   "\u2029",
+   "'s"
+  ],
+  "decoded": "\u2029's"
+ },
+ {
+  "group": "Zp",
+  "text": "1\u20292",
+  "ids": [
+   33,
+   321,
+   119,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   321,
+   119,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u2029",
+   "2"
+  ],
+  "decoded": "1\u20292"
+ },
+ {
+  "group": "Zp",
+  "text": "\u2029 \u2029",
+  "ids": [
+   321,
+   119,
+   459,
+   119
+  ],
+  "ids_without_digit_step": [
+   321,
+   119,
+   459,
+   119
+  ],
+  "pieces": [
+   "\u2029 \u2029"
+  ],
+  "decoded": "\u2029 \u2029"
+ },
+ {
+  "group": "Zp",
+  "text": "\u2029\n\n\u2029",
+  "ids": [
+   321,
+   119,
+   1116,
+   321,
+   119
+  ],
+  "ids_without_digit_step": [
+   321,
+   119,
+   1116,
+   321,
+   119
+  ],
+  "pieces": [
+   "\u2029\n\n\u2029"
+  ],
+  "decoded": "\u2029\n\n\u2029"
+ },
+ {
+  "group": "Zp",
+  "text": "ok\u2029  \u2029x",
+  "ids": [
+   2231,
+   321,
+   119,
+   256,
+   321,
+   119,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   321,
+   119,
+   256,
+   321,
+   119,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u2029  ",
+   "\u2029",
+   "x"
+  ],
+  "decoded": "ok\u2029  \u2029x"
+ },
+ {
+  "group": "Cc",
+  "text": "a\tb",
+  "ids": [
+   81,
+   197,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   197,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\t",
+   "b"
+  ],
+  "decoded": "a\tb"
+ },
+ {
+  "group": "Cc",
+  "text": " \t\t",
+  "ids": [
+   216,
+   1656
+  ],
+  "ids_without_digit_step": [
+   216,
+   1656
+  ],
+  "pieces": [
+   " \t\t"
+  ],
+  "decoded": " \t\t"
+ },
+ {
+  "group": "Cc",
+  "text": "x \t1",
+  "ids": [
+   104,
+   216,
+   197,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   197,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \t",
+   "1"
+  ],
+  "decoded": "x \t1"
+ },
+ {
+  "group": "Cc",
+  "text": "\t's",
+  "ids": [
+   197,
+   506
+  ],
+  "ids_without_digit_step": [
+   197,
+   506
+  ],
+  "pieces": [
+   "\t",
+   "'s"
+  ],
+  "decoded": "\t's"
+ },
+ {
+  "group": "Cc",
+  "text": "1\t2",
+  "ids": [
+   33,
+   197,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   197,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\t",
+   "2"
+  ],
+  "decoded": "1\t2"
+ },
+ {
+  "group": "Cc",
+  "text": "\t \t",
+  "ids": [
+   197,
+   216,
+   197
+  ],
+  "ids_without_digit_step": [
+   197,
+   216,
+   197
+  ],
+  "pieces": [
+   "\t \t"
+  ],
+  "decoded": "\t \t"
+ },
+ {
+  "group": "Cc",
+  "text": "\t\n\n\t",
+  "ids": [
+   197,
+   14436
+  ],
+  "ids_without_digit_step": [
+   197,
+   14436
+  ],
+  "pieces": [
+   "\t\n\n\t"
+  ],
+  "decoded": "\t\n\n\t"
+ },
+ {
+  "group": "Cc",
+  "text": "ok\t  \tx",
+  "ids": [
+   2231,
+   197,
+   256,
+   197,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   197,
+   256,
+   197,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\t  ",
+   "\t",
+   "x"
+  ],
+  "decoded": "ok\t  \tx"
+ },
+ {
+  "group": "Cc",
+  "text": "a\nb",
+  "ids": [
+   81,
+   198,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   198,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\n",
+   "b"
+  ],
+  "decoded": "a\nb"
+ },
+ {
+  "group": "Cc",
+  "text": " \n\n",
+  "ids": [
+   38028
+  ],
+  "ids_without_digit_step": [
+   38028
+  ],
+  "pieces": [
+   " \n\n"
+  ],
+  "decoded": " \n\n"
+ },
+ {
+  "group": "Cc",
+  "text": "x \n1",
+  "ids": [
+   104,
+   3717,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   198,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \n",
+   "1"
+  ],
+  "decoded": "x \n1"
+ },
+ {
+  "group": "Cc",
+  "text": "\n's",
+  "ids": [
+   198,
+   506
+  ],
+  "ids_without_digit_step": [
+   198,
+   506
+  ],
+  "pieces": [
+   "\n",
+   "'s"
+  ],
+  "decoded": "\n's"
+ },
+ {
+  "group": "Cc",
+  "text": "1\n2",
+  "ids": [
+   33,
+   198,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   198,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\n",
+   "2"
+  ],
+  "decoded": "1\n2"
+ },
+ {
+  "group": "Cc",
+  "text": "\n \n",
+  "ids": [
+   198,
+   3717
+  ],
+  "ids_without_digit_step": [
+   198,
+   3717
+  ],
+  "pieces": [
+   "\n \n"
+  ],
+  "decoded": "\n \n"
+ },
+ {
+  "group": "Cc",
+  "text": "\n\n\n\n",
+  "ids": [
+   22342
+  ],
+  "ids_without_digit_step": [
+   22342
+  ],
+  "pieces": [
+   "\n\n\n\n"
+  ],
+  "decoded": "\n\n\n\n"
+ },
+ {
+  "group": "Cc",
+  "text": "ok\n  \nx",
+  "ids": [
+   2231,
+   11181,
+   198,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   11181,
+   198,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\n  ",
+   "\n",
+   "x"
+  ],
+  "decoded": "ok\n  \nx"
+ },
+ {
+  "group": "Cc",
+  "text": "a\u001cb",
+  "ids": [
+   81,
+   213,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   213,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u001c",
+   "b"
+  ],
+  "decoded": "a\u001cb"
+ },
+ {
+  "group": "Cc",
+  "text": " \u001c\u001c",
+  "ids": [
+   216,
+   213,
+   213
+  ],
+  "ids_without_digit_step": [
+   216,
+   213,
+   213
+  ],
+  "pieces": [
+   " \u001c\u001c"
+  ],
+  "decoded": " \u001c\u001c"
+ },
+ {
+  "group": "Cc",
+  "text": "x \u001c1",
+  "ids": [
+   104,
+   216,
+   213,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   213,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u001c",
+   "1"
+  ],
+  "decoded": "x \u001c1"
+ },
+ {
+  "group": "Cc",
+  "text": "\u001c's",
+  "ids": [
+   213,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   213,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u001c'",
+   "s"
+  ],
+  "decoded": "\u001c's"
+ },
+ {
+  "group": "Cc",
+  "text": "1\u001c2",
+  "ids": [
+   33,
+   213,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   213,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u001c",
+   "2"
+  ],
+  "decoded": "1\u001c2"
+ },
+ {
+  "group": "Cc",
+  "text": "\u001c \u001c",
+  "ids": [
+   213,
+   216,
+   213
+  ],
+  "ids_without_digit_step": [
+   213,
+   216,
+   213
+  ],
+  "pieces": [
+   "\u001c",
+   " \u001c"
+  ],
+  "decoded": "\u001c \u001c"
+ },
+ {
+  "group": "Cc",
+  "text": "\u001c\n\n\u001c",
+  "ids": [
+   213,
+   198,
+   198,
+   213
+  ],
+  "ids_without_digit_step": [
+   213,
+   198,
+   198,
+   213
+  ],
+  "pieces": [
+   "\u001c",
+   "\n",
+   "\n",
+   "\u001c"
+  ],
+  "decoded": "\u001c\n\n\u001c"
+ },
+ {
+  "group": "Cc",
+  "text": "ok\u001c  \u001cx",
+  "ids": [
+   2231,
+   213,
+   216,
+   216,
+   213,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   213,
+   216,
+   216,
+   213,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u001c",
+   " ",
+   " \u001c",
+   "x"
+  ],
+  "decoded": "ok\u001c  \u001cx"
+ },
+ {
+  "group": "Cc",
+  "text": "a\u0085b",
+  "ids": [
+   81,
+   141,
+   223,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   141,
+   223,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u0085",
+   "b"
+  ],
+  "decoded": "a\u0085b"
+ },
+ {
+  "group": "Cc",
+  "text": " \u0085\u0085",
+  "ids": [
+   3351,
+   223,
+   141,
+   223
+  ],
+  "ids_without_digit_step": [
+   3351,
+   223,
+   141,
+   223
+  ],
+  "pieces": [
+   " \u0085\u0085"
+  ],
+  "decoded": " \u0085\u0085"
+ },
+ {
+  "group": "Cc",
+  "text": "x \u00851",
+  "ids": [
+   104,
+   3351,
+   223,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   141,
+   223,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u0085",
+   "1"
+  ],
+  "decoded": "x \u00851"
+ },
+ {
+  "group": "Cc",
+  "text": "\u0085's",
+  "ids": [
+   141,
+   223,
+   506
+  ],
+  "ids_without_digit_step": [
+   141,
+   223,
+   506
+  ],
+  "pieces": [
+   "\u0085",
+   "'s"
+  ],
+  "decoded": "\u0085's"
+ },
+ {
+  "group": "Cc",
+  "text": "1\u00852",
+  "ids": [
+   33,
+   141,
+   223,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   141,
+   223,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u0085",
+   "2"
+  ],
+  "decoded": "1\u00852"
+ },
+ {
+  "group": "Cc",
+  "text": "\u0085 \u0085",
+  "ids": [
+   141,
+   223,
+   3351,
+   223
+  ],
+  "ids_without_digit_step": [
+   141,
+   223,
+   3351,
+   223
+  ],
+  "pieces": [
+   "\u0085 \u0085"
+  ],
+  "decoded": "\u0085 \u0085"
+ },
+ {
+  "group": "Cc",
+  "text": "\u0085\n\n\u0085",
+  "ids": [
+   141,
+   223,
+   1116,
+   141,
+   223
+  ],
+  "ids_without_digit_step": [
+   141,
+   223,
+   1116,
+   141,
+   223
+  ],
+  "pieces": [
+   "\u0085\n\n\u0085"
+  ],
+  "decoded": "\u0085\n\n\u0085"
+ },
+ {
+  "group": "Cc",
+  "text": "ok\u0085  \u0085x",
+  "ids": [
+   2231,
+   141,
+   223,
+   256,
+   141,
+   223,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   141,
+   223,
+   256,
+   141,
+   223,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u0085  ",
+   "\u0085",
+   "x"
+  ],
+  "decoded": "ok\u0085  \u0085x"
+ },
+ {
+  "group": "Cf",
+  "text": "a\u200db",
+  "ids": [
+   81,
+   321,
+   231,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   321,
+   231,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u200d",
+   "b"
+  ],
+  "decoded": "a\u200db"
+ },
+ {
+  "group": "Cf",
+  "text": " \u200d\u200d",
+  "ids": [
+   459,
+   231,
+   321,
+   231
+  ],
+  "ids_without_digit_step": [
+   459,
+   231,
+   321,
+   231
+  ],
+  "pieces": [
+   " \u200d\u200d"
+  ],
+  "decoded": " \u200d\u200d"
+ },
+ {
+  "group": "Cf",
+  "text": "x \u200d1",
+  "ids": [
+   104,
+   459,
+   231,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   459,
+   231,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u200d",
+   "1"
+  ],
+  "decoded": "x \u200d1"
+ },
+ {
+  "group": "Cf",
+  "text": "\u200d's",
+  "ids": [
+   321,
+   231,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   321,
+   231,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u200d'",
+   "s"
+  ],
+  "decoded": "\u200d's"
+ },
+ {
+  "group": "Cf",
+  "text": "1\u200d2",
+  "ids": [
+   33,
+   321,
+   231,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   321,
+   231,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u200d",
+   "2"
+  ],
+  "decoded": "1\u200d2"
+ },
+ {
+  "group": "Cf",
+  "text": "\u200d \u200d",
+  "ids": [
+   321,
+   231,
+   459,
+   231
+  ],
+  "ids_without_digit_step": [
+   321,
+   231,
+   459,
+   231
+  ],
+  "pieces": [
+   "\u200d",
+   " \u200d"
+  ],
+  "decoded": "\u200d \u200d"
+ },
+ {
+  "group": "Cf",
+  "text": "\u200d\n\n\u200d",
+  "ids": [
+   321,
+   231,
+   198,
+   198,
+   321,
+   231
+  ],
+  "ids_without_digit_step": [
+   321,
+   231,
+   198,
+   198,
+   321,
+   231
+  ],
+  "pieces": [
+   "\u200d",
+   "\n",
+   "\n",
+   "\u200d"
+  ],
+  "decoded": "\u200d\n\n\u200d"
+ },
+ {
+  "group": "Cf",
+  "text": "ok\u200d  \u200dx",
+  "ids": [
+   2231,
+   321,
+   231,
+   216,
+   459,
+   231,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   321,
+   231,
+   216,
+   459,
+   231,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u200d",
+   " ",
+   " \u200d",
+   "x"
+  ],
+  "decoded": "ok\u200d  \u200dx"
+ },
+ {
+  "group": "Cf",
+  "text": "a\u00adb",
+  "ids": [
+   81,
+   141,
+   251,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   141,
+   251,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\u00ad",
+   "b"
+  ],
+  "decoded": "a\u00adb"
+ },
+ {
+  "group": "Cf",
+  "text": " \u00ad\u00ad",
+  "ids": [
+   3351,
+   251,
+   141,
+   251
+  ],
+  "ids_without_digit_step": [
+   3351,
+   251,
+   141,
+   251
+  ],
+  "pieces": [
+   " \u00ad\u00ad"
+  ],
+  "decoded": " \u00ad\u00ad"
+ },
+ {
+  "group": "Cf",
+  "text": "x \u00ad1",
+  "ids": [
+   104,
+   3351,
+   251,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   3351,
+   251,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \u00ad",
+   "1"
+  ],
+  "decoded": "x \u00ad1"
+ },
+ {
+  "group": "Cf",
+  "text": "\u00ad's",
+  "ids": [
+   141,
+   251,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   141,
+   251,
+   23,
+   99
+  ],
+  "pieces": [
+   "\u00ad'",
+   "s"
+  ],
+  "decoded": "\u00ad's"
+ },
+ {
+  "group": "Cf",
+  "text": "1\u00ad2",
+  "ids": [
+   33,
+   141,
+   251,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   141,
+   251,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\u00ad",
+   "2"
+  ],
+  "decoded": "1\u00ad2"
+ },
+ {
+  "group": "Cf",
+  "text": "\u00ad \u00ad",
+  "ids": [
+   141,
+   251,
+   3351,
+   251
+  ],
+  "ids_without_digit_step": [
+   141,
+   251,
+   3351,
+   251
+  ],
+  "pieces": [
+   "\u00ad",
+   " \u00ad"
+  ],
+  "decoded": "\u00ad \u00ad"
+ },
+ {
+  "group": "Cf",
+  "text": "\u00ad\n\n\u00ad",
+  "ids": [
+   141,
+   251,
+   198,
+   198,
+   141,
+   251
+  ],
+  "ids_without_digit_step": [
+   141,
+   251,
+   198,
+   198,
+   141,
+   251
+  ],
+  "pieces": [
+   "\u00ad",
+   "\n",
+   "\n",
+   "\u00ad"
+  ],
+  "decoded": "\u00ad\n\n\u00ad"
+ },
+ {
+  "group": "Cf",
+  "text": "ok\u00ad  \u00adx",
+  "ids": [
+   2231,
+   141,
+   251,
+   216,
+   3351,
+   251,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   141,
+   251,
+   216,
+   3351,
+   251,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\u00ad",
+   " ",
+   " \u00ad",
+   "x"
+  ],
+  "decoded": "ok\u00ad  \u00adx"
+ },
+ {
+  "group": "Co",
+  "text": "a\ue000b",
+  "ids": [
+   81,
+   185,
+   218,
+   218,
+   82
+  ],
+  "ids_without_digit_step": [
+   81,
+   185,
+   218,
+   218,
+   82
+  ],
+  "pieces": [
+   "a",
+   "\ue000",
+   "b"
+  ],
+  "decoded": "a\ue000b"
+ },
+ {
+  "group": "Co",
+  "text": " \ue000\ue000",
+  "ids": [
+   216,
+   185,
+   218,
+   218,
+   185,
+   218,
+   218
+  ],
+  "ids_without_digit_step": [
+   216,
+   185,
+   218,
+   218,
+   185,
+   218,
+   218
+  ],
+  "pieces": [
+   " \ue000\ue000"
+  ],
+  "decoded": " \ue000\ue000"
+ },
+ {
+  "group": "Co",
+  "text": "x \ue0001",
+  "ids": [
+   104,
+   216,
+   185,
+   218,
+   218,
+   33
+  ],
+  "ids_without_digit_step": [
+   104,
+   216,
+   185,
+   218,
+   218,
+   33
+  ],
+  "pieces": [
+   "x",
+   " \ue000",
+   "1"
+  ],
+  "decoded": "x \ue0001"
+ },
+ {
+  "group": "Co",
+  "text": "\ue000's",
+  "ids": [
+   185,
+   218,
+   218,
+   23,
+   99
+  ],
+  "ids_without_digit_step": [
+   185,
+   218,
+   218,
+   23,
+   99
+  ],
+  "pieces": [
+   "\ue000'",
+   "s"
+  ],
+  "decoded": "\ue000's"
+ },
+ {
+  "group": "Co",
+  "text": "1\ue0002",
+  "ids": [
+   33,
+   185,
+   218,
+   218,
+   34
+  ],
+  "ids_without_digit_step": [
+   33,
+   185,
+   218,
+   218,
+   34
+  ],
+  "pieces": [
+   "1",
+   "\ue000",
+   "2"
+  ],
+  "decoded": "1\ue0002"
+ },
+ {
+  "group": "Co",
+  "text": "\ue000 \ue000",
+  "ids": [
+   185,
+   218,
+   218,
+   216,
+   185,
+   218,
+   218
+  ],
+  "ids_without_digit_step": [
+   185,
+   218,
+   218,
+   216,
+   185,
+   218,
+   218
+  ],
+  "pieces": [
+   "\ue000",
+   " \ue000"
+  ],
+  "decoded": "\ue000 \ue000"
+ },
+ {
+  "group": "Co",
+  "text": "\ue000\n\n\ue000",
+  "ids": [
+   185,
+   218,
+   218,
+   198,
+   198,
+   185,
+   218,
+   218
+  ],
+  "ids_without_digit_step": [
+   185,
+   218,
+   218,
+   198,
+   198,
+   185,
+   218,
+   218
+  ],
+  "pieces": [
+   "\ue000",
+   "\n",
+   "\n",
+   "\ue000"
+  ],
+  "decoded": "\ue000\n\n\ue000"
+ },
+ {
+  "group": "Co",
+  "text": "ok\ue000  \ue000x",
+  "ids": [
+   2231,
+   185,
+   218,
+   218,
+   216,
+   216,
+   185,
+   218,
+   218,
+   104
+  ],
+  "ids_without_digit_step": [
+   2231,
+   185,
+   218,
+   218,
+   216,
+   216,
+   185,
+   218,
+   218,
+   104
+  ],
+  "pieces": [
+   "ok",
+   "\ue000",
+   " ",
+   " \ue000",
+   "x"
+  ],
+  "decoded": "ok\ue000  \ue000x"
+ }
+]

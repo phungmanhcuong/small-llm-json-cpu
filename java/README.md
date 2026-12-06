@@ -14,6 +14,8 @@ JUnit is used only by the tests.
 | Making the practice data (`data.py`, `phrasing.py`, `make_data.py`) | `smalljson.data`, job `make-data` | the SHA-256 of all 4 shipped data files: same bytes as Python |
 | Gemini prompts and the message checker (`gemini.py`, `gemini_data.py`) | `smalljson.gemini`, job `gemini-data` | the prompts that were sent (SHA-256), and the Python checker's exact verdict on 4,268 messages |
 
+| The tokenizer (`tokenizer.py`) | `smalljson.tokenizer` | Hugging Face's own token numbers (132 tricky texts, 200 prompts, 4,000 messages), 400 texts with characters of every Unicode group, Python's handling of broken UTF-8 |
+
 Python's regular expressions read `\w`, `\s`, `\d` and `\b` as "any letter, space or digit of any language";
 Java's read them as plain English characters only. `smalljson.util.PyRegex` rewrites those four codes into
 explicit character lists, so the checker's patterns mean the same thing in both languages.
