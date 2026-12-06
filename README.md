@@ -45,6 +45,53 @@ python3 -m venv .venv && .venv/bin/pip install torch transformers
 `--train-layers N` trains only the top N of the model's 30 blocks: each step is faster, so more
 examples fit in the same time.
 
+## Download the trained model and test it on your computer
+
+You need Python 3.10 or newer and about 2 GB of free disk space. No GPU is needed.
+
+**1. Get the code and install the two libraries**
+
+```bash
+git clone https://github.com/phungmanhcuong/small-llm-json-cpu.git
+cd small-llm-json-cpu
+python3 -m venv .venv
+.venv/bin/pip install torch transformers
+```
+
+On Windows, write `.venv\Scripts\python` and `.venv\Scripts\pip` instead of `.venv/bin/...`.
+
+**2. Download the model from the latest release and check it**
+
+```bash
+curl -LO https://github.com/phungmanhcuong/small-llm-json-cpu/releases/latest/download/small-llm-json-model.zip
+curl -LO https://github.com/phungmanhcuong/small-llm-json-cpu/releases/latest/download/SHA256SUMS.txt
+shasum -a 256 -c SHA256SUMS.txt        # on Linux: sha256sum -c SHA256SUMS.txt
+unzip small-llm-json-model.zip         # makes the folder small-llm-json-model/
+```
+
+The check must print `small-llm-json-model.zip: OK`. If it does not, the download is broken:
+download it again.
+
+**3. Try it on your own messages**
+
+```bash
+.venv/bin/python try_model.py small-llm-json-model "Hi, can you pick up 3 boxes from North Gate tomorrow at 5 pm?"
+.venv/bin/python try_model.py small-llm-json-model     # or type messages, one per line; Ctrl-D to stop
+```
+
+It prints the JSON and how long the answer took (about a second on a laptop).
+
+**4. Run the same test as in the results table**
+
+```bash
+.venv/bin/python make_data.py data
+.venv/bin/python evaluate.py --model small-llm-json-model --out my_results \
+    --tests data/test_same.jsonl data/test_new.jsonl gemini/gemini_test.jsonl
+```
+
+Your numbers should match the table below: the model and the test files are the same, and the
+answers are chosen without any randomness. The wrong answers are in `my_results/predictions_*.jsonl`.
+
 ## Results
 
-Filled in as the runs finish; see the next section.
+Filled in as the runs finish.
