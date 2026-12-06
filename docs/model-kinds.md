@@ -71,9 +71,10 @@ Seconds per training step of 8 messages, from 6-step speed tests
 |---|---|---|---|
 | dense | 134,515,008<!--speed_c1/dense/weights--> | 3.39<!--speed_c1/dense/speed--> s | 3.94<!--dense_c1/sec_per_step--> s (136 steps) |
 | first looped design | 81,413,568<!--speed_c1/loop/weights--> | 4.33<!--speed_c1/loop/speed--> s | 3.70<!--loop_v1/sec_per_step--> s (117 steps) |
-| mixture of experts | 253,988,928<!--speed_c1/moe/weights--> | 6.92<!--speed_c1/moe/speed--> s | see the results table |
+| mixture of experts | 253,988,928<!--speed_c1/moe/weights--> | 6.92<!--speed_c1/moe/speed--> s | 7.74<!--moe_c1/sec_per_step--> s (70 steps) |
 
-A 6-step test is only a rough guide: it read low for dense and high for the looped model. Leave room
+A 6-step test is only a rough guide: it read low for dense and the MoE model, and high for the
+looped model. Leave room
 under the time limit, and keep the hard stop.
 
 ## References

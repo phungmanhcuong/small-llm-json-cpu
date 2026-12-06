@@ -8,6 +8,7 @@ A number in the hand-written docs carries an invisible tag that names its source
     <run>/loss@<step>        the training loss at that step, from runs/<run>/run.json
     <run>/sec_per_step       training seconds / steps done
     <run>/minutes            training seconds / 60
+    <run>/seconds            training seconds
     <run>/examples           examples seen in training
     speed_c1/<kind>/speed    seconds per step in runs/speed_tests_c1.txt
     speed_c1/<kind>/weights  weights in runs/speed_tests_c1.txt
@@ -41,9 +42,10 @@ def source_value(tag):
         step = int(parts[1].removeprefix("loss@"))
         log = json.loads((run_dir / "run.json").read_text())["log"]
         return f"{next(row['loss'] for row in log if row['step'] == step):.4f}"
-    if len(parts) == 2 and parts[1] in ("sec_per_step", "minutes", "examples"):
+    if len(parts) == 2 and parts[1] in ("sec_per_step", "minutes", "examples", "seconds"):
         run = json.loads((run_dir / "run.json").read_text())
         return {"sec_per_step": f"{run['training_seconds'] / run['steps_done']:.2f}",
+                "seconds": f"{run['training_seconds']:.1f}",
                 "minutes": f"{run['training_seconds'] / 60:.1f}",
                 "examples": f"{run['examples_seen']:,}"}[parts[1]]
     result = json.loads((run_dir / "summary_strict.json").read_text())[parts[1]]

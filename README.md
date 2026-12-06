@@ -47,8 +47,10 @@ The share of test messages where the whole JSON answer is exactly right, 200 mes
 | r1 | first training run: code-written data | dense | 3,000 code-written | 880 | 7.1 min | 96.5% | 75.5% | 89.0% |
 | r2 | run 1 plus 400 messages written by Gemini | dense | 3,000 code-written + 400 Gemini-written | 880 | 7.0 min | 97.5% | 89.0% | 97.0% |
 | r3 | code data v2: made-up place names and more "quarter to" times | dense | 3,000 code-written v2 (made-up places, more "quarter to") | 880 | 6.9 min | 99.0% | 92.5% | 90.0% |
+| r4 | both fixes: code data v2 plus the Gemini messages | dense | 3,000 code-written v2 (made-up places, more "quarter to") + 400 Gemini-written | 1,096 | 9.0 min | 100.0% | 81.0% | 99.0% |
 | dense_c1 | comparison 1: dense | dense | 3,000 code-written + 400 Gemini-written | 1,088 | 8.9 min | 99.0% | 83.5% | 97.5% |
 | loop_v1 | comparison 1: first looped design (it failed) | loop v1 (half the layers x 2) | 3,000 code-written + 400 Gemini-written | 936 | 7.2 min | 0.0% | 0.0% | 0.0% |
+| moe_c1 | comparison 1: mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 560 | 9.0 min | 95.5% | 89.0% | 93.5% |
 <!-- results:end -->
 
 - All runs train on the same server: 8 ARM cores (AWS t4g.2xlarge), no GPU
@@ -125,7 +127,9 @@ model picks its answers without any randomness. Every answer it gave is in
 ```
 
 - **Time limit.** Choose `--steps` so that steps times seconds per step stays under your limit.
-  `--minutes` is a hard stop: training ends before a step would finish after it.
+  `--minutes` is a safety stop: training stops before a step that would probably end after it,
+  judged by how long the last step took. So a run can end a few seconds over (the MoE run here took
+  541.7<!--moe_c1/seconds--> seconds with a 9-minute stop), but never by a whole step.
 - **Kind of model.** `--arch dense` (the default), `--arch loop` or `--arch moe`; see
   [docs/model-kinds.md](docs/model-kinds.md). Each kind runs at its own speed, so run `--speedtest` for each.
 - **Faster steps (dense only).** `--train-layers N` trains only the top N of the 30 layers.

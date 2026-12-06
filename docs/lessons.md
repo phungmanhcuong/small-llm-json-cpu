@@ -29,14 +29,26 @@ patterns and new place names. Its mistakes there
 - **`r3` used made-up place names and more "quarter to" times.** On new patterns and places it reached
   92.5%<!--r3/test_new-->, but only 90.0%<!--r3/gemini_test--> on Gemini-written messages.
 
+- **`r4` combined both fixes.** It got 100.0%<!--r4/test_same--> of familiar-looking messages and 99.0%<!--r4/gemini_test--> of
+  Gemini-written ones right, but only 81.0%<!--r4/test_new--> of new patterns and places: lower than either fix
+  alone. Lesson 4 suggests why.
+
 Each fix helped most with the weakness it targeted, which is why they were tested one at a time.
 
-## 4. More training steps are not always better
+## 4. Longer training can make new names worse
 
-`dense_c1` trained on the same data as `r2`, but on more examples (1,088<!--dense_c1/examples--> instead of 880<!--r2/examples-->) and with a
-corrected learning-rate schedule. It scored lower on new patterns and places: 83.5%<!--dense_c1/test_new--> instead of
-89.0%<!--r2/test_new-->. It may have memorised the training places more, or it may be chance. A single run per
-setting cannot tell.
+Two runs trained on about a quarter more examples than the others, and both did worse on new
+patterns and places, mostly on the place names (places right: 85.0%<!--dense_c1/test_new/place--> and 81.0%<!--r4/test_new/place-->, against
+92.0%<!--r2/test_new/place--> and 93.0%<!--r3/test_new/place--> in the shorter runs):
+
+- `dense_c1` had the same data as `r2`, but 1,088<!--dense_c1/examples--> examples instead of 880<!--r2/examples-->: 83.5%<!--dense_c1/test_new--> instead of 89.0%<!--r2/test_new-->.
+- `r4` had 1,096<!--r4/examples--> examples: 81.0%<!--r4/test_new-->, against 92.5%<!--r3/test_new--> for `r3` with 880<!--r3/examples-->. (`r4` also had the
+  Gemini messages.)
+
+A likely reason: the longer a model trains on the same 24 place names, the more it memorises them
+instead of copying names from the message. But both longer runs also used a corrected
+learning-rate schedule, so the steps and the schedule changed together. A run that changes only the
+number of steps is needed to tell them apart.
 
 ## 5. When you change a model's shape, keep its answers at the start
 
@@ -44,6 +56,10 @@ The first looped design (`loop_v1`) dropped half the layers and ran the rest twi
 at 20.3999<!--loop_v1/loss@1--> instead of 1.9316<!--dense_c1/loss@1-->, and after 7.2<!--loop_v1/minutes--> minutes it scored 0.0%<!--loop_v1/test_same--> on all three tests. The gated
 looped design and the mixture-of-experts model both start with exactly the dense model's answers;
 tests check that on a tiny model. See [model-kinds.md](model-kinds.md).
+
+The mixture-of-experts model (`moe_c1`) did start well: in the same 9 minutes it saw only 560<!--moe_c1/examples-->
+examples, and it got 89.0%<!--moe_c1/test_new--> of new patterns and places right, against 83.5%<!--dense_c1/test_new--> for dense. With half
+the examples, this may be the effect of lesson 4 rather than of the experts.
 
 ## 6. Check the checks
 

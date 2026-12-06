@@ -64,8 +64,9 @@ instructions that list the fields, and two worked examples (`INSTRUCTIONS` in `c
   of its peak by the last planned step.
 - **32-bit numbers on the CPU.** The training server has no bfloat16 instructions
   ([`runs/environment.txt`](../runs/environment.txt)).
-- **A hard time limit.** Before each step, the script checks its own clock and stops if that step
-  would end after `--minutes`.
+- **A time limit.** Before each step, the script checks its own clock and stops if that step would
+  probably end after `--minutes`, judged by how long the last step took. A run can therefore end a
+  few seconds over the limit, but not by a whole step.
 - **A full record.** `run.json` keeps the settings, and the loss, seconds, tokens and learning rate
   of every step.
 - **Mixture-of-experts models** also get a small load-balancing loss (weight 0.01), which keeps their
