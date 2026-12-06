@@ -104,7 +104,7 @@ class RotaryEmbedding(nn.Module):
         return 1.0 / (self.theta ** (steps / self.head_dim))
 
     def forward(self, positions):
-        """positions: (batch, time) -> cos and sin of every angle: (batch, time, head_dim)."""
+        """positions: (batch, length) -> cos and sin of every angle: (batch, length, head_dim)."""
         angles = positions[..., None].float() * self.speeds(positions.device)
         angles = torch.cat((angles, angles), dim=-1)  # the two numbers of a pair sit half a head apart
         return angles.cos(), angles.sin()
@@ -143,7 +143,10 @@ class KVCache:
 
 class Attention(nn.Module):
     """Each token makes a query, a key and a value. A token's output is a mix of the values of the tokens before
-    it, weighted by how well its query matches their keys."""
+    it, weighted by how well its query matches their keys.
+
+    The shape notes use SmolLM2-135M's sizes: 576 numbers per token, 9 query heads and 3 key/value heads of 64
+    numbers each. `length` is the number of tokens in each row."""
 
     def __init__(self, config):
         super().__init__()
@@ -155,16 +158,16 @@ class Attention(nn.Module):
         self.o_proj = nn.Linear(self.heads * self.head_dim, config.hidden_size, bias=False)
 
     def forward(self, x, cos, sin, mask=None, cache=None, slot=0):
-        batch, time, _ = x.shape  # x: (batch, time, 576)
-        q = self.q_proj(x).view(batch, time, self.heads, self.head_dim).transpose(1, 2)  # (batch, 9, time, 64)
-        k = self.k_proj(x).view(batch, time, self.kv_heads, self.head_dim).transpose(1, 2)  # (batch, 3, time, 64)
-        v = self.v_proj(x).view(batch, time, self.kv_heads, self.head_dim).transpose(1, 2)  # (batch, 3, time, 64)
+        batch, length, _ = x.shape  # x: (batch, length, 576)
+        q = self.q_proj(x).view(batch, length, self.heads, self.head_dim).transpose(1, 2)  # (batch, 9, length, 64)
+        k = self.k_proj(x).view(batch, length, self.kv_heads, self.head_dim).transpose(1, 2)  # (batch, 3, length, 64)
+        v = self.v_proj(x).view(batch, length, self.kv_heads, self.head_dim).transpose(1, 2)  # (batch, 3, length, 64)
         cos, sin = cos[:, None].to(q.dtype), sin[:, None].to(q.dtype)  # the same angles for every head
         q, k = RotaryEmbedding.rotate(q, cos, sin), RotaryEmbedding.rotate(k, cos, sin)
         if cache is not None:
             k, v = cache.add(slot, k, v)
-        if mask is None and time > 1 and k.shape[2] > time:  # several new tokens after cached ones: each sees
-            mask = torch.ones(time, k.shape[2], dtype=torch.bool, device=q.device).tril(k.shape[2] - time)  # all
+        if mask is None and length > 1 and k.shape[2] > length:  # several new tokens after cached ones: each sees
+            mask = torch.ones(length, k.shape[2], dtype=torch.bool, device=q.device).tril(k.shape[2] - length)  # all
             # the cached tokens and the new ones up to itself
         share = self.heads // self.kv_heads  # each key/value head serves this many query heads
         k, v = k.repeat_interleave(share, dim=1), v.repeat_interleave(share, dim=1)
@@ -172,9 +175,9 @@ class Attention(nn.Module):
         # after the text, so no real token ever looks at it (the padding positions are still computed, and the
         # loss ignores them). Generation passes a mask that also hides its padding. PyTorch takes either a mask
         # or is_causal=True, never both, so is_causal is only switched on when there is no mask.
-        out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=mask is None and time > 1)
-        # out: (batch, 9, time, 64) -> back to (batch, time, 576)
-        return self.o_proj(out.transpose(1, 2).reshape(batch, time, self.heads * self.head_dim))
+        out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=mask is None and length > 1)
+        # out: (batch, 9, length, 64) -> back to (batch, length, 576)
+        return self.o_proj(out.transpose(1, 2).reshape(batch, length, self.heads * self.head_dim))
 
 
 class FeedForward(nn.Module):
@@ -222,7 +225,8 @@ class Backbone(nn.Module):
         return self.norm(x)
 
     def run_layers(self, x, cos, sin, mask=None, cache=None):
-        """Every layer once, in order. Layer i keeps its keys and values in cache slot i."""
+        """Every layer once, in order. Layer i keeps its keys and values in cache slot i. (The looped kind's
+        LoopedBackbone, in kinds.py, adds its extra passes after these.)"""
         for slot, layer in enumerate(self.layers):
             x = layer(x, cos, sin, mask, cache, slot)
         return x
@@ -274,7 +278,11 @@ class LeftPaddedBatch:
 
 
 class LanguageModel(nn.Module):
-    """The whole model. forward() gives scores ("logits") for the next token at every position."""
+    """The whole model, with three ways in:
+
+        forward(ids)        scores ("logits") for the next token at every position of whole texts
+        hidden_states(ids)  the last layer's numbers for every token; training uses it and scores only the answer
+        generate(prompts)   writes answers token by token with a key/value cache; it calls hidden_states too"""
 
     def __init__(self, config):
         super().__init__()
@@ -302,7 +310,7 @@ class LanguageModel(nn.Module):
         batch = LeftPaddedBatch(prompts, pad_id, device)
         cache, written = KVCache(), [[] for _ in prompts]
         done = torch.zeros(len(prompts), dtype=torch.bool, device=device)
-        last = self.model(batch.ids, batch.positions, batch.first_mask(), cache)[:, -1]
+        last = self.hidden_states(batch.ids, batch.positions, batch.first_mask(), cache)[:, -1]
         for step in range(max_new_tokens):  # rows that are done keep stepping (the batch stays one block); their
             next_ids = self.lm_head(last).argmax(-1)  # extra tokens are never kept, and rows never see each other
             for row in (~done).nonzero().flatten().tolist():
@@ -311,5 +319,5 @@ class LanguageModel(nn.Module):
             if done.all() or step == max_new_tokens - 1:
                 break
             positions, mask = batch.next_step()
-            last = self.model(next_ids[:, None], positions, mask, cache)[:, -1]
+            last = self.hidden_states(next_ids[:, None], positions, mask, cache)[:, -1]
         return written

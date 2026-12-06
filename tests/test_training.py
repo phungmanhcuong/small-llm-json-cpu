@@ -60,7 +60,8 @@ def test_answer_loss_is_cross_entropy_on_the_answer_tokens():
         logits = model(ids)[:, :-1]
         expected = torch.nn.functional.cross_entropy(logits.reshape(-1, logits.shape[-1]), labels[:, 1:].reshape(-1),
                                                      ignore_index=NOT_SCORED)
-        assert torch.allclose(trainer.answer_loss(ids, labels, real), expected, atol=1e-5)
+        answer, extra = trainer.losses(ids, labels, real)
+        assert torch.allclose(answer, expected, atol=1e-5) and extra == 0  # the dense kind has no extra loss
 
 
 def test_moe_skips_padding_and_balances_on_real_tokens_only():
@@ -148,14 +149,14 @@ def test_the_moe_padding_mask_is_cleared_even_after_an_error(monkeypatch):
     trainer = Trainer(model, MixtureOfExperts(), TOKENIZER, TrainingSettings())
     monkeypatch.setattr(model, "hidden_states", lambda ids: 1 / 0)
     with pytest.raises(ZeroDivisionError):
-        trainer.answer_loss(*a_batch())
+        trainer.losses(*a_batch())
     assert all(part.real is None for part in MixtureOfExperts.expert_parts(model))
 
 
 def test_the_balance_loss_is_computed_only_while_training():
     model = small_model(MixtureOfExperts()).eval()
-    model(a_batch()[0])
-    assert MixtureOfExperts().extra_loss(model) == 0
+    ids, _, real = a_batch()
+    assert MixtureOfExperts().training_pass(model, ids, real)[1] == 0
 
 
 def test_a_top_1_router_learns_from_the_answers():
@@ -191,12 +192,13 @@ def test_impossible_kind_settings_are_refused():
 def test_an_old_balance_loss_is_cleared_by_the_next_forward_pass():
     """Gemini review, round 2: after a training step, a test-mode pass left the old loss (and its graph) behind."""
     model = small_model(MixtureOfExperts())
+    parts = MixtureOfExperts.expert_parts(model)
     model.train()
     model(a_batch()[0])
-    assert MixtureOfExperts().extra_loss(model) > 0
+    assert all(part.balance_loss is not None for part in parts)
     model.eval()
     model(a_batch()[0])
-    assert MixtureOfExperts().extra_loss(model) == 0
+    assert all(part.balance_loss is None for part in parts)
 
 
 def test_an_unknown_schedule_is_refused():
@@ -206,11 +208,10 @@ def test_an_unknown_schedule_is_refused():
 
 
 def test_the_balance_loss_is_counted_once():
-    model = small_model(MixtureOfExperts())
-    model.train()
-    model(a_batch()[0])
-    kind = MixtureOfExperts()
-    assert kind.extra_loss(model) > 0 and kind.extra_loss(model) == 0
+    model = small_model(MixtureOfExperts()).train()
+    ids, _, real = a_batch()
+    _, extra = MixtureOfExperts().training_pass(model, ids, real)
+    assert extra > 0 and all(part.balance_loss is None for part in MixtureOfExperts.expert_parts(model))
 
 
 def test_old_gradients_do_not_change_the_first_step():

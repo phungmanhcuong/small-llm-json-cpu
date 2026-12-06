@@ -75,7 +75,7 @@ class AnswerSampler:
     said as "quarter to ...". Both are 0 for the shipped files, which keeps their bytes unchanged.
     """
 
-    QUARTER_TO_HOURS = tuple(hour for hour in range(8, 20) if hour != 11)  # 11:45 would be "quarter to 12": never
+    QUARTER_TO_HOURS = tuple(hour for hour in range(8, 20) if Phrasebook.quarter_to_is_clear(hour))  # all but 11
     # Parts for made-up place names (training only). The first words never appear in NEW_PLACES; the street words
     # do, as in real addresses, and made_up_place() never returns a name that is in NEW_PLACES or TRAIN_PLACES.
     NAME_WORDS = ("Copper", "Falcon", "Meadow", "Thistle", "Beacon", "Harvest", "Silver", "Hazel", "Sparrow",

@@ -108,3 +108,30 @@ def test_special_token_flags_it_cannot_follow_are_refused(tmp_path):
     (tmp_path / "tokenizer.json").write_text(json.dumps(spec), encoding="utf-8")
     with pytest.raises(ValueError, match="not supported"):
         ByteLevelBPETokenizer.from_file(tmp_path / "tokenizer.json")
+
+
+def test_bytes_missing_from_the_vocabulary_are_dropped_like_hugging_face(tokenizer):
+    """Gemini review, round 6: SmolLM2's vocabulary lacks 21 of the 256 byte characters (for example the control
+    byte 0x04), and encode() crashed on them. Hugging Face drops them, and their neighbours may then be joined
+    ("!!" + "!!" -> "!!!!"). Recorded with Hugging Face's tokenizers 0.23.3."""
+    expected = {"\x04": [], "a\x04b": [81, 82], "\U00040000": [218, 218, 218], "x\x13y z": [104, 105, 1892],
+                "ok \x1d!": [2231, 5728], "\x06\x14\x16": [], "!!\x04!!": [36689], "..\x1d..": [5592],
+                "  \x13  ": [216, 216, 256], "ab\x16cd": [369, 13133], "\x04\x04 hello": [33662],
+                "12\x0645": [33, 34, 36, 37], "<|im_end|>\x04<|im_start|>": [2, 1], "--\x14--": [586],
+                "\n\x1d\n": [198, 198], "pick\x13up 3 boxes": [18188, 1110, 216, 35, 10155]}
+    assert {text: tokenizer.encode(text) for text in expected} == expected
+
+
+def test_settings_that_this_tokenizer_does_not_copy_are_refused(tmp_path):
+    """Gemini review, round 6: these settings change the token numbers or the decoded text in Hugging Face, but
+    were silently ignored here."""
+    original = json.loads((FIXTURES / "smollm2_tokenizer.json").read_text(encoding="utf-8"))
+    changes = [("model", "unk_token", "<unk>"), ("model", "dropout", 0.1), ("model", "ignore_merges", True),
+               ("model", "continuing_subword_prefix", "##"), ("model", "end_of_word_suffix", "</w>"),
+               (None, "post_processor", {"type": "TemplateProcessing"}), (None, "decoder", None)]
+    for part, key, value in changes:
+        spec = json.loads(json.dumps(original))
+        (spec[part] if part else spec)[key] = value
+        (tmp_path / "tokenizer.json").write_text(json.dumps(spec), encoding="utf-8")
+        with pytest.raises(ValueError, match=key):
+            ByteLevelBPETokenizer.from_file(tmp_path / "tokenizer.json")

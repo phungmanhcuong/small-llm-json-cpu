@@ -22,6 +22,10 @@ with care. All the runs at a glance (the same table as in the README, built from
 | moe_c2 | comparison 2 (fixed code): mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 776 | 8.5 min | 97.0% | 83.5% | 95.5% |
 <!-- results:end -->
 
+Two rows are not a clean test of one change. Between runs, several things changed at once: the code-written
+data (version 1 or 2), whether the 400 Gemini messages were added, how many examples the run saw, how far
+the learning rate had fallen when it stopped, and, for comparison 2, the code. And each run used one seed.
+
 The runs in the order they were made (an arrow means "came next", not "used the same data"):
 
 ```mermaid
@@ -70,7 +74,8 @@ time.
 ## 4. A guess that the next run disproved
 
 After comparison 1, the two dense runs that trained on about a quarter more examples (`dense_c1` and `r4`)
-did worst on new place names. The guess: longer training makes the model memorise the 24 training places.
+got fewer new place names right than `r2`, which also had the Gemini messages but saw fewer examples (the
+numbers are below). The guess: longer training makes the model memorise the 24 training places.
 Comparison 2 disproved it: `dense_c2` trained on the most examples, 1,112<!--dense_c2/examples-->, and did
 best on new patterns and places: 95.5%<!--dense_c2/test_new-->.
 
@@ -98,11 +103,13 @@ The lesson: write a guess down, then let the next run test it.
   loss started at 20.3999<!--loop_v1/loss@1--> instead of 1.9316<!--dense_c1/loss@1-->, and after
   7.2<!--loop_v1/minutes--> minutes it scored 0.0%<!--loop_v1/test_same--> on all three tests.
 - **The gated looped design works.** It keeps all 30 layers and adds 15 extra passes whose gates start at
-  0, so it starts with exactly the dense model's answers. In 8.5 minutes (`loop_v2`) it got
+  0, so it starts with exactly the dense model's answers. With a limit of 8.5 minutes (`loop_v2` trained
+  for 8.4<!--loop_v2/minutes-->) it got
   96.5%<!--loop_v2/test_same-->, 93.0%<!--loop_v2/test_new--> and 96.0%<!--loop_v2/gemini_test--> of the
   three test files right, although it saw only 712<!--loop_v2/examples--> examples: each of its steps runs
   45 layer passes instead of 30.
-- **The mixture of experts also starts with the dense answers.** In the same 8.5 minutes (`moe_c2`) it got
+- **The mixture of experts also starts with the dense answers.** With the same limit (`moe_c2` trained for
+  8.5<!--moe_c2/minutes-->) it got
   97.0%<!--moe_c2/test_same-->, 83.5%<!--moe_c2/test_new--> and 95.5%<!--moe_c2/gemini_test--> right.
 
 With the same training time, dense did best on new patterns and places, and the gated looped model on

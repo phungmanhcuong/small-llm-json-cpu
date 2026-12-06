@@ -8,7 +8,16 @@ from pathlib import Path
 
 import pytest
 
-from smalljson.data import NEW_PLACES, TRAIN_PATTERNS, TRAIN_PLACES, DatasetBuilder, JsonlFile, MessageWriter
+from smalljson.data import (
+    NEW_PLACES,
+    TRAIN_PATTERNS,
+    TRAIN_PLACES,
+    AnswerSampler,
+    DatasetBuilder,
+    JsonlFile,
+    MessageWriter,
+)
+from smalljson.gemini import MessageChecker
 from smalljson.phrasing import Phrasebook
 from smalljson.task import FIELDS, Answer
 
@@ -96,3 +105,13 @@ def test_quarter_to_needs_a_time_that_can_be_said_that_way():
     answer = Answer("pickup", "box", 3, "Monday", "14:00", "Mill Lane", False)
     with pytest.raises(ValueError, match="quarter to"):
         MessageWriter(TRAIN_PATTERNS).write(random.Random(0), answer, quarter_to=True)
+
+
+def test_quarter_to_12_is_never_used_at_either_end_of_the_day():
+    """Gemini review, round 6: 23:45 became "quarter to 12 in the evening". (The data only uses 08:00 to 19:45,
+    so no file changes.) The data maker, the phrasebook and the Gemini checker now share one rule."""
+    for hour in (11, 23):
+        assert not any("quarter to" in phrase for phrase in Phrasebook.time_phrases(hour, 45)), hour
+    # The checker still accepts "quarter to noon" and "quarter to 12 in the morning" for 11:45: those are clear.
+    assert not any("quarter to" in form for form in MessageChecker().time_forms(23, 45))
+    assert AnswerSampler.QUARTER_TO_HOURS == (8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19)

@@ -153,3 +153,17 @@ def test_metadata_is_text_and_no_tensor_is_called_metadata(tmp_path):
 
 def test_an_empty_file_list_downloads_nothing():
     assert ModelFiles(files={}).files == {}
+
+
+def test_two_names_for_the_same_memory_are_refused(tmp_path):
+    """Gemini review, round 6: a tied weight given under both of its names was written twice, without a word.
+    The safetensors package refuses that. Slices that do not overlap, and the tensors read() gives, are fine."""
+    table = torch.arange(12.0).reshape(3, 4)
+    clashes = [{"embed": table, "head": table}, {"all": table, "row": table[1]}, {"t": table.t(), "col": table[:, 2]}]
+    for clash in clashes:
+        with pytest.raises(ValueError, match="share memory"):
+            SafetensorsFile(tmp_path / "clash.safetensors").write(clash)
+    assert not (tmp_path / "clash.safetensors").exists()
+    SafetensorsFile(tmp_path / "rows.safetensors").write({"first": table[0], "rest": table[1:]})
+    SafetensorsFile(tmp_path / "copy.safetensors").write(SafetensorsFile(tmp_path / "rows.safetensors").read())
+    assert SafetensorsFile(tmp_path / "copy.safetensors").read()["rest"].tolist() == table[1:].tolist()

@@ -5,7 +5,8 @@ How a text becomes token numbers:
   2. The rest is cut into pieces: words, numbers, punctuation, spaces. A word keeps the one space in front of it
      (" boxes"), and every digit is a piece of its own.
   3. Each piece is turned into bytes (UTF-8), and each byte into one visible character. So any text works, even
-     emoji, and no character is ever "unknown".
+     emoji. (Almost: SmolLM2's vocabulary lacks 21 of the 256 byte characters, 6 rare control bytes such as
+     0x04 and 15 bytes that ordinary text never uses. Like Hugging Face's tokenizer, this one drops them.)
   4. BPE: in each piece, the two neighbours whose pair comes first in the merge list are joined, again and again,
      until no pair is on the list. Each part that is left is one token.
 Decoding runs the steps backwards: token -> visible characters -> bytes -> text.
@@ -160,6 +161,16 @@ class ByteLevelBPETokenizer:
             raise ValueError(f"{path}: unsupported pre-tokenizer steps {names}")
         if names[0] == "Digits" and not steps[0].get("individual_digits"):
             raise ValueError(f"{path}: the Digits step must split every digit")
+        # Settings that change the token numbers or the decoded text in Hugging Face, and that this class does not
+        # copy. SmolLM2's file has none of them.
+        unsupported = [key for key in ("unk_token", "dropout", "ignore_merges", "continuing_subword_prefix",
+                                       "end_of_word_suffix") if model.get(key)]
+        if (spec.get("post_processor") or {}).get("type", "ByteLevel") != "ByteLevel":
+            unsupported.append("post_processor")
+        if (spec.get("decoder") or {}).get("type") != "ByteLevel":
+            unsupported.append("decoder")
+        if unsupported:
+            raise ValueError(f"{path}: settings this tokenizer does not support: {', '.join(unsupported)}")
         merges = [tuple(m.split(" ")) if isinstance(m, str) else tuple(m) for m in model["merges"]]
         flags = ("lstrip", "rstrip", "single_word", "normalized")
         if any(token.get(flag) for token in spec["added_tokens"] for flag in flags):
@@ -193,7 +204,9 @@ class ByteLevelBPETokenizer:
     def merge_steps(self, piece):
         """Every stage of step 4 for one piece, from single byte characters to the final tokens. Only the last
         stage is needed to tokenize; the others are kept so you can watch BPE work (see lesson 3)."""
-        parts = list(self.alphabet.to_chars(piece.encode("utf-8")))  # step 3
+        # Step 3. A byte whose character is not in the vocabulary is dropped before any joining, as Hugging Face
+        # does when the file has no "unk_token": its neighbours then meet and may be joined.
+        parts = [char for char in self.alphabet.to_chars(piece.encode("utf-8")) if char in self.vocab]
         stages = [parts]
         while len(parts) > 1:  # step 4: join the best pair everywhere it appears, then look again
             ranks = [self.ranks.get(pair, len(self.ranks)) for pair in pairwise(parts)]

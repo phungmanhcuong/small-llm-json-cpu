@@ -25,6 +25,9 @@ The commands assume you followed "Train it yourself" in the [README](../../READM
 
 Each one changes one setting. Keep everything else the same, so the difference has one cause.
 
+Runs 5 to 8 train for 60 steps, about 4 minutes on the 8-core server; `--minutes 9` only stops a slower
+computer early. Runs 9 and 10 use `--schedule time`, so they train until the 9 minutes are up.
+
 | # | Change | Command (add `--minutes 9`) | Guess first | Look at |
 |---|---|---|---|---|
 | 5 | half the learning rate | `train.py --data data --lr 1e-4 --out m_lr` | does the loss fall slower? | `run.json` losses |

@@ -26,7 +26,17 @@ messages.
 The labels sit under the tokens. Under each answer token, the label is that token's own number. Under the
 prompt and the padding, it is -100 (`NOT_SCORED`), the number PyTorch's loss function knows as "ignore this".
 Then each position is trained to predict the label one place to its right, because a position predicts the
-next token: the last token of the prompt predicts the first token of the answer.
+next token: the last token of the prompt predicts the first token of the answer. Here is where the prompt
+ends and the answer starts, in the example of "Try it" below:
+
+| Position | 42 | 43 | 44 | 45 |
+|---|---|---|---|---|
+| token | `istant` | newline | `{"` | `action` |
+| its own label | -100 | -100 | 39428 (`{"`) | 4667 (`action`) |
+| what it is trained to predict: the label one place to the right | -100 (nothing) | 39428 (`{"`) | 4667 (`action`) | 25535 (`":"`) |
+
+In the code this shift is one line of `Trainer.losses`: `hidden[:, :-1]` (every position but the last) is
+paired with `labels[:, 1:]` (every label but the first).
 
 "The other way" in the diagram: if making a weight bigger would make the loss bigger (a positive gradient),
 AdamW makes that weight a little smaller, and the other way round. So the loss goes down.
@@ -61,7 +71,7 @@ AdamW optimizer, and changes the rate during the run:
 
 The charts below are drawn from the numbers in `runs/`, by `make_results.py`. The loss falls fast in the
 first steps, then slowly. The gated looped model and the mixture of experts take more time per step, so
-in the same 8.5 minutes they take fewer steps.
+within the same 8.5-minute limit they take fewer steps.
 
 <!-- charts:start -->
 ```mermaid
@@ -101,11 +111,16 @@ xychart-beta
 ```
 <!-- charts:end -->
 
+In the last chart, the rate drops from 1 to 0.966 right after warm-up, not to just under 1. That is because
+`--schedule time` lets the rate fall with the clock, not with the step count, and the 5 warm-up steps had
+already used about 4% of the 8.5 minutes. The small bends come from steps that took longer than others.
+
 ## Staying under the time limit
 
 Before each step, the trainer checks its own clock. If the time so far plus the length of the last step
-would pass `--minutes`, it stops. A run can therefore end a few seconds over the limit, but never by a whole
-step.
+would pass `--minutes`, it stops. So a run ends over the limit only if its last step was slower than the
+step before, and only by the difference. (Before the first step there is no earlier step to go by, so a
+limit shorter than one step can be passed by almost a whole step.)
 
 ## Settings used in this project
 

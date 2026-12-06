@@ -40,7 +40,7 @@ checker accepts "an envelope".
 |---|---|---|
 | `test_same.jsonl` | new messages made from the training patterns and places | did the model learn the job on familiar-looking text? |
 | `test_new.jsonl` | 8 sentence patterns and 6 place names that never appear in training | did it learn the job, or only memorise patterns and names? |
-| `gemini_test.jsonl` | messages written by Gemini, in its own words | how does it do on wording that no code template made? |
+| `gemini_test.jsonl` | messages written by Gemini, in its own words, about the training places | how does it do on wording that no code template made? |
 
 Each file has 200 messages, and no test message appears in the training data. The first message of each file
 shows the difference:

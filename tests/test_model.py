@@ -7,7 +7,7 @@ import torch
 
 from smalljson.checkpoint import Checkpoint, count_weights
 from smalljson.kinds import GatedPass, Looped, MixtureOfExperts, ModelKind
-from smalljson.model import KVCache, ModelConfig
+from smalljson.model import KVCache, LanguageModel, ModelConfig
 from smalljson.weights import SafetensorsFile
 
 TINY = Path(__file__).resolve().parent / "fixtures" / "tiny_llama"
@@ -87,7 +87,8 @@ def test_moe_starts_with_the_dense_answers():
     before = scores(tiny())
     moe = tiny(KINDS[2])
     assert torch.allclose(scores(moe), before, atol=1e-5)
-    assert float(MixtureOfExperts().extra_loss(moe)) > 0
+    _, extra = MixtureOfExperts().training_pass(moe.train(), PROMPT, torch.ones(PROMPT.shape, dtype=torch.bool))
+    assert extra.item() > 0  # in training mode, the experts also give a load-balancing loss
 
 
 def test_moe_sends_only_real_tokens_to_the_experts():
@@ -97,9 +98,8 @@ def test_moe_sends_only_real_tokens_to_the_experts():
     part, rows = kind.expert_parts(moe)[0], []
     for expert in part.experts:  # count the token rows each expert really receives
         expert.register_forward_hook(lambda module, args, out: rows.append(args[0].shape[0]))
-    kind.mark_real_tokens(moe, real)
-    scores(moe)
-    kind.mark_real_tokens(moe, None)
+    with torch.no_grad():
+        kind.training_pass(moe, PROMPT, real)
     assert sum(rows) == 2 * int(real.sum())  # every real token goes to exactly 2 experts, padding to none
     assert part.real is None
 
@@ -256,9 +256,27 @@ def test_a_config_with_only_its_sizes_gets_llama_defaults(tmp_path):
 
 def test_a_real_token_mask_that_does_not_fit_is_refused():
     moe = tiny(KINDS[2])
-    MixtureOfExperts().mark_real_tokens(moe, torch.ones(2, 5, dtype=torch.bool))  # 10 tokens; the prompt has 24
-    with pytest.raises(ValueError, match="does not fit"):
-        scores(moe)
+    with pytest.raises(ValueError, match="does not fit"):  # 10 tokens; the prompt has 24
+        MixtureOfExperts().training_pass(moe, PROMPT, torch.ones(2, 5, dtype=torch.bool))
+
+
+def test_new_parts_take_the_mode_of_the_model():
+    """Gemini review, round 6: parts added to a model in test mode started in training mode, so a test-mode MoE
+    model still computed its load-balancing loss."""
+    for kind in KINDS[1:]:
+        model = tiny(kind)  # loaded in test mode, then turned into the kind
+        assert not any(module.training for module in model.modules()), kind["arch"]
+
+
+def test_one_looped_kind_fits_models_of_any_depth():
+    """Gemini review, round 6: the first model's middle layer stuck to the kind, so a deeper model got too many
+    extra passes."""
+    kind = Looped()
+    kind.apply(tiny())  # 4 layers: the top 2 run again
+    deeper = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=6,
+                                       num_attention_heads=4, num_key_value_heads=2, head_dim=8))
+    kind.apply(deeper)
+    assert kind.start == 3 and [extra.layer_index for extra in deeper.model.extra_passes] == [3, 4, 5]
 
 
 def test_the_looped_kind_refuses_a_backbone_with_a_plain_attribute():

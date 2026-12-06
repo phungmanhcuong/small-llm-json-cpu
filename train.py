@@ -6,7 +6,8 @@
     python3 train.py --data data --speedtest 6       # time a few steps, save nothing
 
 Only the answer (the JSON) is scored, not the prompt (see smalljson/training.py). --model can also be a model
-folder of a kind (loop or moe): training then continues it, and --arch must name the same kind.
+folder of a kind (loop or moe): training then continues it, --arch must name the same kind, and the folder's own
+settings (loops, experts, ...) are kept whatever the options say; the run prints and records them.
 """
 import argparse
 import json
@@ -49,6 +50,7 @@ def main():
     cli.add_argument("--seed", type=int, default=0)
     cli.add_argument("--speedtest", type=int, default=0, help="time this many steps, then stop; saves nothing")
     options = cli.parse_args()
+    # Trainer checks these too; checking here as well stops a bad command before the slow model load.
     if options.train_layers and options.arch != "dense":
         cli.error("--train-layers works with --arch dense only")
     if options.minutes <= 0 or options.batch < 1 or options.speedtest < 0 or \
@@ -94,7 +96,7 @@ def main():
         return
     out = Path(options.out)
     Checkpoint(out).save(model, kind, base.folder / "tokenizer.json")
-    run = {"model": options.model, **run, "settings": vars(options)}
+    run = {"model": options.model, **run, "settings": vars(options)}  # the command line, as in every saved run
     (out / "run.json").write_text(json.dumps(run, indent=1) + "\n")
     print(f"DONE {run['steps_done']} steps, {run['examples_seen']} examples in {run['training_seconds'] / 60:.2f} "
           f"min ({run['stop']}); saved to {out}", flush=True)

@@ -23,9 +23,8 @@ from .model import Backbone
 class ModelKind:
     """Turns the dense model into another kind. Each kind overrides only what it needs.
 
-    In each training step the trainer calls, in this order: mark_real_tokens(model, real) so the MoE kind can
-    skip padding; the forward pass; mark_real_tokens(model, None); then extra_loss(model), the MoE kind's
-    load-balancing loss of that forward pass."""
+    In each training step the trainer makes one call, training_pass(model, ids, real): the kind runs the model
+    on the batch and returns the last layer's numbers and its own extra loss (0 for all kinds but MoE)."""
 
     name = "dense"
 
@@ -41,12 +40,10 @@ class ModelKind:
         torch.manual_seed(seed)
         self.apply(model)
 
-    def mark_real_tokens(self, model, real):
-        """Called before a training step with the mask of real (not padding) tokens, and with None after it."""
-
-    def extra_loss(self, model):
-        """A loss that training adds to the answer loss. Only the MoE kind has one."""
-        return torch.zeros(())
+    def training_pass(self, model, ids, real):
+        """The last layer's numbers for a training batch, and the kind's extra loss, which training adds to the
+        answer loss. real is True where a token is real, not padding; only the MoE kind needs it."""
+        return model.hidden_states(ids), torch.zeros(())
 
     def to_dict(self):
         return {"arch": self.name, **self.settings()}
@@ -99,6 +96,7 @@ class LoopedBackbone(Backbone):
         for name, part in dense.named_children():
             setattr(self, name, part)
         self.extra_passes = nn.ModuleList(passes)
+        self.train(dense.training)  # new parts start in training mode; take the dense backbone's mode instead
 
     def run_layers(self, x, cos, sin, mask=None, cache=None):
         x = super().run_layers(x, cos, sin, mask, cache)  # every layer once, as in the dense model
@@ -112,14 +110,15 @@ class Looped(ModelKind):
 
     def __init__(self, loops=2, start=None):
         self.loops = loops  # how many times the top layers run in total
-        self.start = start  # the first layer that runs again; None means the top half
+        self.start = start  # the first layer that runs again; None means the top half, worked out by apply()
+        self.top_half = start is None
 
     def settings(self):
-        return {"loops": self.loops, "start": self.start}
+        return {"loops": self.loops, "start": self.start}  # after apply(), the start layer it worked out
 
     def apply(self, model):
         count = len(model.model.layers)
-        if self.start is None:
+        if self.top_half:  # worked out for each model, so the same Looped also fits a model of another depth
             self.start = count // 2
         if self.loops < 2 or not 0 <= self.start < count:
             raise ValueError(f"a looped model needs loops >= 2 and a start layer from 0 to {count - 1}")
@@ -134,8 +133,8 @@ class Looped(ModelKind):
 class ExpertFeedForward(nn.Module):
     """`experts` copies of a feed-forward part, and a router that sends each token to `topk` of them.
 
-    Two attributes are set from outside, by the MixtureOfExperts kind, in each training step: `real` before the
-    forward pass (which tokens are real, not padding) and cleared after it; `balance_loss` is read after it."""
+    MixtureOfExperts.training_pass uses two attributes: it sets `real` (which tokens are real, not padding)
+    before the forward pass and clears it after; it reads `balance_loss` after the pass and clears it."""
 
     def __init__(self, feed_forward, experts, topk):
         super().__init__()
@@ -145,6 +144,7 @@ class ExpertFeedForward(nn.Module):
         self.topk = topk
         self.real = None  # set by training: which positions are real tokens (not padding)
         self.balance_loss = None  # the load-balancing loss of the last forward pass
+        self.train(feed_forward.training)  # the same mode (training or testing) as the part it replaces
 
     def forward(self, x):
         flat = x.reshape(-1, x.shape[-1])
@@ -158,27 +158,33 @@ class ExpertFeedForward(nn.Module):
         return self.route(flat).reshape(x.shape)
 
     def route(self, flat):
+        """flat: (tokens, hidden size), one row per token. Each token goes to its `topk` best experts, and their
+        outputs are mixed with weights that add up to 1."""
         if flat.shape[0] == 0:  # nothing to route (a batch of padding only)
             return flat
-        probs = F.softmax(self.router(flat).float(), dim=-1)
-        top, chosen = probs.topk(self.topk, dim=-1)
+        probs = F.softmax(self.router(flat).float(), dim=-1)  # (tokens, experts): each row adds up to 1
+        top, chosen = probs.topk(self.topk, dim=-1)  # (tokens, topk): the biggest shares, and which experts
+        weights = self.mix_weights(top).to(flat.dtype)  # (tokens, topk)
+        out = torch.zeros_like(flat)
+        for index, expert in enumerate(self.experts):
+            picked = chosen == index  # (tokens, topk): True where this expert was chosen
+            rows = picked.any(-1).nonzero(as_tuple=True)[0]  # the tokens sent to this expert
+            if rows.numel():  # each expert runs only on the tokens sent to it
+                weight = (weights * picked).sum(-1)[rows].unsqueeze(-1)  # (rows, 1): this expert's weight per token
+                out.index_add_(0, rows, expert(flat[rows]) * weight)
+        if self.training:  # load-balancing loss (Switch Transformer): smallest when the experts share the tokens equally
+            share = F.one_hot(chosen, len(self.experts)).float().sum((0, 1)) / (flat.shape[0] * self.topk)  # (experts,)
+            self.balance_loss = len(self.experts) * (share * probs.mean(0)).sum()
+        return out
+
+    def mix_weights(self, top):
+        """The weights for the chosen experts' outputs, from their router shares top: (tokens, topk). They add up
+        to 1, so while the experts are identical copies, the mix is exactly the dense output."""
         if self.topk == 1:
             # top / top.sum() would be exactly 1 here, and a constant teaches the router nothing. top / top.detach()
             # is exactly 1 too, but its gradient still tells the router whether the chosen expert helped.
-            weights = (top / top.detach()).to(flat.dtype)
-        else:
-            weights = (top / top.sum(-1, keepdim=True)).to(flat.dtype)  # the chosen experts' weights add up to 1
-        out = torch.zeros_like(flat)
-        for index, expert in enumerate(self.experts):
-            picked = chosen == index
-            rows = picked.any(-1).nonzero(as_tuple=True)[0]
-            if rows.numel():  # each expert runs only on the tokens sent to it
-                weight = (weights * picked).sum(-1)[rows].unsqueeze(-1)
-                out.index_add_(0, rows, expert(flat[rows]) * weight)
-        if self.training:  # load-balancing loss (Switch Transformer): smallest when the experts share the tokens equally
-            share = F.one_hot(chosen, len(self.experts)).float().sum((0, 1)) / (flat.shape[0] * self.topk)
-            self.balance_loss = len(self.experts) * (share * probs.mean(0)).sum()
-        return out
+            return top / top.detach()
+        return top / top.sum(-1, keepdim=True)
 
 
 class MixtureOfExperts(ModelKind):
@@ -205,19 +211,22 @@ class MixtureOfExperts(ModelKind):
     def expert_parts(model):
         return [module for module in model.modules() if isinstance(module, ExpertFeedForward)]
 
-    def mark_real_tokens(self, model, real):
-        """The mask goes to each expert part directly, not through forward(): that way the Backbone and Block
-        code stays the same for all three kinds."""
-        for part in self.expert_parts(model):
-            part.real = None if real is None else real.reshape(-1).bool()
-
-    def extra_loss(self, model):
-        """The mean load-balancing loss of the last forward pass. Reading it also clears it, so it is counted
-        once and its computation graph is let go."""
-        values = [part.balance_loss for part in self.expert_parts(model) if part.balance_loss is not None]
-        for part in self.expert_parts(model):
-            part.balance_loss = None
-        return torch.stack(values).mean() if values else torch.zeros(())
+    def training_pass(self, model, ids, real):
+        """Before the pass, each expert part gets the real-token mask, so no padding goes to an expert. The mask
+        goes to the parts directly, not through forward(): that way the Backbone and Block code stays the same for
+        all three kinds. After the pass, the extra loss is the mean load-balancing loss of the parts."""
+        parts = self.expert_parts(model)
+        for part in parts:
+            part.real = real.reshape(-1).bool()
+        try:
+            hidden = model.hidden_states(ids)
+        finally:  # cleared even after an error, so an old mask can never reach a later pass
+            for part in parts:
+                part.real = None
+        losses = [part.balance_loss for part in parts if part.balance_loss is not None]
+        for part in parts:
+            part.balance_loss = None  # read once, so it is counted once and its computation graph is let go
+        return hidden, torch.stack(losses).mean() if losses else torch.zeros(())
 
 
 KINDS = {kind.name: kind for kind in (Dense, Looped, MixtureOfExperts)}

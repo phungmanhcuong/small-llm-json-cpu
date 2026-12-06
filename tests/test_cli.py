@@ -65,6 +65,14 @@ def test_continuing_records_the_settings_really_used(lab):
     assert json.loads((lab / "moe_more" / "run.json").read_text())["settings"]["experts"] == 4
 
 
+def test_the_record_keeps_the_command_line_and_the_trainer_settings(lab):
+    """Gemini review, round 6: train.py wrote the command line over the trainer's own settings in run.json."""
+    if not (lab / "moe").exists():
+        test_train_a_new_kind_then_continue_it(lab)
+    record = json.loads((lab / "moe" / "run.json").read_text())
+    assert record["settings"]["balance"] == record["training_settings"]["balance_weight"] == 0.01
+
+
 def test_the_clock_schedule_is_not_capped_at_60_steps_and_bad_values_are_refused(lab):
     """Gemini review, round 2: without --steps, --schedule time stopped at 60 steps; --speedtest -1 crashed."""
     done = run("train.py", "--data", lab / "data", "--model", lab / "base", "--out", lab / "clock", "--schedule",

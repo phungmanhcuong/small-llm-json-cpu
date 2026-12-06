@@ -30,8 +30,8 @@ most is in brackets.
 | **label** | The right token at a position (the position before it is trained to predict it), or "not scored" (-100). [5] |
 | **layer** | One block of the model: attention, then the feed-forward part (30 layers here). [4] |
 | **learning rate** | How far each training step moves the weights. [5] |
-| **logits** | Another word for the scores the model gives to every possible next token. [4] |
 | **load-balancing loss** | An extra loss that keeps a mixture of experts from sending most tokens to one expert. [7] |
+| **logits** | Another word for the scores the model gives to every possible next token. [4] |
 | **looped model** | A model that runs some of its layers more than once. [7] |
 | **loss** | One number that says how wrong the model's predictions were. Training makes it smaller. [5] |
 | **mask** | A table of yes/no values that says which tokens may look at which. It hides padding and later tokens. [6] |

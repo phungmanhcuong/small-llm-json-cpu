@@ -233,3 +233,28 @@ def test_checker_cases_from_the_fifth_review():
     ]
     assert all(CHECKER.problems(message, a) for message, a in unclear)
     assert [CHECKER.problems(message, a) for message, a in clear] == [[]] * len(clear)
+
+
+def test_checker_cases_from_the_sixth_review():
+    """Round 6 of the Gemini review: each case got the wrong verdict before, except the last three kept ones,
+    which show that the new rules leave similar right messages alone."""
+    def answer(action, quantity, time, urgent=False):
+        return Answer(action, "box", quantity, "today", time, "Pine Road", urgent)
+    unclear = [  # must be dropped
+        ("Deliver 2 boxes to Pine Road today at quarter to noon.", answer("delivery", 2, "12:00")),  # 11:45
+        ("Deliver 2 boxes to Pine Road today at 9 am or 3 in the afternoon.", answer("delivery", 2, "09:00")),
+        ("Deliver 2 or 3 boxes to Pine Road today at 14:00.", answer("delivery", 3, "14:00")),
+        ("Deliver twenty two boxes to Pine Road today at 14:00.", answer("delivery", 2, "14:00")),
+        ("Bring 3 boxes to Pine Road and call me back today at 14:00.", answer("return", 3, "14:00")),
+        ("Deliver 2 boxes to Pine Road today at 14:00. Urgent: no.", answer("delivery", 2, "14:00", urgent=True)),
+    ]
+    clear = [  # must be kept
+        ("I am requesting delivery of 2 boxes to Pine Road today at 12:30.", answer("delivery", 2, "12:30")),
+        ("Bring 3 boxes to Pine Road and call me back today at 14:00.", answer("delivery", 3, "14:00")),
+        ("Deliver 2 boxes to Pine Road today at 14:00. Urgent: no.", answer("delivery", 2, "14:00")),
+        ("Deliver 2 boxes to Pine Road today at quarter to noon.", answer("delivery", 2, "11:45")),
+        ("Delivery - not urgent: 2 boxes to Pine Road today at 14:00.", answer("delivery", 2, "14:00")),
+        ("ASAP - no later than 2 pm: deliver 2 boxes to Pine Road today.", answer("delivery", 2, "14:00", True)),
+    ]
+    assert [bool(CHECKER.problems(message, a)) for message, a in unclear] == [True] * len(unclear)
+    assert [CHECKER.problems(message, a) for message, a in clear] == [[]] * len(clear)

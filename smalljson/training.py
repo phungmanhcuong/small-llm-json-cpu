@@ -147,16 +147,25 @@ class Trainer:
                     weight.requires_grad = True
         return [w for w in model.parameters() if w.requires_grad]
 
-    def answer_loss(self, ids, labels, real):
-        """Cross-entropy on the answer tokens. The output layer runs only where a token is scored."""
-        self.kind.mark_real_tokens(self.model, real)  # the MoE kind skips the padding
-        try:
-            hidden = self.model.hidden_states(ids)
-        finally:
-            self.kind.mark_real_tokens(self.model, None)  # cleared even after an error, so it can never go stale
+    def losses(self, ids, labels, real):
+        """The answer loss (cross-entropy on the answer tokens) and the kind's extra loss, for one batch. The
+        output layer runs only where a token is scored."""
+        hidden, extra = self.kind.training_pass(self.model, ids, real)
         hidden, labels = hidden[:, :-1], labels[:, 1:]  # position t predicts token t + 1
         scored = labels != NOT_SCORED
-        return F.cross_entropy(self.model.lm_head(hidden[scored]), labels[scored])
+        return F.cross_entropy(self.model.lm_head(hidden[scored]), labels[scored]), extra
+
+    def train_step(self, ids, labels, real, lr):
+        """One step of the usual PyTorch training loop: clear the old gradients, compute the loss, run the
+        backward pass, clip the gradients, move the weights. Returns the answer loss, for the run log."""
+        for group in self.optimizer.param_groups:
+            group["lr"] = lr
+        self.optimizer.zero_grad(set_to_none=True)  # before the step, so no old gradient can sneak in
+        answer, extra = self.losses(ids, labels, real)
+        (answer + self.settings.balance_weight * extra).backward()
+        torch.nn.utils.clip_grad_norm_(self.weights, 1.0)
+        self.optimizer.step()
+        return answer.item()
 
     def train(self, examples, speedtest=0):
         """Runs the steps and returns the run record (with the loss, time and learning rate of every step).
@@ -176,24 +185,17 @@ class Trainer:
                 stop = f"time limit: the next step would end after {settings.minutes} minutes"
                 break
             scale = schedule.scale(step, elapsed)
-            for group in self.optimizer.param_groups:
-                group["lr"] = settings.lr * scale
             begin = time.monotonic()
             ids, labels, real = next(batches)
-            self.optimizer.zero_grad(set_to_none=True)  # before the step, so no old gradient can sneak in
-            answer = self.answer_loss(ids, labels, real)
-            loss = answer + settings.balance_weight * self.kind.extra_loss(model)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(self.weights, 1.0)
-            self.optimizer.step()
+            loss = self.train_step(ids, labels, real, settings.lr * scale)
             step_seconds = time.monotonic() - begin
             # "loss" is the answer loss only, so it can be compared across the three kinds.
-            log.append({"step": step + 1, "loss": round(answer.item(), 4), "seconds": round(step_seconds, 2),
+            log.append({"step": step + 1, "loss": round(loss, 4), "seconds": round(step_seconds, 2),
                         "tokens": int(real.sum()), "lr": settings.lr * scale})
-            print(f"step {step + 1:4d}  loss {answer.item():.4f}  {step_seconds:5.2f} s  "
+            print(f"step {step + 1:4d}  loss {loss:.4f}  {step_seconds:5.2f} s  "
                   f"elapsed {time.monotonic() - started:6.1f} s", flush=True)
         model.eval()
         return {"arch": self.kind.to_dict(), "weights": f"{count_weights(model):,} weights", "steps_done": len(log),
                 "steps_planned": planned, "stop": stop, "training_seconds": round(time.monotonic() - started, 1),
-                "examples_seen": len(log) * settings.batch, "train_rows": len(examples), "settings": asdict(settings),
-                "log": log}
+                "examples_seen": len(log) * settings.batch, "train_rows": len(examples),
+                "training_settings": asdict(settings), "log": log}

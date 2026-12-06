@@ -46,7 +46,9 @@ as `Ċ`. An "é" is two bytes, so it becomes two characters:
 ('Ã©', 'ĠĊ')
 ```
 
-That is why the tokenizer can handle any text, even emoji, and never meets an unknown character.
+That is why the tokenizer can handle any text, even emoji. One catch: SmolLM2's vocabulary lacks 21 of the
+256 byte characters: 6 rare control bytes, such as 0x04, and 15 bytes that ordinary text never uses. Hugging
+Face's tokenizer simply drops such a byte, and so does ours.
 
 ### Step 4: BPE merges
 

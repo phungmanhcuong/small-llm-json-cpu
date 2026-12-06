@@ -92,6 +92,12 @@ def test_no_percentage_without_a_source_tag():
     assert not untagged, untagged
 
 
+def test_the_glossary_is_in_alphabetical_order():
+    """Gemini review, round 6: "logits" stood before "load-balancing loss"."""
+    words = re.findall(r"^\| \*\*(.+?)\*\* \|", (ROOT / "docs" / "glossary.md").read_text(), flags=re.MULTILINE)
+    assert len(words) > 50 and words == sorted(words, key=str.lower)
+
+
 def test_every_python_example_in_the_docs_runs(monkeypatch):
     """The >>> examples of each doc run in order, sharing one namespace, from the repo folder."""
     monkeypatch.chdir(ROOT)

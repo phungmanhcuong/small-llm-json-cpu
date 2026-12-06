@@ -34,7 +34,9 @@ change = (what the layer makes of old) − old
 new    = old + gate × change
 ```
 
-When the gate is 0, the change drops out and `new` is exactly `old`.
+When the gate is 0, the change drops out and `new` is exactly `old`. The gate can still learn: nudging it a
+little away from 0 moves `new` by that nudge times `change`. So the loss does depend on the gate, its gradient
+is not 0, and training can move it.
 
 - **Each gate is one learned number, and it starts at 0.** At the start the extra passes change nothing,
   so the looped model gives exactly the dense model's answers. Training then decides how much each extra
@@ -98,8 +100,9 @@ flowchart LR
   as they train.
 - **A load-balancing loss** keeps the experts evenly used [6]. Without it, the router could send most tokens
   to the same two experts and leave the others untrained. So training lowers the sum of two losses: the
-  answer loss, plus 0.01 times a balance penalty that grows when the experts get unequal shares of the tokens.
-  When one expert gets too many tokens, the penalty's gradient pushes the router's scores toward the others.
+  answer loss, plus 0.01 times a balance penalty that grows when the experts get unequal shares of the tokens
+  (worked out with small numbers below). When one expert gets too many tokens, the penalty's gradient
+  pushes the router's scores toward the others.
 - **At the start the router's choice cannot change the answers.** The experts are still identical copies,
   so whichever two it picks, the output is the same. So at first only the small balance penalty moves the
   router. Its choices start to matter for the answers once the experts drift apart.
@@ -128,6 +131,26 @@ tensor([0.7300, 0.2700])
 
 The output is 0.73 × (expert 3's output) + 0.27 × (expert 0's output). While the experts are identical copies,
 that is exactly the dense model's output, because 0.73 + 0.27 = 1.
+
+### The balance penalty, with small numbers
+
+For each expert, take two numbers from one batch: its share of the choices (each token makes 2) and its
+average share from the router. Multiply them, add this up over the 4 experts, and multiply by 4. That is the
+penalty `ExpertFeedForward.route` computes:
+
+```python
+>>> def balance(choices, router):   # each argument: one share per expert, adding up to 1
+...     return 4 * (choices * router).sum()
+>>> even = torch.tensor([0.25, 0.25, 0.25, 0.25])
+>>> balance(even, even)   # every expert gets a quarter: the smallest the penalty can be
+tensor(1.)
+>>> two_busy = torch.tensor([0.5, 0.5, 0.0, 0.0])   # experts 0 and 1 get every token
+>>> balance(two_busy, two_busy)   # with 2 choices per token, this is the largest it can be
+tensor(2.)
+```
+
+The choices are counted, so they have no gradient. The router's shares do: lowering the shares of the busy
+experts lowers the penalty, and that sends later tokens to the others.
 
 ## Speed on the training server
 

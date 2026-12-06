@@ -56,8 +56,7 @@ classDiagram
     }
     class ModelKind {
         +apply(model)
-        +mark_real_tokens(model, real)
-        +extra_loss(model)
+        +training_pass(model, ids, real)
     }
     LanguageModel *-- Backbone
     Backbone "1" *-- "30" Block : layers
@@ -81,6 +80,10 @@ classDiagram
 - A line with a hollow triangle means "is a kind of": `Looped` is a kind of `ModelKind`.
 - A dotted arrow means "uses" or "changes".
 
+A kind changes a loaded dense model in place. `Looped.apply` swaps `model.model` for a `LoopedBackbone` that
+takes over the same layers, and `MixtureOfExperts.apply` swaps 15 `mlp` parts for `ExpertFeedForward` parts
+made of copies of them. So the pretrained weights are kept, not built again at random.
+
 ## How `train.py` uses the classes
 
 ```mermaid
@@ -96,10 +99,10 @@ sequenceDiagram
     S->>T: train(examples)
     loop every step, until the planned steps are done or the time is up
         T->>T: Batcher: 8 examples as tokens and labels
-        T->>K: mark_real_tokens(model, real)
-        T->>T: the model's forward pass, the answer loss
-        T->>K: mark_real_tokens(model, None), then extra_loss(model)
-        T->>T: backward pass, clip, AdamW step
+        T->>T: train_step begins: set the learning rate, clear the old gradients
+        T->>K: training_pass(model, ids, real)
+        K-->>T: the last layer's numbers, and the kind's extra loss (0 unless MoE)
+        T->>T: the answer loss, backward pass, clip, AdamW step
     end
     T-->>S: the run record: loss, time and learning rate of every step
     S->>C: save(model, kind) into the --out folder

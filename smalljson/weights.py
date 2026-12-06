@@ -83,6 +83,9 @@ class SafetensorsFile:
         metadata = {"format": "pt"} if metadata is None else metadata
         if "__metadata__" in tensors or not all(isinstance(v, str) for kv in metadata.items() for v in kv):
             raise ValueError("no tensor may be called __metadata__, and metadata must map text to text")
+        shared = self.sharing_memory(tensors)
+        if shared:
+            raise ValueError(f"{shared[0]} and {shared[1]} share memory (a tied weight?): save only one of them")
         items = sorted(tensors.items(), key=lambda item: (-item[1].element_size(), item[0]))
         header, offset = {"__metadata__": metadata}, 0
         for name, tensor in items:
@@ -108,3 +111,22 @@ class SafetensorsFile:
             part.replace(self.path)
         finally:
             part.unlink(missing_ok=True)
+
+    @staticmethod
+    def sharing_memory(tensors):
+        """Two names whose tensors use some of the same memory, such as a tied weight saved under both of its
+        names, or None. The safetensors package refuses to save those: the file would hold two copies, and
+        reading it back would give two separate tensors. Slices of one tensor that do not overlap are fine."""
+        spans = []  # (first byte, one past the last byte, name) of every tensor
+        for name, tensor in tensors.items():
+            if tensor.numel():
+                reach = sum((size - 1) * step for size, step in zip(tensor.shape, tensor.stride()))
+                start = tensor.data_ptr()
+                spans.append((start, start + (reach + 1) * tensor.element_size(), name))
+        end, owner = None, None
+        for start, stop, name in sorted(spans):  # in memory order: overlap means starting before the last end
+            if end is not None and start < end:
+                return owner, name
+            if end is None or stop > end:
+                end, owner = stop, name
+        return None
