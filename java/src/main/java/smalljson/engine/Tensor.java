@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import smalljson.util.Threads;
+
 /**
  * An array of 32-bit numbers that remembers how it was made, so that a loss can send gradients back to it (Python:
  * engine/tensor.py).
@@ -34,6 +36,8 @@ public class Tensor {
     }
 
     private static final Tensor[] NO_PARENTS = new Tensor[0];
+    /** The fewest numbers a thread gets in the loops below: smaller loops run in one go, on this thread. */
+    static final int PIECE = 1 << 15;
     private static boolean gradientsOn = true;
 
     /** The numbers, row after row. Weights are changed in place by the optimizer; other tensors never change. */
@@ -209,9 +213,11 @@ public class Tensor {
     /** A new array: a + b, number by number. (Never in place: one gradient array can be handed to two parents.) */
     static float[] plus(float[] a, float[] b) {
         float[] sum = new float[a.length];
-        for (int i = 0; i < sum.length; i++) {
-            sum[i] = a[i] + b[i];
-        }
+        Threads.parallelFor(sum.length, PIECE, (start, end) -> {
+            for (int i = start; i < end; i++) {
+                sum[i] = a[i] + b[i];
+            }
+        });
         return sum;
     }
 
@@ -251,9 +257,11 @@ public class Tensor {
         float[] a = Broadcast.expand(data, shape, out);
         float[] b = Broadcast.expand(other.data, other.shape, out);
         float[] sum = new float[a.length];
-        for (int i = 0; i < sum.length; i++) {
-            sum[i] = a[i] + b[i];
-        }
+        Threads.parallelFor(sum.length, PIECE, (start, end) -> {
+            for (int i = start; i < end; i++) {
+                sum[i] = a[i] + b[i];
+            }
+        });
         return result(sum, out, new Tensor[] {this, other},
             g -> new float[][] {Broadcast.reduce(g, out, shape), Broadcast.reduce(g, out, other.shape)});
     }
@@ -263,14 +271,18 @@ public class Tensor {
         float[] a = Broadcast.expand(data, shape, out);
         float[] b = Broadcast.expand(other.data, other.shape, out);
         float[] difference = new float[a.length];
-        for (int i = 0; i < difference.length; i++) {
-            difference[i] = a[i] - b[i];
-        }
+        Threads.parallelFor(difference.length, PIECE, (start, end) -> {
+            for (int i = start; i < end; i++) {
+                difference[i] = a[i] - b[i];
+            }
+        });
         return result(difference, out, new Tensor[] {this, other}, g -> {
             float[] negative = new float[g.length];
-            for (int i = 0; i < g.length; i++) {
-                negative[i] = -g[i];
-            }
+            Threads.parallelFor(g.length, PIECE, (start, end) -> {
+                for (int i = start; i < end; i++) {
+                    negative[i] = -g[i];
+                }
+            });
             return new float[][] {Broadcast.reduce(g, out, shape), Broadcast.reduce(negative, out, other.shape)};
         });
     }
@@ -280,16 +292,20 @@ public class Tensor {
         float[] a = Broadcast.expand(data, shape, out);
         float[] b = Broadcast.expand(other.data, other.shape, out);
         float[] product = new float[a.length];
-        for (int i = 0; i < product.length; i++) {
-            product[i] = a[i] * b[i];
-        }
+        Threads.parallelFor(product.length, PIECE, (start, end) -> {
+            for (int i = start; i < end; i++) {
+                product[i] = a[i] * b[i];
+            }
+        });
         return result(product, out, new Tensor[] {this, other}, g -> {
             float[] ga = new float[g.length];
             float[] gb = new float[g.length];
-            for (int i = 0; i < g.length; i++) {
-                ga[i] = g[i] * b[i];
-                gb[i] = g[i] * a[i];
-            }
+            Threads.parallelFor(g.length, PIECE, (start, end) -> {
+                for (int i = start; i < end; i++) {
+                    ga[i] = g[i] * b[i];
+                    gb[i] = g[i] * a[i];
+                }
+            });
             return new float[][] {Broadcast.reduce(ga, out, shape), Broadcast.reduce(gb, out, other.shape)};
         });
     }
@@ -316,14 +332,18 @@ public class Tensor {
     /** Times a plain number (Python: tensor * 0.01, which multiplies by a 32-bit number). */
     public Tensor mul(float number) {
         float[] product = new float[data.length];
-        for (int i = 0; i < product.length; i++) {
-            product[i] = data[i] * number;
-        }
+        Threads.parallelFor(product.length, PIECE, (start, end) -> {
+            for (int i = start; i < end; i++) {
+                product[i] = data[i] * number;
+            }
+        });
         return result(product, shape, new Tensor[] {this}, g -> {
             float[] back = new float[g.length];
-            for (int i = 0; i < g.length; i++) {
-                back[i] = g[i] * number;
-            }
+            Threads.parallelFor(g.length, PIECE, (start, end) -> {
+                for (int i = start; i < end; i++) {
+                    back[i] = g[i] * number;
+                }
+            });
             return new float[][] {back};
         });
     }

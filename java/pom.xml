@@ -13,7 +13,9 @@
   <name>small-llm-json-cpu, Java version</name>
 
   <properties>
-    <maven.compiler.release>17</maven.compiler.release>
+    <!-- source and target, not release: with release, javac cannot see the incubator module jdk.incubator.vector -->
+    <maven.compiler.source>17</maven.compiler.source>
+    <maven.compiler.target>17</maven.compiler.target>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <junit.version>5.10.1</junit.version>
   </properties>
@@ -47,6 +49,9 @@
         <configuration>
           <compilerArgs>
             <arg>-Xlint:all</arg>
+            <!-- the JDK's vector API, for the fast matrix multiply (smalljson.engine.VectorMatMul) -->
+            <arg>--add-modules</arg>
+            <arg>jdk.incubator.vector</arg>
           </compilerArgs>
         </configuration>
       </plugin>
@@ -59,8 +64,26 @@
           <workingDirectory>${project.basedir}/..</workingDirectory>
           <!-- what the tests print goes to target/surefire-reports/*-output.txt, not the screen -->
           <redirectTestOutputToFile>true</redirectTestOutputToFile>
-          <argLine>-Xmx4g</argLine>
+          <argLine>-Xmx4g --add-modules jdk.incubator.vector</argLine>
         </configuration>
+        <executions>
+          <!-- The math once more without the vector module, so the plain loops (the fallback) are tested too -->
+          <execution>
+            <id>plain-loops</id>
+            <goals>
+              <goal>test</goal>
+            </goals>
+            <configuration>
+              <argLine>-Xmx4g</argLine>
+              <includes>
+                <include>**/EngineTest.java</include>
+                <include>**/MatMulTest.java</include>
+                <include>**/ModelTest.java</include>
+              </includes>
+              <reportsDirectory>${project.build.directory}/surefire-reports-plain-loops</reportsDirectory>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

@@ -72,7 +72,8 @@ public final class AdamW {
      * step then gets the corrections of a first step.
      */
     public void step() {
-        float decay = (float) (1 - lr * weightDecay);
+        boolean decay = weightDecay != 0;
+        float keep = (float) (1 - lr * weightDecay);
         float keep1 = (float) (1 - beta1);
         float keep2 = (float) (1 - beta2);
         float beta2f = (float) beta2;
@@ -90,18 +91,33 @@ public final class AdamW {
             float[] mw = m[w];
             float[] vw = v[w];
             Threads.parallelFor(data.length, PIECE, (start, end) -> {
-                for (int i = start; i < end; i++) {
-                    if (weightDecay != 0) {
-                        data[i] *= decay;
-                    }
-                    float scratch = (grad[i] - mw[i]) * keep1;  // m + (1 - beta1) * (grad - m), the first average
-                    mw[i] += scratch;
-                    scratch = grad[i] * keep2 * grad[i];  // the second average, of the squared gradient
-                    vw[i] = vw[i] * beta2f + scratch;
-                    float bottom = (float) Math.sqrt(vw[i]) / rootCorrection + epsf;
-                    data[i] -= mw[i] * stepSize / bottom;
+                if (MatMul.VECTORS) {
+                    VectorMatMul.adamw(data, grad, mw, vw, start, end, decay, keep, keep1, keep2, beta2f,
+                                       rootCorrection, epsf, stepSize);
+                } else {
+                    plainUpdate(data, grad, mw, vw, start, end, decay, keep, keep1, keep2, beta2f, rootCorrection,
+                                epsf, stepSize);
                 }
             });
+        }
+    }
+
+    /**
+     * Numbers start to end of one weight, worked out in the same order as PyTorch and the Python version:
+     * m = m + (1 - beta1) * (grad - m); v = beta2 * v + (1 - beta2) * grad * grad;
+     * data -= step_size * m / (sqrt(v) / root_correction + eps).
+     */
+    static void plainUpdate(float[] data, float[] grad, float[] m, float[] v, int start, int end, boolean decay,
+                            float keep, float keep1, float keep2, float beta2, float rootCorrection, float eps,
+                            float stepSize) {
+        for (int i = start; i < end; i++) {
+            if (decay) {
+                data[i] *= keep;
+            }
+            m[i] += (grad[i] - m[i]) * keep1;  // the first average
+            v[i] = v[i] * beta2 + grad[i] * keep2 * grad[i];  // the second average, of the squared gradient
+            float bottom = (float) Math.sqrt(v[i]) / rootCorrection + eps;
+            data[i] -= m[i] * stepSize / bottom;
         }
     }
 
@@ -109,15 +125,27 @@ public final class AdamW {
      * Treats all the gradients together as one long list of numbers. If the list is longer than maxLength (its
      * length is the square root of the sum of all the squares), every gradient is shrunk by the same factor, so the
      * length becomes maxLength and the direction stays. Returns the length before shrinking. The squares are added up
-     * as 64-bit numbers, so that adding millions of them loses no precision.
+     * as 64-bit numbers, piece by piece and the pieces in order, so the result does not depend on the thread count.
      */
     public static double clipGradNorm(List<Parameter> weights, double maxLength) {
         double squares = 0;
         for (Parameter weight : weights) {
-            if (weight.grad != null) {
-                for (float g : weight.grad) {
-                    squares += (double) g * g;
+            if (weight.grad == null) {
+                continue;
+            }
+            float[] grad = weight.grad;
+            double[] pieces = new double[(grad.length + PIECE - 1) / PIECE];
+            Threads.parallelFor(pieces.length, 1, (first, last) -> {
+                for (int p = first; p < last; p++) {
+                    double sum = 0;
+                    for (int i = p * PIECE; i < Math.min(grad.length, (p + 1) * PIECE); i++) {
+                        sum += (double) grad[i] * grad[i];
+                    }
+                    pieces[p] = sum;
                 }
+            });
+            for (double piece : pieces) {
+                squares += piece;
             }
         }
         double length = Math.sqrt(squares);

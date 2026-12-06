@@ -28,12 +28,36 @@ explicit character lists, so the checker's patterns mean the same thing in both 
 
 The reference files come from `tests/fixtures/recorders/record_java_fixtures.py` (Python standard library only).
 
+## Speed
+
+Almost all of a training step is matrix multiplication. Python leaves it to NumPy's math library; here it is a
+loop written by hand. Two versions:
+
+- **Vector loops** (`VectorMatMul`), with the JDK's vector API: each step works on 4 numbers at once and keeps a
+  4 x 16 block of the result in the CPU's registers. The vector API is an "incubator" part of Java 17, so Java must
+  be started with `--add-modules jdk.incubator.vector`. `java/smalljson.sh` does that.
+- **Plain loops** (`MatMul`), used when that switch is missing. About 5 times slower.
+
+Both add up every number in the same order whatever the number of threads, so a result never depends on it.
+
+Measured on an Apple M1 Pro (8 threads), one training step of the real model (8 examples, about 740 tokens):
+
+| | seconds per step |
+|---|---|
+| plain loops, Java's default garbage collector | 16 |
+| vector loops, default garbage collector | 4.4 to 7.6 (slower each step) |
+| vector loops, the "parallel" garbage collector (`-XX:+UseParallelGC`) | 4.4 to 5.0 |
+| ... and the other loops (norms, SiLU, adding) spread over the threads too | 3.8 |
+
+The default collector (G1) treats every table over 2 MB as a special "huge" object, and most of this model's
+temporary tables are 2 to 5 MB; its pauses grew with every step. The parallel collector has no such case.
+
 ## Build, test, run
 
 ```bash
-mvn -q -f java/pom.xml test                          # all Java tests
+mvn -q -f java/pom.xml test                          # all Java tests (the math twice: vector and plain loops)
 mvn -q -f java/pom.xml package -DskipTests           # builds java/target/smalljson.jar
-java -jar java/target/smalljson.jar make-data data   # same files as: python3 make_data.py data
+java/smalljson.sh make-data data                     # same files as: python3 make_data.py data
 ```
 
 The tests read the shared files of the repo (`tests/fixtures`, `data`, `runs`), so they run from the repo's top

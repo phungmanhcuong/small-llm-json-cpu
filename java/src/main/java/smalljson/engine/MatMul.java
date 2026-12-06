@@ -22,8 +22,22 @@ public final class MatMul {
     private MatMul() {
     }
 
+    /**
+     * Whether the faster multiply of {@link VectorMatMul} can run: Java was started with
+     * {@code --add-modules jdk.incubator.vector}. Without it, the plain loops below do the work.
+     */
+    public static final boolean VECTORS = ModuleLayer.boot().findModule("jdk.incubator.vector").isPresent();
+
     /** C (m x n) = A (m x k) . B (k x n). */
     public static float[] multiply(float[] a, float[] b, int m, int k, int n) {
+        if (VECTORS) {
+            return VectorMatMul.multiply(a, b, m, k, n, true);
+        }
+        return plainMultiply(a, b, m, k, n);
+    }
+
+    /** The same with the plain loops, even when the vector loops could run (the tests compare the two). */
+    static float[] plainMultiply(float[] a, float[] b, int m, int k, int n) {
         float[] c = new float[m * n];
         Threads.parallelFor(m, ROWS_PER_THREAD, (start, end) -> rows(a, b, c, k, n, start, end));
         return c;
@@ -31,6 +45,9 @@ public final class MatMul {
 
     /** The same on this thread only (for many small products that are themselves shared out between threads). */
     public static float[] multiplyHere(float[] a, float[] b, int m, int k, int n) {
+        if (VECTORS) {
+            return VectorMatMul.multiply(a, b, m, k, n, false);
+        }
         float[] c = new float[m * n];
         rows(a, b, c, k, n, 0, m);
         return c;
@@ -86,21 +103,24 @@ public final class MatMul {
         }
     }
 
-    /** The transpose of a (rows x columns) table: (columns x rows). */
+    /** The transpose of a (rows x columns) table: (columns x rows), big tables on all threads. */
     public static float[] transpose(float[] a, int rows, int columns) {
         float[] t = new float[a.length];
         int block = 32;  // in small squares, so both tables are read and written near where they were last touched
-        for (int r0 = 0; r0 < rows; r0 += block) {
-            for (int c0 = 0; c0 < columns; c0 += block) {
-                int r1 = Math.min(rows, r0 + block);
-                int c1 = Math.min(columns, c0 + block);
-                for (int r = r0; r < r1; r++) {
-                    for (int c = c0; c < c1; c++) {
-                        t[c * rows + r] = a[r * columns + c];
+        int bands = (rows + block - 1) / block;
+        Threads.parallelFor(bands, Math.max(1, (1 << 16) / Math.max(1, block * columns)), (first, last) -> {
+            for (int r0 = first * block; r0 < Math.min(rows, last * block); r0 += block) {
+                for (int c0 = 0; c0 < columns; c0 += block) {
+                    int r1 = Math.min(rows, r0 + block);
+                    int c1 = Math.min(columns, c0 + block);
+                    for (int r = r0; r < r1; r++) {
+                        for (int c = c0; c < c1; c++) {
+                            t[c * rows + r] = a[r * columns + c];
+                        }
                     }
                 }
             }
-        }
+        });
         return t;
     }
 }

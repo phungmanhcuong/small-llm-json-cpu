@@ -2,6 +2,8 @@ package smalljson.engine;
 
 import java.util.Arrays;
 
+import smalljson.util.Threads;
+
 /**
  * NumPy's "broadcasting", and moving axes around.
  *
@@ -120,25 +122,33 @@ final class Broadcast {
             return moved;
         }
         int last = out.length - 1;
-        int[] place = new int[out.length];
-        int from = 0;
-        int i = 0;
-        while (i < moved.length) {
-            int run = last >= 0 ? out[last] : 1;  // the last axis in one loop
-            int step = last >= 0 ? steps[last] : 0;
-            for (int r = 0; r < run; r++) {
-                moved[i++] = data[from + r * step];
+        int run = last >= 0 ? out[last] : 1;  // the last axis in one loop
+        int step = last >= 0 ? steps[last] : 0;
+        // Each thread takes whole runs of the last axis; it first works out where its first run starts.
+        Threads.parallelFor(moved.length / run, Math.max(1, Tensor.PIECE / run), (first, end) -> {
+            int[] place = new int[out.length];
+            int from = 0;
+            for (int axis = last - 1, rest = first; axis >= 0; axis--) {
+                place[axis] = rest % out[axis];
+                rest /= out[axis];
+                from += place[axis] * steps[axis];
             }
-            for (int axis = last - 1; axis >= 0; axis--) {
-                place[axis]++;
-                from += steps[axis];
-                if (place[axis] < out[axis]) {
-                    break;
+            for (int runNumber = first; runNumber < end; runNumber++) {
+                int i = runNumber * run;
+                for (int r = 0; r < run; r++) {
+                    moved[i + r] = data[from + r * step];
                 }
-                from -= steps[axis] * place[axis];
-                place[axis] = 0;
+                for (int axis = last - 1; axis >= 0; axis--) {
+                    place[axis]++;
+                    from += steps[axis];
+                    if (place[axis] < out[axis]) {
+                        break;
+                    }
+                    from -= steps[axis] * place[axis];
+                    place[axis] = 0;
+                }
             }
-        }
+        });
         return moved;
     }
 }
