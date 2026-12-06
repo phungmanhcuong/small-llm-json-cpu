@@ -9,6 +9,8 @@ A number in the hand-written docs carries an invisible tag that names its source
     <run>/sec_per_step       training seconds / steps done
     <run>/minutes            training seconds / 60
     <run>/seconds            training seconds
+    <run>/last_lr            the learning rate at the last step, as a share of its peak (percent)
+    <run>/weights            the model's weights, as recorded in run.json
     <run>/examples           examples seen in training
     speed_c1/<kind>/speed    seconds per step in runs/speed_tests_c1.txt
     speed_c1/<kind>/weights  weights in runs/speed_tests_c1.txt
@@ -42,8 +44,12 @@ def source_value(tag):
         step = int(parts[1].removeprefix("loss@"))
         log = json.loads((run_dir / "run.json").read_text())["log"]
         return f"{next(row['loss'] for row in log if row['step'] == step):.4f}"
-    if len(parts) == 2 and parts[1] in ("sec_per_step", "minutes", "examples", "seconds"):
+    if len(parts) == 2 and parts[1] in ("sec_per_step", "minutes", "examples", "seconds", "last_lr", "weights"):
         run = json.loads((run_dir / "run.json").read_text())
+        if parts[1] == "last_lr":  # the learning rate at the last step, as a share of its peak
+            return f"{100 * run['log'][-1]['lr'] / run['settings']['lr']:.1f}"
+        if parts[1] == "weights":
+            return run["weights"].split()[0]
         return {"sec_per_step": f"{run['training_seconds'] / run['steps_done']:.2f}",
                 "seconds": f"{run['training_seconds']:.1f}",
                 "minutes": f"{run['training_seconds'] / 60:.1f}",

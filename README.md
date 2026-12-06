@@ -28,7 +28,8 @@ is 13:45), and copy the place name exactly.
 - **How to fix a weakness with data.** More varied training data raised that to 89.0%<!--r2/test_new--> (with Gemini's
   messages) and 92.5%<!--r3/test_new--> (with made-up place names).
 - **How dense, looped and mixture-of-experts models differ**, and why turning a pretrained model into
-  another kind must keep its answers at the start.
+  another kind must keep its answers at the start: a first looped design that did not scored 0.0%<!--loop_v1/test_same-->,
+  and the fixed one 93.0%<!--loop_v2/test_new--> to 96.5%<!--loop_v2/test_same-->.
 
 The findings, with their caveats: [docs/lessons.md](docs/lessons.md).
 
@@ -51,6 +52,9 @@ The share of test messages where the whole JSON answer is exactly right, 200 mes
 | dense_c1 | comparison 1: dense | dense | 3,000 code-written + 400 Gemini-written | 1,088 | 8.9 min | 99.0% | 83.5% | 97.5% |
 | loop_v1 | comparison 1: first looped design (it failed) | loop v1 (half the layers x 2) | 3,000 code-written + 400 Gemini-written | 936 | 7.2 min | 0.0% | 0.0% | 0.0% |
 | moe_c1 | comparison 1: mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 560 | 9.0 min | 95.5% | 89.0% | 93.5% |
+| dense_c2 | comparison 2 (fixed code): dense | dense | 3,000 code-written + 400 Gemini-written | 1,112 | 8.5 min | 99.0% | 95.5% | 95.5% |
+| loop_v2 | comparison 2 (fixed code): gated looped design | loop v2 (gated) | 3,000 code-written + 400 Gemini-written | 712 | 8.4 min | 96.5% | 93.0% | 96.0% |
+| moe_c2 | comparison 2 (fixed code): mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 776 | 8.5 min | 97.0% | 83.5% | 95.5% |
 <!-- results:end -->
 
 - All runs train on the same server: 8 ARM cores (AWS t4g.2xlarge), no GPU

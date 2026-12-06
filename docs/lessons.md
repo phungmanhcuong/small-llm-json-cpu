@@ -28,56 +28,76 @@ patterns and new place names. Its mistakes there
   Gemini-written messages 97.0%<!--r2/gemini_test-->.
 - **`r3` used made-up place names and more "quarter to" times.** On new patterns and places it reached
   92.5%<!--r3/test_new-->, but only 90.0%<!--r3/gemini_test--> on Gemini-written messages.
-
 - **`r4` combined both fixes.** It got 100.0%<!--r4/test_same--> of familiar-looking messages and 99.0%<!--r4/gemini_test--> of
   Gemini-written ones right, but only 81.0%<!--r4/test_new--> of new patterns and places: lower than either fix
-  alone. Lesson 4 suggests why.
+  alone. Lesson 4 looks at why.
 
 Each fix helped most with the weakness it targeted, which is why they were tested one at a time.
 
-## 4. Longer training can make new names worse
+## 4. A guess that the next run disproved
 
-Two runs trained on about a quarter more examples than the others, and both did worse on new
-patterns and places, mostly on the place names (places right: 85.0%<!--dense_c1/test_new/place--> and 81.0%<!--r4/test_new/place-->, against
-92.5%<!--r2/test_new/place--> and 93.0%<!--r3/test_new/place--> in the shorter runs):
+After comparison 1, the two dense runs that trained on about a quarter more examples (`dense_c1` and
+`r4`) did worst on new place names. I guessed that longer training makes the model memorise the 24
+training places. Comparison 2 disproved that: `dense_c2` trained on the most examples, 1,112<!--dense_c2/examples-->,
+and did best on new patterns and places: 95.5%<!--dense_c2/test_new-->.
 
-- `dense_c1` had the same data as `r2`, but 1,088<!--dense_c1/examples--> examples instead of 880<!--r2/examples-->: 83.5%<!--dense_c1/test_new--> instead of 89.0%<!--r2/test_new-->.
-- `r4` had 1,096<!--r4/examples--> examples: 81.0%<!--r4/test_new-->, against 92.5%<!--r3/test_new--> for `r3` with 880<!--r3/examples-->. (`r4` also had the
-  Gemini messages.)
+A better fit for the dense runs is the learning rate at the end:
 
-A likely reason: the longer a model trains on the same 24 place names, the more it memorises them
-instead of copying names from the message. But both longer runs also used a corrected
-learning-rate schedule, so the steps and the schedule changed together. A run that changes only the
-number of steps is needed to tell them apart.
+- `dense_c1` and `r4` hit the time limit before their schedule finished, so their learning rate
+  ended at 19.3%<!--dense_c1/last_lr--> and 18.7%<!--r4/last_lr--> of its peak. They got 85.0%<!--dense_c1/test_new/place--> and 81.0%<!--r4/test_new/place--> of new place names right.
+- The dense runs whose rate fell to 10.8%<!--dense_c2/last_lr--> got 92.5%<!--r2/test_new/place--> to 96.0%<!--dense_c2/test_new/place--> of them right.
+
+But the mixture-of-experts runs do not fit. `moe_c1` ended at 15.3%<!--moe_c1/last_lr--> and got 95.0%<!--moe_c1/test_new/place-->
+of new place names right; `moe_c2` ended at 11.9%<!--moe_c2/last_lr--> and got only 87.5%<!--moe_c2/test_new/place-->. Each setting was run once,
+so the learning-rate explanation is likely for dense, not proven. Repeating runs with different
+random seeds would settle it.
+
+The lesson: write a guess down, then let the next run test it.
 
 ## 5. When you change a model's shape, keep its answers at the start
 
-The first looped design (`loop_v1`) dropped half the layers and ran the rest twice. Its loss started
-at 20.3999<!--loop_v1/loss@1--> instead of 1.9316<!--dense_c1/loss@1-->, and after 7.2<!--loop_v1/minutes--> minutes it scored 0.0%<!--loop_v1/test_same--> on all three tests. The gated
-looped design and the mixture-of-experts model both start with exactly the dense model's answers;
-tests check that on a tiny model. See [model-kinds.md](model-kinds.md).
+- **The first looped design failed.** It dropped half the layers and ran the rest twice (`loop_v1`).
+  Its loss started at 20.3999<!--loop_v1/loss@1--> instead of 1.9316<!--dense_c1/loss@1-->, and after 7.2<!--loop_v1/minutes--> minutes it scored 0.0%<!--loop_v1/test_same--> on all
+  three tests.
+- **The gated looped design works.** It keeps all 30 layers and adds 15 extra passes whose gates
+  start at 0, so it starts with exactly the dense model's answers. In 8.5 minutes (`loop_v2`) it got
+  96.5%<!--loop_v2/test_same-->, 93.0%<!--loop_v2/test_new--> and 96.0%<!--loop_v2/gemini_test--> of the three test files right, although it saw only 712<!--loop_v2/examples--> examples: each of its
+  steps runs 45 layer passes instead of 30.
+- **The mixture-of-experts model also starts with the dense answers.** In the same 8.5 minutes
+  (`moe_c2`) it got 97.0%<!--moe_c2/test_same-->, 83.5%<!--moe_c2/test_new--> and 95.5%<!--moe_c2/gemini_test--> right.
 
-The mixture-of-experts model (`moe_c1`) did start well: in the same 9 minutes it saw only 560<!--moe_c1/examples-->
-examples, and it got 89.0%<!--moe_c1/test_new--> of new patterns and places right, against 83.5%<!--dense_c1/test_new--> for dense. With half
-the examples, this may be the effect of lesson 4 rather than of the experts.
+With the same training time, dense did best on new patterns and places, and the gated looped model
+on Gemini-written messages. One run each, so these gaps may be chance. How each kind works:
+[model-kinds.md](model-kinds.md).
 
-## 6. Check the checks
+## 6. A fix from a code review made the experts about a third faster
 
-Three of the checks written for this project were wrong at first:
+A Gemini review of the code noticed that the padding at the end of short messages also went through
+the experts. After the fix, a mixture-of-experts training step took 5.26<!--moe_c2/sec_per_step--> seconds instead of
+7.74<!--moe_c1/sec_per_step-->. Dense steps went from 3.94<!--dense_c1/sec_per_step--> to 3.66<!--dense_c2/sec_per_step--> seconds, from a fix both kinds share (no generation
+cache during training). So in about the same time, the experts saw 776<!--moe_c2/examples--> examples instead of 560<!--moe_c1/examples-->.
+
+## 7. Check the checks
+
+Several of the checks written for this project were wrong at first:
 
 - The checker for Gemini's messages dropped 31 good messages, because it did not accept forms like
   "4:00 pm" or "delivered". It now accepts them, and a test covers those cases.
 - One test compared a value with itself, so it could never fail. It was replaced.
 - A test for the looped model's cache passed even on deliberately broken code, because it compared the
   final words instead of the scores. It now compares the scores.
+- The first check for numbers in these docs only asked whether a number appeared anywhere in the
+  evidence, so a planted wrong number passed because it matched another score. Each number now
+  carries a tag naming its exact source, and a test compares the two.
 
 Every test added since then was also run on deliberately broken code, to show that it fails.
 
-## 7. A short speed test is only a rough guide
+## 8. A short speed test is only a rough guide
 
 A 6-step speed test said 3.39<!--speed_c1/dense/speed--> seconds per step for dense; the real run averaged 3.94<!--dense_c1/sec_per_step--> seconds. For the
-first looped design it said 4.33<!--speed_c1/loop/speed--> seconds; the real run averaged 3.70<!--loop_v1/sec_per_step-->. So the dense run reached the
-9-minute hard stop before finishing its planned steps. Leave room under the time limit.
+first looped design it said 4.33<!--speed_c1/loop/speed--> seconds; the real run averaged 3.70<!--loop_v1/sec_per_step-->. Planning the number of steps
+from such a test gave unequal training times. The fix was to let the learning rate fall with the
+clock instead (`--schedule time`), so every kind trains for the same minutes.
 
 ## What these lessons cannot show
 
