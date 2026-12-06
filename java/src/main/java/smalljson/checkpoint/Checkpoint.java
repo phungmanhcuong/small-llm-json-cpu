@@ -44,6 +44,10 @@ public final class Checkpoint {
         this.folder = folder;
     }
 
+    public Path folder() {
+        return folder;
+    }
+
     /** A loaded model and its kind. */
     public record Loaded(LanguageModel model, ModelKind kind) {
     }

@@ -24,6 +24,8 @@ JUnit is used only by the tests.
 
 | Training and testing (`training.py`, `evaluation.py`) | `smalljson.training`, `smalljson.evaluation` | PyTorch's losses, gradients and weights after 2 steps, for all three kinds; Python's batches; every saved run in `runs/` scored again with the same results |
 
+| The jobs and the results tables (`train.py`, `evaluate.py`, `try_model.py`, `export_model.py`, `make_results.py`, `results.py`) | `smalljson.cli`, `smalljson.results` | the scripts' tests, end to end; the README and lesson tables rebuilt character for character; Python's number formats on 428 numbers |
+
 Python's regular expressions read `\w`, `\s`, `\d` and `\b` as "any letter, space or digit of any language";
 Java's read them as plain English characters only. `smalljson.util.PyRegex` rewrites those four codes into
 explicit character lists, so the checker's patterns mean the same thing in both languages.
@@ -59,8 +61,25 @@ temporary tables are 2 to 5 MB; its pauses grew with every step. The parallel co
 ```bash
 mvn -q -f java/pom.xml test                          # all Java tests (the math twice: vector and plain loops)
 mvn -q -f java/pom.xml package -DskipTests           # builds java/target/smalljson.jar
-java/smalljson.sh make-data data                     # same files as: python3 make_data.py data
+java/smalljson.sh --help                             # the jobs
 ```
+
+Each job does what one Python script does, with the same options and defaults:
+
+| Java job | Python script | What it does |
+|---|---|---|
+| `make-data` | `make_data.py` | write the practice data (the same bytes) |
+| `gemini-data prompts` / `check` | `gemini_data.py` | write the Gemini prompts, or keep the Gemini replies that pass the checker |
+| `train` | `train.py` | fine-tune a model (dense, loop or moe) within a time limit |
+| `evaluate` | `evaluate.py` | test a model, or score saved answers again (`--rescore`) |
+| `try` | `try_model.py` | try a model on your own messages |
+| `export` | `export_model.py` | pack a model for a release, with 16-bit weights |
+| `make-results` | `make_results.py` | rebuild the results tables and charts from `runs/` (`--check` to compare) |
+
+For example, the comparison runs: `java/smalljson.sh train --arch moe --schedule time --minutes 8.5 --extra
+gemini/gemini_train.jsonl --out model_moe`, then `java/smalljson.sh evaluate --model model_moe --tests
+data/test_same.jsonl data/test_new.jsonl gemini/gemini_test.jsonl`. A run made by the Java version says
+`"implementation": "java"` in its run.json.
 
 The tests read the shared files of the repo (`tests/fixtures`, `data`, `runs`), so they run from the repo's top
 folder; Maven does that by itself.

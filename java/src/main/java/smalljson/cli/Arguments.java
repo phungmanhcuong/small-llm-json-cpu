@@ -57,8 +57,20 @@ public final class Arguments {
 
     public double doubleValue(String name, double fallback) {
         String value = value(name, null);
+        if (value == null) {
+            return fallback;
+        }
+        // Python's float() also reads these words, in any letter case: "nan", "inf", "infinity"
+        String word = value.strip().toLowerCase(java.util.Locale.ROOT);
+        String size = word.startsWith("-") || word.startsWith("+") ? word.substring(1) : word;
+        if (size.equals("nan")) {
+            return Double.NaN;
+        }
+        if (size.equals("inf") || size.equals("infinity")) {
+            return word.startsWith("-") ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
+        }
         try {
-            return value == null ? fallback : Double.parseDouble(value);
+            return Double.parseDouble(value);
         } catch (NumberFormatException wrong) {
             throw new UsageError(name + " needs a number, not " + value);
         }

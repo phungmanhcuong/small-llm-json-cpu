@@ -2,11 +2,12 @@
 
     python tests/fixtures/recorders/record_java_fixtures.py
 
-Writes four files, made with the Python standard library only:
+Writes five files, made with the Python standard library only:
     python_random.json  random.Random(seed): the results of random(), choice() and shuffle() in a fixed order
     json_cases.json     values and the exact text json.dumps gives for them: default, compact and indent=1
     float_repr.json     floats and their repr(), the shortest text that reads back as the same float
     utf8_replace.json   broken UTF-8 bytes and the text bytes.decode("utf-8", errors="replace") makes of them
+    formats.json        numbers as Python's f-strings show them: {:.1f}, {:.2f}, {:.0%}, {:.1%}, {:g}
 """
 import json
 import math
@@ -87,8 +88,22 @@ def utf8_cases():
     return [{"hex": sample, "text": bytes.fromhex(sample).decode("utf-8", errors="replace")} for sample in samples]
 
 
+def format_cases():
+    """Numbers and how Python's f-strings show them: {:.1f}, {:.2f}, {:.0%}, {:.1%} and {:g} (the README table,
+    the charts and the console lines use these). Ties such as 0.125 and 94.5 are included: Python rounds them to the
+    even digit."""
+    rng = random.Random(9)
+    values = [0.125, 0.375, 94.5, 95.5, 0.945, 0.955, 2.5, 3.5, -0.04, 0.0, -0.0, 1e-05, 0.0001, 123456.0, 1234567.0,
+              999999.5, 0.1, 1.9683, 0.0735, 2.0, 0.966, 1e16, 5e-324, 1.5e300, 12.25, 0.005, 0.015, 0.025]
+    values += [rng.uniform(0, 1) for _ in range(150)] + [round(rng.uniform(0, 3), 4) for _ in range(150)]
+    values += [rng.uniform(-1e6, 1e6) * 10 ** rng.randint(-9, 3) for _ in range(100)]
+    return [{"value": v, ".1f": f"{v:.1f}", ".2f": f"{v:.2f}", ".0%": f"{v:.0%}", ".1%": f"{v:.1%}", "g": f"{v:g}"}
+            for v in values]
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "formats.json").write_text(json.dumps(format_cases(), indent=1) + "\n", encoding="utf-8")
     (OUT / "utf8_replace.json").write_text(json.dumps(utf8_cases(), indent=1) + "\n", encoding="utf-8")
     (OUT / "python_random.json").write_text(json.dumps(random_cases()) + "\n", encoding="utf-8")
     (OUT / "json_cases.json").write_text(json.dumps(json_cases(), indent=1) + "\n", encoding="utf-8")
