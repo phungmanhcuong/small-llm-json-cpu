@@ -59,9 +59,9 @@ def test_varied_training_data_never_holds_a_test_message(tmp_path):
                     "--seed", "7", "--varied-places", "0.5", "--quarter-to", "0.2", "--avoid",
                     str(tmp_path / "base" / "test_same.jsonl"), str(tmp_path / "base" / "test_new.jsonl")],
                    check=True, capture_output=True)
-    rows = [json.loads(line) for line in open(tmp_path / "v2" / "train.jsonl")]
+    rows = [json.loads(line) for line in (tmp_path / "v2" / "train.jsonl").read_text().splitlines()]
     tests = {json.loads(line)["message"] for name in ("test_same", "test_new")
-             for line in open(tmp_path / "base" / f"{name}.jsonl")}
+             for line in (tmp_path / "base" / f"{name}.jsonl").read_text().splitlines()}
     assert not (tmp_path / "v2" / "test_same.jsonl").exists()
     assert not any(row["message"] in tests for row in rows)
     assert not any(row["answer"]["place"] in md.NEW_PLACES for row in rows)
