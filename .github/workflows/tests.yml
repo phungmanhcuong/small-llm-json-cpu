@@ -4,6 +4,7 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false  # both setups always report, even when one fails
       matrix:
         include:  # the oldest setup the project supports, and the newest
           - python: "3.10"
