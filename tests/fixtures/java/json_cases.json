@@ -1,0 +1,97 @@
+[
+ {
+  "value": {
+   "message": "Pick up 3 boxes",
+   "answer": {
+    "action": "pickup",
+    "quantity": 3,
+    "urgent": true,
+    "note": null
+   }
+  },
+  "default": "{\"message\": \"Pick up 3 boxes\", \"answer\": {\"action\": \"pickup\", \"quantity\": 3, \"urgent\": true, \"note\": null}}",
+  "compact": "{\"message\":\"Pick up 3 boxes\",\"answer\":{\"action\":\"pickup\",\"quantity\":3,\"urgent\":true,\"note\":null}}",
+  "indent1": "{\n \"message\": \"Pick up 3 boxes\",\n \"answer\": {\n  \"action\": \"pickup\",\n  \"quantity\": 3,\n  \"urgent\": true,\n  \"note\": null\n }\n}"
+ },
+ {
+  "value": [
+   "caf\u00e9",
+   "na\u00efve \u2603",
+   "emoji \ud83d\ude00",
+   "tab\tnew\nline",
+   "quote \" back \\ slash",
+   "\u0000\u001f\u007f",
+   "\u2028\u2029"
+  ],
+  "default": "[\"caf\\u00e9\", \"na\\u00efve \\u2603\", \"emoji \\ud83d\\ude00\", \"tab\\tnew\\nline\", \"quote \\\" back \\\\ slash\", \"\\u0000\\u001f\\u007f\", \"\\u2028\\u2029\"]",
+  "compact": "[\"caf\\u00e9\",\"na\\u00efve \\u2603\",\"emoji \\ud83d\\ude00\",\"tab\\tnew\\nline\",\"quote \\\" back \\\\ slash\",\"\\u0000\\u001f\\u007f\",\"\\u2028\\u2029\"]",
+  "indent1": "[\n \"caf\\u00e9\",\n \"na\\u00efve \\u2603\",\n \"emoji \\ud83d\\ude00\",\n \"tab\\tnew\\nline\",\n \"quote \\\" back \\\\ slash\",\n \"\\u0000\\u001f\\u007f\",\n \"\\u2028\\u2029\"\n]"
+ },
+ {
+  "value": {
+   "floats": [
+    0.1,
+    1e-05,
+    1e+16,
+    123.0,
+    0.0002,
+    1.5e+300,
+    -0.0,
+    5e-324,
+    0.955,
+    3.66,
+    2.5e-07,
+    1234567.125
+   ]
+  },
+  "default": "{\"floats\": [0.1, 1e-05, 1e+16, 123.0, 0.0002, 1.5e+300, -0.0, 5e-324, 0.955, 3.66, 2.5e-07, 1234567.125]}",
+  "compact": "{\"floats\":[0.1,1e-05,1e+16,123.0,0.0002,1.5e+300,-0.0,5e-324,0.955,3.66,2.5e-07,1234567.125]}",
+  "indent1": "{\n \"floats\": [\n  0.1,\n  1e-05,\n  1e+16,\n  123.0,\n  0.0002,\n  1.5e+300,\n  -0.0,\n  5e-324,\n  0.955,\n  3.66,\n  2.5e-07,\n  1234567.125\n ]\n}"
+ },
+ {
+  "value": {
+   "ints": [
+    0,
+    -1,
+    9007199254740993,
+    -9223372036854775808,
+    1000000000000000000000000000000
+   ],
+   "empty_list": [],
+   "empty_dict": {},
+   "nested": [
+    [],
+    [
+     {}
+    ]
+   ]
+  },
+  "default": "{\"ints\": [0, -1, 9007199254740993, -9223372036854775808, 1000000000000000000000000000000], \"empty_list\": [], \"empty_dict\": {}, \"nested\": [[], [{}]]}",
+  "compact": "{\"ints\":[0,-1,9007199254740993,-9223372036854775808,1000000000000000000000000000000],\"empty_list\":[],\"empty_dict\":{},\"nested\":[[],[{}]]}",
+  "indent1": "{\n \"ints\": [\n  0,\n  -1,\n  9007199254740993,\n  -9223372036854775808,\n  1000000000000000000000000000000\n ],\n \"empty_list\": [],\n \"empty_dict\": {},\n \"nested\": [\n  [],\n  [\n   {}\n  ]\n ]\n}"
+ },
+ {
+  "value": "plain text",
+  "default": "\"plain text\"",
+  "compact": "\"plain text\"",
+  "indent1": "\"plain text\""
+ },
+ {
+  "value": 12,
+  "default": "12",
+  "compact": "12",
+  "indent1": "12"
+ },
+ {
+  "value": -3.5,
+  "default": "-3.5",
+  "compact": "-3.5",
+  "indent1": "-3.5"
+ },
+ {
+  "value": false,
+  "default": "false",
+  "compact": "false",
+  "indent1": "false"
+ }
+]

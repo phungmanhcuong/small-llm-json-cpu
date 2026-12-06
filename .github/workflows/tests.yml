@@ -26,3 +26,14 @@ jobs:
         run: python -m pytest -q
       - name: Build the data and show its size
         run: python make_data.py data && wc -l data/*.jsonl
+  java:  # the Java version (java/): checked against the same reference files the Python version made
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: "17"
+          cache: maven
+      - name: Java tests (no Python needed)
+        run: mvn -B -q -f java/pom.xml test

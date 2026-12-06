@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 data_v2/
 .ruff_cache/
+java/target/
