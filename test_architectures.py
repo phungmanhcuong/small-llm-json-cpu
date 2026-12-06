@@ -75,3 +75,14 @@ def test_load_refuses_weights_of_another_architecture(tmp_path):
     (tmp_path / "arch.json").write_text('{"arch": "loop", "loops": 2}')
     with pytest.raises(ValueError, match="do not fit"):
         A.load_model(tmp_path)
+
+
+@pytest.mark.parametrize("kind", ["dense", "loop", "moe"])
+def test_16_bit_export_loads_back_close_to_the_original(tmp_path, kind):
+    # The release stores weights at 16 bits (bfloat16) to halve the download; loading turns them back to 32 bits.
+    model = A.transform(tiny(), arch(kind))
+    before = logits(model)
+    A.save_model(model.to(torch.bfloat16), NoTokenizer(), tmp_path, arch(kind))
+    loaded = A.load_model(tmp_path)
+    assert next(loaded.parameters()).dtype == torch.float32
+    assert torch.allclose(logits(loaded), before, atol=5e-2)
