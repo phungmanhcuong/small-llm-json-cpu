@@ -39,7 +39,7 @@ Each fix helped most with the weakness it targeted, which is why they were teste
 
 Two runs trained on about a quarter more examples than the others, and both did worse on new
 patterns and places, mostly on the place names (places right: 85.0%<!--dense_c1/test_new/place--> and 81.0%<!--r4/test_new/place-->, against
-92.0%<!--r2/test_new/place--> and 93.0%<!--r3/test_new/place--> in the shorter runs):
+92.5%<!--r2/test_new/place--> and 93.0%<!--r3/test_new/place--> in the shorter runs):
 
 - `dense_c1` had the same data as `r2`, but 1,088<!--dense_c1/examples--> examples instead of 880<!--r2/examples-->: 83.5%<!--dense_c1/test_new--> instead of 89.0%<!--r2/test_new-->.
 - `r4` had 1,096<!--r4/examples--> examples: 81.0%<!--r4/test_new-->, against 92.5%<!--r3/test_new--> for `r3` with 880<!--r3/examples-->. (`r4` also had the
