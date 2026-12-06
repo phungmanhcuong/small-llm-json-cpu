@@ -220,7 +220,8 @@ its answers without any randomness. Every answer it gave is in `my_results/predi
 ## The Java version
 
 The folder [`java/`](java/) holds the same project in Java 17, with no libraries: each script is a job of one Java
-command (see the [Java guide](java/README.md)). Its tests check it against what the Python version made: the same
+command (see the [Java guide](java/README.md)). Its code is three modules: `text`, `math` (all the number work)
+and `llm` (the language model, built on the other two). Its tests check it against what the Python version made: the same
 data files byte for byte, the Gemini checker's exact verdicts, Hugging Face's token numbers and scores, and
 PyTorch's losses, gradients and weights after two training steps.
 

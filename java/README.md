@@ -40,6 +40,34 @@ java/smalljson.sh evaluate --model model_moe --tests data/test_same.jsonl data/t
 
 A run made by the Java version says `"implementation": "java"` in its `run.json`.
 
+## How the code is organized
+
+The Java code is three modules (separate Maven projects), so the math lives apart from the language model:
+
+| Module | What it holds | Uses |
+|---|---|---|
+| [`text/`](text/) | Python's JSON, strings, regular expressions, and numbers printed as text | nothing |
+| [`math/`](math/) | tensors and their gradients, matrix multiply, number types (bfloat16, float16), rounding, random numbers, the worker threads | nothing |
+| [`llm/`](llm/) | everything about the language model: the data, the Gemini checker, the tokenizer, weight files, the layers, the three kinds of model, training, testing, the results tables, the jobs | `text` and `math` |
+
+The build enforces the last column. A module can only see the modules it lists, so math code that tried to use
+LLM code would not compile. The jar `java/target/smalljson.jar` holds all three.
+
+The model's own operations (softmax, attention, RMS norm, ...) and the AdamW optimizer are part of the model, so
+they live in `llm`, built on the tensor from `math`. This is where each part of the Python engine went:
+
+| Python | Java module | Java class |
+|---|---|---|
+| `engine/tensor.py` | `math` | `smalljson.math.Tensor` (with `MatMul`, `VectorMatMul` and `Broadcast`) |
+| `engine/bfloat16.py` | `math` | `smalljson.math.numbers.BFloat16` |
+| `engine/functions.py` | `llm` | `smalljson.layers.Functions` |
+| `engine/layers.py` | `llm` | `smalljson.layers`: `Module`, `Parameter`, `Linear`, `Embedding`, `ModuleList` |
+| `engine/init.py` | `llm` | `smalljson.layers.Init`, which draws from `smalljson.math.random.SeededRandom` |
+| `engine/optim.py` | `llm` | `smalljson.training.AdamW` (with `VectorAdamW`) |
+
+Every other Python file keeps its name as a package in `llm`: `data.py` is `smalljson.data`, `tokenizer.py` is
+`smalljson.tokenizer`, and so on.
+
 ## How it was checked
 
 The Java version is checked against what the Python version made, not against itself. Small Python scripts in
@@ -49,14 +77,14 @@ and with the files the Python tests already used (Hugging Face's and PyTorch's o
 
 | Part | Python | Java | Checked against |
 |---|---|---|---|
-| Python's random numbers | `random.Random` | `util.PythonRandom` | numbers recorded from Python, 6 seeds |
-| Python's JSON text | `json.dumps`, float `repr` | `util.Json`, `util.PythonFloat` | texts recorded from Python, 900+ floats |
+| Python's random numbers | `random.Random` | `math.random.PythonRandom` | numbers recorded from Python, 6 seeds |
+| Python's JSON text | `json.dumps`, float `repr` | `text.Json`, `text.PythonFloat` | texts recorded from Python, 900+ floats |
 | The answer, the prompt | `task.py`, `prompt.py` | `task` | the exact prompt and answer text |
 | The practice data | `data.py`, `phrasing.py` | `data` | all 4 shipped data files: the same bytes (SHA-256) |
 | Gemini prompts and the checker | `gemini.py` | `gemini` | the prompts that were sent (SHA-256); the Python checker's exact verdict on 4,268 messages |
 | The tokenizer | `tokenizer.py` | `tokenizer` | Hugging Face's token numbers (132 tricky texts, 200 prompts, 4,000 messages); 400 texts with characters of every Unicode group; broken UTF-8 |
-| Weight files, 16-bit numbers, the download | `weights.py`, `hub.py` | `weights`, `hub` | a file with every number type written by Python: Java reads it and writes the same bytes; PyTorch's 16-bit rounding |
-| The engine | `engine/` | `engine` | each of 27 operations gives the Python engine's output and gradients; AdamW gives exactly the same bits |
+| Weight files, 16-bit numbers, the download | `weights.py`, `hub.py` | `weights`, `hub`, `math.numbers` | a file with every number type written by Python: Java reads it and writes the same bytes; PyTorch's 16-bit rounding |
+| The engine | `engine/` | `math`, `layers`, `training` | each of 27 operations gives the Python engine's output and gradients; AdamW gives exactly the same bits |
 | The three kinds of model | `architectures/` | `architectures` | Hugging Face's scores (within 0.0001) and greedy answer on a tiny model; cache, padding, loop and MoE starts, saving and loading |
 | Training and testing | `training.py`, `evaluation.py` | `training`, `evaluation` | PyTorch's losses, gradients and weights after 2 steps, for all three kinds; Python's batches; every saved run in `runs/` scored again |
 | The jobs, the results tables | the scripts, `results.py` | `cli`, `results` | the scripts' tests, end to end; the README and lesson tables rebuilt character for character |
@@ -67,24 +95,24 @@ rounding rule). Where a test missed one, a new test was added until it was caugh
 Some differences between Python and Java needed care:
 
 - **Regular expressions.** Python reads `\w`, `\s`, `\d` and `\b` as letters, spaces and digits of any language;
-  Java reads them as plain English characters only. `util.PyRegex` writes them out as explicit lists, so the
+  Java reads them as plain English characters only. `text.PyRegex` writes them out as explicit lists, so the
   checker's patterns mean the same in both.
 - **Characters.** Java keeps an emoji (and some rare letters) as two halves; Python as one character. The
   tokenizer works on whole characters, as Python does.
 - **Broken text.** For the bytes `ED A0 80` (not valid UTF-8), Python writes three "�" and Java's own decoder one;
   the tokenizer's decoder follows Python's rule.
 - **Rounding a printed number.** Python rounds a tie to the even digit (0.125 shows as 0.12); Java's
-  `String.format` rounds it up. `util.PythonFormat` follows Python, so the results tables come out the same.
+  `String.format` rounds it up. `text.PythonFormat` follows Python, so the results tables come out the same.
 
 ## Speed
 
 Almost all of a training step is matrix multiplication. Python leaves it to NumPy's math library; here it is a
 loop written by hand, in two versions:
 
-- **Vector loops** (`engine.VectorMatMul`), with the JDK's vector API: each step works on 4 numbers at once and
+- **Vector loops** (`math.VectorMatMul`), with the JDK's vector API: each step works on 4 numbers at once and
   keeps a 4 x 16 block of the result in the CPU's registers. The vector API is an "incubator" part of Java 17, so
   Java must be started with `--add-modules jdk.incubator.vector`. `java/smalljson.sh` does that.
-- **Plain loops** (`engine.MatMul`), used when that setting is missing. About 5 times slower.
+- **Plain loops** (`math.MatMul`), used when that setting is missing. About 5 times slower.
 
 Both add up every number in the same order whatever the number of threads, so a result never depends on it.
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## Java version in three modules (7 December 2026)
+
+The Java code in [`java/`](java/) is now three modules, so the math lives apart from the language model. The
+program does the same work as before and writes the same files, bit for bit.
+
+- **`text`**: Python's JSON, strings, regular expressions, and numbers printed as text.
+- **`math`**: tensors and their gradients, matrix multiply, number types, rounding and random numbers. It uses no
+  other module, so math code cannot use LLM code: the build would fail.
+- **`llm`**: everything about the language model, built on the other two: the data, tokenizer, weight files,
+  layers, models, training, testing and the jobs.
+- Five number helpers moved out of LLM classes into `math` (16-bit floats, unsigned numbers, Python's round,
+  argmax and seeded random numbers), each with a test of its own.
+- The runnable jar is still `java/target/smalljson.jar`, and CI now builds it too.
+
 ## Java version (7 December 2026)
 
 The same project in Java 17, in [`java/`](java/), with no libraries (JUnit only for its tests).
