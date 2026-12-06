@@ -70,8 +70,8 @@ The share of test messages where the whole JSON answer is exactly right, 200 mes
 
 You need Python 3.10 or newer and about 2 GB of free disk space. No GPU is needed.
 
-> The model files are published as a GitHub release once the current comparison runs finish. Until
-> the release appears, train your own model with the steps in the next section.
+The models are in [release v0.1.0](https://github.com/phungmanhcuong/small-llm-json-cpu/releases/tag/v0.1.0):
+one of each kind, with the scores of the exact files you download.
 
 **1. Get the code and install the two libraries**
 
