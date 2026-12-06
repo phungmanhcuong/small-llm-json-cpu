@@ -112,4 +112,21 @@ answers are chosen without any randomness. The wrong answers are in `my_results/
 
 ## Results
 
-Filled in as the runs finish.
+Share of test messages where the whole JSON answer is exactly right (200 messages per test file).
+Every run trains on the desk server's CPU: 8 ARM cores (AWS t4g.2xlarge, Neoverse-N1), no GPU.
+"Training time" is the training loop by the script's own clock; loading and saving the model take a
+few seconds more.
+
+<!-- results:start -->
+| Run | Kind | Trained on | Examples seen | Training time | Same patterns | New patterns and places | Gemini-written |
+|---|---|---|---|---|---|---|---|
+| before | dense | none (instructions and 2 examples in the prompt) | - | - | 1.0% | 3.5% | 2.0% |
+| r1 | dense | 3,000 code-written | 880 | 7.1 min | 96.5% | 75.5% | 89.0% |
+| r2 | dense | 3,000 code-written + 400 Gemini-written | 880 | 7.0 min | 97.5% | 89.0% | 97.0% |
+<!-- results:end -->
+
+Every number comes from the files in [`runs/`](runs/): `run.json` holds the settings, the loss at
+every step and the time; `predictions_*.jsonl` holds every answer the model gave; and
+`summary_strict.json` holds the scores. `python3 make_results.py` rebuilds this table from those
+files, and a test fails if the table and the files disagree. Each run was done once, so differences
+of a few points can be chance.

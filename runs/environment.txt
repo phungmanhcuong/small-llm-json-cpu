@@ -1,0 +1,4 @@
+machine: t4g.2xlarge, Neoverse-N1, 8 cores, 30 GB memory, no GPU
+bfloat16 instructions: 0 of 8 cores have them
+python 3.12.14 | torch 2.15.0+cpu | transformers 5.26.0 | threads 8
+model: HuggingFaceTB/SmolLM2-135M-Instruct, snapshot 12fd25f77366fa6b3b4b768ec3050bf629380bac
