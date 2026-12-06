@@ -236,3 +236,11 @@ def test_a_speed_test_is_recorded_as_one_and_settings_are_checked():
             Trainer(small_model(), Dense(), TOKENIZER, settings)
     with pytest.raises(ValueError):
         TimeSchedule(0, 5)
+
+
+def test_one_training_step_uses_training_mode():
+    """Gemini review, round 8: train_step on a model in test mode (as Checkpoint.load gives it) left the MoE
+    layers in test mode, so they made no load-balancing loss."""
+    model = small_model(MixtureOfExperts()).eval()
+    Trainer(model, MixtureOfExperts(), TOKENIZER, TrainingSettings()).train_step(*a_batch(), lr=2e-4)
+    assert model.training

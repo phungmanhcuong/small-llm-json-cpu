@@ -42,6 +42,7 @@ classDiagram
         +layers
         +norm
         +rotary
+        +build(config)
         +run_layers()
     }
     class LoopedBackbone {

@@ -39,6 +39,20 @@ token is turned by an angle set by its position, so counting the padding would t
 angle and change the answer. A test checks that a batch with padding writes exactly what each message writes
 alone.
 
+After the first step, the batch grows by one column per step, and only the new column goes through the
+model. The keys and values of everything before it come from the cache ([lesson 4](04-the-model.md)):
+
+```mermaid
+flowchart TB
+    S1["step 1: every row, all its prompt tokens<br>(the mask hides the left padding)"] --> C["cache: keys and values<br>of every prompt token"]
+    S1 --> N1["each row's best next token:<br>a new column on the right"]
+    N1 --> S2["next step: only the newest token of each row"]
+    C --> S2
+    S2 --> C2["the cache gets one more column"]
+    S2 --> N2["each row's next token"]
+    N2 -->|"until every row has written its end token, or 72 tokens"| S2
+```
+
 ## The untrained model gets help
 
 The untrained model has never seen our short prompt, so a fair "before" score needs help. With `--before`,

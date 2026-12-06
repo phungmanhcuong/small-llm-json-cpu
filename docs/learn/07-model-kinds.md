@@ -35,8 +35,9 @@ new    = old + gate × change
 ```
 
 When the gate is 0, the change drops out and `new` is exactly `old`. The gate can still learn: nudging it a
-little away from 0 moves `new` by that nudge times `change`. So the loss does depend on the gate, its gradient
-is not 0, and training can move it.
+little away from 0 moves `new` by that nudge times `change`. For example, with `old` = 10 and `change` = 4,
+moving the gate from 0 to 0.01 moves `new` from 10 to 10.04. So the loss does depend on the gate, its
+gradient is not 0, and training can move it.
 
 - **Each gate is one learned number, and it starts at 0.** At the start the extra passes change nothing,
   so the looped model gives exactly the dense model's answers. Training then decides how much each extra
@@ -142,15 +143,20 @@ penalty `ExpertFeedForward.route` computes:
 >>> def balance(choices, router):   # each argument: one share per expert, adding up to 1
 ...     return 4 * (choices * router).sum()
 >>> even = torch.tensor([0.25, 0.25, 0.25, 0.25])
->>> balance(even, even)   # every expert gets a quarter: the smallest the penalty can be
+>>> balance(even, even)   # every expert gets a quarter: the value of a perfectly even split
 tensor(1.)
 >>> two_busy = torch.tensor([0.5, 0.5, 0.0, 0.0])   # experts 0 and 1 get every token
 >>> balance(two_busy, two_busy)   # with 2 choices per token, this is the largest it can be
 tensor(2.)
 ```
 
-The choices are counted, so they have no gradient. The router's shares do: lowering the shares of the busy
-experts lowers the penalty, and that sends later tokens to the others.
+(When the counted choices and the router's shares disagree, the penalty can come out a little under 1.0. It
+is meant to grow when a few experts get most of the tokens, and it does.)
+
+Which 2 experts a token picks can only jump from one choice to another, so a tiny change to the router's
+scores almost never changes it: the counted choices have no gradient. The router's shares change smoothly,
+so they do. In the penalty, each share is multiplied by its expert's number of choices, so the busiest
+experts count most, and lowering their shares lowers the penalty. That sends later tokens to the others.
 
 ## Speed on the training server
 

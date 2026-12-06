@@ -9,6 +9,7 @@ DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sun
 HOURS = range(8, 20)  # an answer's time is 08:00 to 19:45 ...
 MINUTES = (0, 15, 30, 45)  # ... in steps of 15 minutes
 QUANTITIES = range(1, 21)  # 1 to 20 items
+URGENT_SHARE = 0.3  # about 3 answers in 10 are urgent
 
 
 @dataclass(frozen=True)

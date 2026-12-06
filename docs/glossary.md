@@ -6,7 +6,7 @@ most is in brackets.
 | Word | Meaning |
 |---|---|
 | **AdamW** | The optimizer used here. It moves each weight by an amount that adapts to how that weight's gradient has behaved over recent steps. [5] |
-| **attention** | The part of a layer where tokens share information: each token mixes the values of earlier tokens, weighted by how well its query matches their keys. [4] |
+| **attention** | The part of a layer where tokens share information: each token mixes the values of itself and the earlier tokens, weighted by how well its query matches their keys. [4] |
 | **backward pass** | The computation that finds, for every weight, the gradient of the loss. PyTorch does it with `loss.backward()`. [5] |
 | **batch** | The group of examples used in one training step (8 here), or of messages answered at once in testing (32 here). [5, 6] |
 | **bfloat16** | A 16-bit number format. The release stores weights in it to halve the download; they are turned back into 32-bit numbers when loaded. |
@@ -47,7 +47,7 @@ most is in brackets.
 | **RMSNorm** | Rescales a token's numbers so that their root mean square is 1, then multiplies them by learned weights. [4] |
 | **RoPE (rotary positions)** | Turns queries and keys by angles that grow with position, so attention can tell how far apart tokens are. [4] |
 | **router** | In a mixture of experts, the small layer that scores the experts for each token. [7] |
-| **safetensors** | A simple file format for weights: a JSON list of tensors, then their raw bytes. `smalljson/weights.py` reads it. |
+| **safetensors** | A simple file format for weights: the header's length (8 bytes), the header (JSON: each tensor's name, number type, shape and place in the file), then all the raw bytes. `smalljson/weights.py` reads and writes it. |
 | **seed** | The starting number of a random generator. The same seed gives the same "random" choices every time. [2] |
 | **SHA-256** | A fingerprint of a file's bytes. If one byte changes, the fingerprint changes. Used to check downloads and data files. [2] |
 | **softmax** | Turns a list of scores into weights or probabilities that are positive and add up to 1. [4] |

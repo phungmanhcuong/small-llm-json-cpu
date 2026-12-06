@@ -26,6 +26,10 @@ Two rows are not a clean test of one change. Between runs, several things change
 data (version 1 or 2), whether the 400 Gemini messages were added, how many examples the run saw, how far
 the learning rate had fallen when it stopped, and, for comparison 2, the code. And each run used one seed.
 
+Each test file has 200 messages, so one message is worth 0.5 percentage points. For example, `dense_c2` got
+95.5%<!--dense_c2/gemini_test--> of the Gemini-written messages right and `loop_v2` got
+96.0%<!--loop_v2/gemini_test-->: that is one message.
+
 The runs in the order they were made (an arrow means "came next", not "used the same data"):
 
 ```mermaid
@@ -154,7 +158,9 @@ fall with the clock instead (`--schedule time`), so every kind trains for the sa
 ## What these lessons cannot show
 
 - They come from one model, one narrow task and one run per setting.
-- Some choices (which data to use next, which models to publish) were made by looking at test scores, so
-  the best scores here are slightly too optimistic. A separate validation file would avoid that.
+- Some choices (which data to use next, which models to publish) were made by looking at test scores.
+  Keeping whatever does best on the test files slowly fits those choices to the test files' quirks, so the
+  best scores here are slightly too optimistic. A separate validation file, used like a practice exam for
+  such choices, would keep the test files for the final score only.
 
 Next: [Lesson 9, exercises](09-exercises.md)

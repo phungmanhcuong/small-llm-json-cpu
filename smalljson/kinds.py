@@ -82,19 +82,11 @@ class GatedPass(nn.Module):
 
 
 class LoopedBackbone(Backbone):
-    """The dense backbone, plus extra gated passes through its top layers. It takes over the dense backbone's
-    parts, so the layers keep their weights and their names (model.layers.0...). This works because a Backbone
-    keeps everything it has in its child parts: embed_tokens, layers, norm and rotary."""
+    """The dense backbone, plus extra gated passes through its top layers. It is made from the dense backbone's
+    own parts, not new ones, so the layers keep their trained weights and their names (model.layers.0...)."""
 
     def __init__(self, dense, passes):
-        # Backbone.__init__ would build 30 new layers with random weights. We want the trained ones, so this skips
-        # it and takes over every part of the dense backbone instead; the weights keep their names.
-        plain = set(vars(dense)) - set(vars(nn.Module()))  # plain attributes, which would not be taken over
-        if plain or list(dense.parameters(recurse=False)) or list(dense.buffers(recurse=False)):
-            raise ValueError("a Backbone must keep everything it has in its child parts")
-        nn.Module.__init__(self)
-        for name, part in dense.named_children():
-            setattr(self, name, part)
+        super().__init__(dense.embed_tokens, dense.layers, dense.norm, dense.rotary)
         self.extra_passes = nn.ModuleList(passes)
         self.train(dense.training)  # new parts start in training mode; take the dense backbone's mode instead
 
@@ -187,7 +179,8 @@ class ExpertFeedForward(nn.Module):
         if self.topk == 1:
             # top / top.sum() would be exactly 1 here, and a constant teaches the router nothing. top / top.detach()
             # is exactly 1 too, but its gradient is 1 / top, not 0, so the router still learns whether the chosen
-            # expert helped.
+            # expert helped. (Switch Transformer multiplies by top itself; here that would shrink the copied dense
+            # output to top times itself at the start, so the model would no longer give the dense answers.)
             return top / top.detach()
         return top / top.sum(-1, keepdim=True)
 

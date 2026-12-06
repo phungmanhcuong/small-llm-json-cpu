@@ -254,6 +254,15 @@ def test_a_config_with_only_its_sizes_gets_llama_defaults(tmp_path):
     assert (config.vocab_size, config.hidden_size, config.num_hidden_layers, config.head_dim) == (32000, 4096, 32, 128)
 
 
+def test_a_config_of_another_model_family_is_refused(tmp_path):
+    """Gemini review, round 8: a Qwen2 config was read as a Llama one. Qwen2 adds biases that its config never
+    names, so nothing else in the file showed the difference."""
+    (tmp_path / "config.json").write_text(json.dumps({"model_type": "qwen2", "hidden_size": 896,
+                                                      "num_attention_heads": 14, "num_key_value_heads": 2}))
+    with pytest.raises(ValueError, match="does not support"):
+        ModelConfig.from_file(tmp_path / "config.json")
+
+
 def test_a_real_token_mask_that_does_not_fit_is_refused():
     moe = tiny(KINDS[2])
     with pytest.raises(ValueError, match="does not fit"):  # 10 tokens; the prompt has 24
@@ -279,8 +288,11 @@ def test_one_looped_kind_fits_models_of_any_depth():
     assert kind.start == 3 and [extra.layer_index for extra in deeper.model.extra_passes] == [3, 4, 5]
 
 
-def test_the_looped_kind_refuses_a_backbone_with_a_plain_attribute():
+def test_the_looped_backbone_is_made_of_the_dense_models_own_parts():
+    """Gemini review, rounds 6 to 8: the looped backbone skipped its parent's constructor and copied the parts
+    over by hand. Now a Backbone is made from its parts, and the looped one gets the dense model's own parts:
+    the same objects, so the trained weights and their names stay."""
     model = tiny()
-    model.model.note = "would be lost"  # a plain attribute, not a child part
-    with pytest.raises(ValueError, match="child parts"):
-        ModelKind.from_dict(KINDS[1]).apply(model)
+    dense = model.model
+    ModelKind.from_dict(KINDS[1]).apply(model)
+    assert all(getattr(model.model, part) is getattr(dense, part) for part in ("embed_tokens", "layers", "norm", "rotary"))

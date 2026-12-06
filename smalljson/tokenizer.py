@@ -137,20 +137,21 @@ class ByteLevelBPETokenizer:
 
     split_digits: cut every digit apart before the other rules ("123" -> "1", "2", "3"; without it: "123")."""
 
-    def __init__(self, vocab, merges, special_tokens, split_digits=True):
+    def __init__(self, vocab, merges, added_tokens, split_digits=True):
         self.vocab = vocab  # token text -> number
         self.ranks = {pair: rank for rank, pair in enumerate(merges)}  # a lower rank is joined first
-        self.special = special_tokens  # special token text -> number
-        self.token_of = {number: token for token, number in {**vocab, **special_tokens}.items()}
+        self.added_tokens = added_tokens  # the file's "added_tokens": text -> number (SmolLM2's 17 are all special)
+        self.token_of = {number: token for token, number in {**vocab, **added_tokens}.items()}
         self.alphabet = ByteAlphabet()
         self.splitter = PieceSplitter(split_digits)
-        longest_first = sorted(special_tokens, key=len, reverse=True)
-        self.special_pattern = re.compile("(" + "|".join(map(re.escape, longest_first)) + ")") if special_tokens else None
+        longest_first = sorted(added_tokens, key=len, reverse=True)
+        self.added_pattern = re.compile("(" + "|".join(map(re.escape, longest_first)) + ")") if added_tokens else None
         self.cache = {}
 
     @classmethod
     def from_file(cls, path, split_digits=None):
-        """split_digits=None follows the file. False copies transformers 5, which drops the digit step."""
+        """split_digits=None follows the file. False copies the transformers library (version 5), which skips the
+        file's digit step, so "12" stays one piece; lesson 3 ("A real-world surprise") shows where that matters."""
         spec = json.loads(Path(path).read_text(encoding="utf-8"))
         model = spec["model"]
         if model["type"] != "BPE" or spec.get("normalizer") or model.get("byte_fallback"):
@@ -178,20 +179,20 @@ class ByteLevelBPETokenizer:
         if any(token.get(flag) for token in spec["added_tokens"] for flag in flags):
             raise ValueError(f"{path}: special tokens with {', '.join(flags)} are not supported")
         # Every added token is matched whole, as in Hugging Face. SmolLM2's 17 are all marked "special".
-        special = {token["content"]: token["id"] for token in spec["added_tokens"]}
+        added = {token["content"]: token["id"] for token in spec["added_tokens"]}
         if split_digits is None:
             split_digits = names[0] == "Digits"
-        return cls(model["vocab"], merges, special, split_digits)
+        return cls(model["vocab"], merges, added, split_digits)
 
     def token_id(self, token):
-        return self.special.get(token, self.vocab.get(token))
+        return self.added_tokens.get(token, self.vocab.get(token))
 
     def encode(self, text):
         ids = []
-        parts = self.special_pattern.split(text) if self.special_pattern else [text]
+        parts = self.added_pattern.split(text) if self.added_pattern else [text]
         for part in parts:  # step 1: special tokens stay whole
-            if part in self.special:
-                ids.append(self.special[part])
+            if part in self.added_tokens:
+                ids.append(self.added_tokens[part])
             elif part:
                 for piece in self.splitter.split(part):  # step 2
                     ids += [self.vocab[token] for token in self.bpe(piece)]

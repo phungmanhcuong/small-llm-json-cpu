@@ -5,6 +5,7 @@ from pathlib import Path
 
 from smalljson.data import JsonlFile
 from smalljson.gemini import GeminiPromptBuilder, GeminiReplies, MessageChecker
+from smalljson.phrasing import Phrasebook
 from smalljson.task import Answer
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -79,7 +80,7 @@ def test_replies_are_checked_and_split(tmp_path):
 
     def say(answer):  # a message that states every fact plainly
         verb = {"pickup": "pick up", "delivery": "deliver", "return": "return", "cancel": "cancel"}[answer.action]
-        plural = CHECKER.book.item_word(answer.item, answer.quantity)
+        plural = Phrasebook.item_word(answer.item, answer.quantity)
         return (f"please {verb} {answer.quantity} {plural} at {answer.place} {answer.day} at {answer.time}"
                 + (" urgent" if answer.urgent else ""))
 
@@ -122,7 +123,7 @@ def test_a_repeated_reply_message_is_dropped(tmp_path):
     first = JsonlFile(tmp_path / "answers.jsonl").rows()[0]
     answer = Answer.from_dict(first["answer"])
     verb = {"pickup": "pick up", "delivery": "deliver", "return": "return", "cancel": "cancel"}[answer.action]
-    plural = CHECKER.book.item_word(answer.item, answer.quantity)
+    plural = Phrasebook.item_word(answer.item, answer.quantity)
     text = f"please {verb} {answer.quantity} {plural} at {answer.place} {answer.day} at {answer.time}" + \
         (" urgent" if answer.urgent else "")
     reply = tmp_path / "reply.md"
@@ -163,7 +164,7 @@ def test_a_dropped_message_does_not_block_a_later_one(tmp_path):
     rows = JsonlFile(tmp_path / "answers.jsonl").rows()
     right = Answer.from_dict(rows[1]["answer"])
     verb = {"pickup": "pick up", "delivery": "deliver", "return": "return", "cancel": "cancel"}[right.action]
-    text = (f"please {verb} {right.quantity} {CHECKER.book.item_word(right.item, right.quantity)} at {right.place} "
+    text = (f"please {verb} {right.quantity} {Phrasebook.item_word(right.item, right.quantity)} at {right.place} "
             f"{right.day} at {right.time}" + (" urgent" if right.urgent else ""))
     reply = tmp_path / "reply.md"
     reply.write_text(f"g1_001\t{text}\ng1_002\t{text}\n")  # wrong for g1_001's answer, right for g1_002's
@@ -282,6 +283,36 @@ def test_checker_cases_from_the_seventh_review():
         ("SAT 10am: deliver 2 boxes to Pine Road.", answer("delivery", 2, "10:00", day="Saturday")),
         ("Please cancel the pickup of 3 boxes at Pine Road today at 14:00.", answer("cancel", 3, "14:00")),
         ("Deliver 2 boxes to Pine Road today at 9 in the morning.", answer("delivery", 2, "09:00")),
+    ]
+    assert [bool(CHECKER.problems(message, a)) for message, a in unclear] == [True] * len(unclear)
+    assert [CHECKER.problems(message, a) for message, a in clear] == [[]] * len(clear)
+
+
+def test_checker_cases_from_the_eighth_review():
+    """Round 8 of the Gemini review: each case got the wrong verdict before, except the last kept one, which
+    shows that the wider negation window leaves "don't forget to pick up" a pickup."""
+    def answer(action, quantity, time, urgent=False):
+        return Answer(action, "box", quantity, "today", time, "Pine Road", urgent)
+    no_rush = "We don't need the 9:30 delivery ASAP, bring 3 boxes to Pine Road today at 9:30."
+    half = "Please deliver half a dozen boxes to Pine Road today at 14:00."
+    unclear = [  # must be dropped
+        (no_rush, answer("delivery", 3, "09:30", urgent=True)),  # the "9:30" hid the "don't" before "ASAP"
+        ("Deliver 5 boxes, or maybe 2-3 boxes, to Pine Road today at 14:00.", answer("delivery", 5, "14:00")),
+        ("Deliver 5 boxes, not twenty-five boxes, to Pine Road today at 14:00.", answer("delivery", 5, "14:00")),
+        (half, answer("delivery", 12, "14:00")),
+        ("We don't need a pickup of 3 boxes at Pine Road today at 14:00.", answer("pickup", 3, "14:00")),
+    ]
+    clear = [  # must be kept
+        (no_rush, answer("delivery", 3, "09:30")),
+        (half, answer("delivery", 6, "14:00")),
+        ("We don't need a delivery, please return 3 boxes to Pine Road today at 14:00.", answer("return", 3, "14:00")),
+        ("Please cancel the 9:30 delivery of 3 boxes at Pine Road today.", answer("cancel", 3, "09:30")),
+        ("Deliver 2 boxes to Pine Road today at 17:30 in the evening.", answer("delivery", 2, "17:30")),
+        ("Deliver 2 boxes to Pine Road today at half past noon.", answer("delivery", 2, "12:30")),
+        ("Deliver 2 boxes to Pine Road today at 12 o'clock in the afternoon.", answer("delivery", 2, "12:00")),
+        ("Thanks for dropping off 3 boxes at Pine Road today at 14:00.", answer("delivery", 3, "14:00")),
+        ("We are sending back 3 boxes to Pine Road today at 14:00.", answer("return", 3, "14:00")),
+        ("Don't forget to pick up 3 boxes from Pine Road today at 14:00.", answer("pickup", 3, "14:00")),
     ]
     assert [bool(CHECKER.problems(message, a)) for message, a in unclear] == [True] * len(unclear)
     assert [CHECKER.problems(message, a) for message, a in clear] == [[]] * len(clear)

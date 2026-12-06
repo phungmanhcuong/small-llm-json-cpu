@@ -186,3 +186,11 @@ def test_file_names_with_folders_are_refused():
     for name in ("sub/config.json", "../config.json", ".."):
         with pytest.raises(ValueError, match="plain name"):
             ModelFiles(cache="unused", files={name: "0" * 64})
+
+
+def test_metadata_written_as_null_means_no_metadata(tmp_path):
+    """Gemini review, round 8: "__metadata__": null was refused, but the safetensors package reads such a file
+    (as having no notes)."""
+    header = b'{"__metadata__":null}'
+    (tmp_path / "null.safetensors").write_bytes(struct.pack("<Q", len(header)) + header)
+    assert SafetensorsFile(tmp_path / "null.safetensors").read() == {}

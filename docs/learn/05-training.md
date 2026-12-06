@@ -54,6 +54,33 @@ minus the natural logarithm of that probability (`ln`, base e; `math.log` in Pyt
 | 0.1 | 2.30 |
 | 0.01 | 4.61 |
 
+Why minus the logarithm, and not something simpler such as 1 − probability? Because it punishes a sure but
+wrong guess hard. Going from 0.1 down to 0.01 adds 2.30 to the loss, just as much as going from 1.0 down to
+0.1. With 1 − probability, 0.1 and 0.01 would cost almost the same (0.9 and 0.99).
+
+One step, with small numbers. The model gives 3 possible tokens a score each, and token 0 is the right one:
+
+```python
+>>> import math
+>>> import torch
+>>> scores = torch.tensor([2.0, 1.0, 0.1], requires_grad=True)   # the model's scores for tokens 0, 1 and 2
+>>> [round(p, 2) for p in torch.softmax(scores, dim=0).tolist()]   # softmax turns them into probabilities
+[0.66, 0.24, 0.1]
+>>> loss = torch.nn.functional.cross_entropy(scores[None], torch.tensor([0]))   # the right token is token 0
+>>> round(loss.item(), 2), round(-math.log(torch.softmax(scores, dim=0)[0].item()), 2)   # = minus ln of 0.66
+(0.42, 0.42)
+>>> loss.backward()   # the gradient: how the loss changes when each score changes
+>>> [round(g, 2) for g in scores.grad.tolist()]   # right token: its probability minus 1; the others: theirs
+[-0.34, 0.24, 0.1]
+>>> with torch.no_grad():
+...     scores -= 1.0 * scores.grad   # one step against the gradient, with a learning rate of 1.0
+>>> [round(s, 2) for s in scores.tolist()], round(torch.nn.functional.cross_entropy(scores[None], torch.tensor([0])).item(), 2)
+([2.34, 0.76, 0.0], 0.26)
+```
+
+The right token's score went up, the others went down, and the loss fell from 0.42 to 0.26. Training does
+the same for all 135 million weights at once, with a much smaller learning rate.
+
 The dense model in comparison 2 started at a loss of 1.9316<!--dense_c2/loss@1--> and ended at
 0.0001<!--dense_c2/loss@139-->.
 
@@ -128,9 +155,9 @@ limit shorter than one step can be passed by almost a whole step.)
 |---|---|---|
 | batch | 8 examples | small enough for a CPU step of a few seconds |
 | peak learning rate | 0.0002 | a common size for fine-tuning a small model |
-| AdamW betas | 0.9, 0.95 | AdamW keeps two running averages: 0.9 smooths the gradient's direction, 0.95 its size |
+| AdamW betas | 0.9, 0.95 | AdamW keeps two running averages for each weight. Each step, the first keeps 90% of its old value and adds 10% of the new gradient, so the steps go in a steadier direction. The second does the same with the squared gradient (95% old, 5% new), so a weight whose gradient jumps around a lot takes smaller steps |
 | weight decay | 0 | short runs, so no need to pull weights toward zero |
-| gradient clipping | 1.0 | stops one odd batch from moving the weights too far |
+| gradient clipping | 1.0 | all the gradients together count as one long list of numbers. If its length (the square root of the sum of their squares) is above 1.0, every gradient is scaled down by the same factor, so the length becomes 1.0 and the direction stays. So one odd batch cannot move the weights too far |
 | numbers | 32-bit | the training server has no fast 16-bit math for training |
 
 ## Try it

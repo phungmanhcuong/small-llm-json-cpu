@@ -26,7 +26,8 @@ LLAMA_DEFAULTS = {"vocab_size": 32000, "hidden_size": 4096, "intermediate_size":
 
 @dataclass
 class ModelConfig:
-    """The model's sizes. The defaults are SmolLM2-135M's."""
+    """The model's sizes. The defaults are SmolLM2-135M's. (Reading a config.json is different: like Hugging Face,
+    from_file fills any setting the file leaves out with Llama's own default.)"""
 
     vocab_size: int = 49152  # how many different tokens exist
     hidden_size: int = 576  # numbers per token between the layers
@@ -49,9 +50,10 @@ class ModelConfig:
                 values[key] = value
         rope = values.get("rope_parameters") or {}
         scaling = values.get("rope_scaling") or {}
-        unsupported = ((scaling.get("rope_type") or scaling.get("type") or "default") != "default"
+        unsupported = (values.get("model_type") not in (None, "llama")  # Qwen2, for one, has biases it never names
+                       or (scaling.get("rope_type") or scaling.get("type") or "default") != "default"
                        or (rope.get("rope_type") or "default") != "default"
-                       or values.get("hidden_act", "silu") != "silu"
+                       or (values.get("hidden_act") or "silu") != "silu"
                        or values.get("attention_bias") or values.get("mlp_bias"))
         if unsupported:
             raise ValueError(f"{path}: this model uses settings that smalljson's Llama does not support")
@@ -166,6 +168,11 @@ class Attention(nn.Module):
         q, k = RotaryEmbedding.rotate(q, cos, sin), RotaryEmbedding.rotate(k, cos, sin)
         if cache is not None:  # the cache keeps the 3 key/value heads before they are copied below: 3 times less memory
             k, v = cache.add(slot, k, v)
+        # Which tokens each token may look at, in the three ways the model runs:
+        #   a mask is given (writing answers: it also hides the left padding)  -> that mask
+        #   no mask, several tokens, nothing cached before them (training)     -> is_causal: itself and earlier
+        #   no mask, several new tokens after cached ones                      -> mask_after_cache
+        # One new token needs no mask: it may look at everything cached, and at itself.
         if mask is None and length > 1 and k.shape[2] > length:
             mask = self.mask_after_cache(length, k.shape[2], q.device)
         share = self.heads // self.kv_heads  # each key/value head serves this many query heads
@@ -214,14 +221,22 @@ class Block(nn.Module):
 
 
 class Backbone(nn.Module):
-    """Token embeddings, the layers in order, and a final norm. Hugging Face calls this part "model"."""
+    """Token embeddings, the layers in order, and a final norm. Hugging Face calls this part "model".
 
-    def __init__(self, config):
+    It is made from its four parts. Backbone.build(config) makes new ones with random weights; the looped kind
+    (kinds.py) makes a backbone from the parts of a trained one instead."""
+
+    def __init__(self, embed_tokens, layers, norm, rotary):
         super().__init__()
-        self.embed_tokens = nn.Embedding(config.vocab_size, config.hidden_size)
-        self.layers = nn.ModuleList(Block(config) for _ in range(config.num_hidden_layers))
-        self.norm = RMSNorm(config.hidden_size, config.rms_norm_eps)
-        self.rotary = RotaryEmbedding(config.head_dim, config.rope_theta)
+        self.embed_tokens, self.layers, self.norm, self.rotary = embed_tokens, layers, norm, rotary
+
+    @classmethod
+    def build(cls, config):
+        """A new backbone of the config's sizes, with random weights (loading a model fills them in later)."""
+        return cls(nn.Embedding(config.vocab_size, config.hidden_size),
+                   nn.ModuleList(Block(config) for _ in range(config.num_hidden_layers)),
+                   RMSNorm(config.hidden_size, config.rms_norm_eps),
+                   RotaryEmbedding(config.head_dim, config.rope_theta))
 
     def forward(self, ids, positions, mask=None, cache=None):
         x = self.embed_tokens(ids)
@@ -293,7 +308,7 @@ class LanguageModel(nn.Module):
     def __init__(self, config):
         super().__init__()
         self.config = config
-        self.model = Backbone(config)
+        self.model = Backbone.build(config)
         self.lm_head = nn.Linear(config.hidden_size, config.vocab_size, bias=False)
         if config.tie_word_embeddings:
             self.lm_head.weight = self.model.embed_tokens.weight

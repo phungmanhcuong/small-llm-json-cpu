@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .phrasing import Phrasebook
-from .task import ACTIONS, DAYS, HOURS, ITEMS, MINUTES, QUANTITIES, Answer, Example
+from .task import ACTIONS, DAYS, HOURS, ITEMS, MINUTES, QUANTITIES, URGENT_SHARE, Answer, Example
 
 TRAIN_PLACES = (
     "North Gate", "Pine Road", "Harbour Street", "Mill Lane", "Station Square", "Lake View", "Oak Avenue",
@@ -73,6 +73,9 @@ class AnswerSampler:
 
     varied: the share of answers with a made-up place name. quarter_to: the share of answers whose time will be
     said as "quarter to ...". Both are 0 for the shipped files, which keeps their bytes unchanged.
+
+    GeminiPromptBuilder (gemini.py) picks its answers in its own order, on purpose: the same seed must keep
+    giving the prompts that were sent. So do not merge the two, even though they look alike.
     """
 
     QUARTER_TO_HOURS = tuple(hour for hour in HOURS if Phrasebook.quarter_to_is_clear(hour))  # all but 11
@@ -107,7 +110,7 @@ class AnswerSampler:
         else:
             hour, minute = rng.choice(HOURS), rng.choice(MINUTES)
         place = self.made_up_place(rng) if self.varied and rng.random() < self.varied else rng.choice(self.places)
-        urgent = rng.random() < 0.3
+        urgent = rng.random() < URGENT_SHARE
         return SampledAnswer(Answer(action, item, quantity, day, f"{hour:02d}:{minute:02d}", place, urgent), quarter_to)
 
     def made_up_place(self, rng):
@@ -129,12 +132,11 @@ class MessageWriter:
     NOT_URGENT = ("", "", "", " No rush.")
     THANKS = ("", "", " Thanks!", " Thank you.", " Cheers.")
 
-    def __init__(self, patterns, phrasebook=None):
+    def __init__(self, patterns):
         self.patterns = patterns
-        self.book = phrasebook or Phrasebook()
 
     def write(self, rng, answer, quarter_to=False):
-        book = self.book
+        book = Phrasebook  # the class itself: its word lists and methods belong to the class
         times = book.time_phrases(answer.hour, answer.minute)
         if quarter_to and not any(t.startswith("quarter to") for t in times):
             raise ValueError(f"{answer.time} cannot be said as \"quarter to ...\"")

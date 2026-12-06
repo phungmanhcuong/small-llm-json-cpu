@@ -40,7 +40,10 @@ class TrainingSettings:
 class StepSchedule:
     """Share of the full learning rate at each step: warm up to 1, then fall in a straight line to 0.1.
     Both schedules take (step, elapsed seconds), so the trainer can call either one the same way; this one
-    ignores the seconds. Steps count from 0 here; the run record counts them from 1."""
+    ignores the seconds. Steps count from 0 here; the run record counts them from 1.
+
+    With 60 planned steps and 5 of warm-up: step 0 gives 0.2, step 4 gives 1.0 (the peak), step 5 gives 0.984
+    (the fall starts at once), and step 59, the last, gives 0.1."""
 
     def __init__(self, planned, warmup):
         self.planned, self.warm = planned, max(1, warmup)
@@ -159,6 +162,7 @@ class Trainer:
     def train_step(self, ids, labels, real, lr):
         """One step of the usual PyTorch training loop: clear the old gradients, compute the loss, run the
         backward pass, clip the gradients, move the weights. Returns the answer loss, for the run log."""
+        self.model.train()  # training mode: a loaded model starts in test mode, where MoE gives no balance loss
         for group in self.optimizer.param_groups:
             group["lr"] = lr
         self.optimizer.zero_grad(set_to_none=True)  # before the step, so no old gradient can sneak in

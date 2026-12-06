@@ -43,7 +43,9 @@ class SafetensorsFile:
         if size is None or len(raw) != size or not raw.startswith(b"{"):  # "{": the header must be a JSON object
             raise ValueError(f"{self.path}: not a complete safetensors file")
         header = json.loads(raw)
-        metadata = header.get("__metadata__", {})
+        metadata = header.get("__metadata__")
+        if metadata is None:  # missing, or written as null: no notes (the safetensors package reads both that way)
+            metadata = {}
         if not isinstance(metadata, dict) or not all(isinstance(v, str) for kv in metadata.items() for v in kv):
             raise ValueError(f"{self.path}: __metadata__ must map text to text")
         return header
@@ -54,6 +56,8 @@ class SafetensorsFile:
         a tensor in place, .clone() it first: writing to one view would change the shared block."""
         with open(self.path, "rb") as stream:
             header = self.read_header(stream)
+            # A bytearray, not bytes: it can be filled in place (readinto), and PyTorch only makes tensors without
+            # a warning from memory that may be written to.
             data = bytearray(self.path.stat().st_size - stream.tell())
             if stream.readinto(data) != len(data):
                 raise ValueError(f"{self.path}: the file is shorter than expected")
@@ -120,7 +124,7 @@ class SafetensorsFile:
         So the tensor must be on the CPU and in one block (a slice or a transposed tensor can be spread out;
         contiguous() makes one block). This needs no NumPy, which this project does not use and which has no
         bfloat16 type anyway."""
-        tensor = tensor.detach().cpu().contiguous()
+        tensor = tensor.detach().cpu().contiguous()  # kept in this variable, so its memory stays valid while read
         return ctypes.string_at(tensor.data_ptr(), tensor.numel() * tensor.element_size())
 
     @staticmethod
