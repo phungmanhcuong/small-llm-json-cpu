@@ -1,0 +1,84 @@
+"""Weight files: our reader and writer must follow the safetensors format; the downloader must check every byte."""
+import hashlib
+import json
+import struct
+from itertools import pairwise
+from pathlib import Path
+
+import pytest
+import torch
+
+from smalljson.hub import ModelFiles
+from smalljson.weights import SafetensorsFile
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+def sample_tensors():
+    generator = torch.Generator().manual_seed(0)
+    return {"layer.weight": torch.randn(3, 5, generator=generator),
+            "half": torch.randn(4, generator=generator).to(torch.bfloat16),
+            "fp16": torch.randn(2, 2, generator=generator).half(),
+            "steps": torch.arange(7, dtype=torch.int64),
+            "flag": torch.tensor([True, False]),
+            "empty": torch.zeros(0, 3)}
+
+
+def test_write_then_read_gives_the_same_tensors(tmp_path):
+    tensors = sample_tensors()
+    SafetensorsFile(tmp_path / "w.safetensors").write(tensors)
+    back = SafetensorsFile(tmp_path / "w.safetensors").read()
+    assert set(back) == set(tensors)
+    for name, tensor in tensors.items():
+        assert back[name].dtype == tensor.dtype and torch.equal(back[name], tensor), name
+
+
+def test_the_file_follows_the_format(tmp_path):
+    path = tmp_path / "w.safetensors"
+    SafetensorsFile(path).write(sample_tensors())
+    raw = path.read_bytes()
+    size = struct.unpack("<Q", raw[:8])[0]
+    header = json.loads(raw[8:8 + size])
+    assert size % 8 == 0 and header.pop("__metadata__") == {"format": "pt"}
+    spans = sorted(info["data_offsets"] for info in header.values())
+    assert spans[0][0] == 0 and spans[-1][1] == len(raw) - 8 - size  # the data is fully used
+    assert all(a[1] == b[0] for a, b in pairwise(spans))  # and has no gaps
+    for info in header.values():  # every tensor starts at a multiple of its number size
+        assert info["data_offsets"][0] % {"F32": 4, "I64": 8, "BF16": 2, "F16": 2, "BOOL": 1}[info["dtype"]] == 0
+
+
+def test_reads_a_file_written_by_hugging_face():
+    tensors = SafetensorsFile(FIXTURES / "tiny_llama" / "model.safetensors").read()
+    assert len(tensors) == 1 + 4 * 9 + 1  # embeddings, 4 layers of 9 tensors, final norm (output weights are tied)
+    assert tensors["model.embed_tokens.weight"].shape == (96, 32)
+    assert tensors["model.layers.0.self_attn.k_proj.weight"].shape == (16, 32)  # 2 key heads x 8 numbers
+
+
+def test_agrees_with_the_safetensors_package(tmp_path):
+    """Runs only where the safetensors package is installed (not in CI, which has PyTorch only)."""
+    st = pytest.importorskip("safetensors.torch")
+    ours, theirs = tmp_path / "ours.safetensors", tmp_path / "theirs.safetensors"
+    tensors = {k: v for k, v in sample_tensors().items() if v.numel()}
+    SafetensorsFile(ours).write(tensors)
+    st.save_file(tensors, str(theirs))
+    for name, tensor in tensors.items():
+        assert torch.equal(st.load_file(str(ours))[name], tensor)
+        assert torch.equal(SafetensorsFile(theirs).read()[name], tensor)
+
+
+def test_download_checks_every_file(tmp_path):
+    remote = tmp_path / "remote"
+    remote.mkdir()
+    (remote / "config.json").write_text('{"a": 1}')
+    files = {"config.json": hashlib.sha256(b'{"a": 1}').hexdigest()}
+    hub = ModelFiles(cache=tmp_path / "cache", base_url=remote.as_uri(), files=files)
+    folder = hub.fetch()
+    assert (folder / "config.json").read_text() == '{"a": 1}'
+    (folder / "config.json").write_text("damaged")
+    hub.fetch()  # a damaged file is downloaded again
+    assert (folder / "config.json").read_text() == '{"a": 1}'
+    (remote / "config.json").write_text('{"a": 2}')  # the remote file changed: refuse it
+    (folder / "config.json").unlink()
+    with pytest.raises(ValueError, match="SHA-256"):
+        hub.fetch()
+    assert not (folder / "config.json").exists()

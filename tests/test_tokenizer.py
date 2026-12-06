@@ -1,0 +1,86 @@
+"""Our tokenizer must give exactly the token numbers that Hugging Face's tokenizers give."""
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from smalljson.data import DatasetBuilder, JsonlFile
+from smalljson.tokenizer import ByteLevelBPETokenizer, PieceSplitter
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXTURES = ROOT / "tests" / "fixtures"
+CASES = json.loads((FIXTURES / "tokenizer_cases.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="module")
+def tokenizer():
+    return ByteLevelBPETokenizer.from_file(FIXTURES / "smollm2_tokenizer.json")  # the file's settings: digits split
+
+
+@pytest.fixture(scope="module")
+def tokenizer_like_transformers():
+    return ByteLevelBPETokenizer.from_file(FIXTURES / "smollm2_tokenizer.json", split_digits=False)
+
+
+def all_messages():
+    files = DatasetBuilder(20261206).make_files()  # the same bytes as data/ (see test_data.py)
+    messages = [e.message for name in ("train", "test_same", "test_new") for e in files[name]]
+    return messages + [m for name in ("gemini_train", "gemini_test")
+                       for m in JsonlFile(ROOT / "gemini" / f"{name}.jsonl").messages()]
+
+
+def ids_hash(token_lists):
+    return hashlib.sha256(json.dumps(token_lists).encode()).hexdigest()
+
+
+def test_tricky_texts_match_the_tokenizers_library(tokenizer):
+    for case in CASES["tricky"]:
+        assert tokenizer.encode(case["text"]) == case["raw_ids"], case["text"]
+        assert tokenizer.decode(case["raw_ids"]) == case["raw_decoded"], case["text"]
+
+
+def test_tricky_texts_match_transformers_without_the_digit_step(tokenizer_like_transformers):
+    for case in CASES["tricky"]:
+        assert tokenizer_like_transformers.encode(case["text"]) == case["ids"], case["text"]
+        assert tokenizer_like_transformers.decode(case["ids"]) == case["decoded"], case["text"]
+
+
+def test_full_prompts_with_special_tokens(tokenizer, tokenizer_like_transformers):
+    for case in CASES["prompts"]:
+        assert tokenizer.encode(case["text"]) == case["raw_ids"]
+        assert tokenizer_like_transformers.encode(case["text"]) == case["ids"]
+
+
+def test_all_4000_messages_both_ways(tokenizer, tokenizer_like_transformers):
+    """On this project's messages the digit step changes nothing, so both ways give the recorded numbers."""
+    messages = all_messages()
+    assert len(messages) == CASES["messages"]["count"] and CASES["messages"]["raw_same_as_auto"]
+    for each in (tokenizer, tokenizer_like_transformers):
+        token_lists = [each.encode(m) for m in messages]
+        assert sum(map(len, token_lists)) == CASES["messages"]["tokens"]
+        assert ids_hash(token_lists) == CASES["messages"]["sha256_of_ids"]
+
+
+def test_the_check_can_fail():
+    """A tokenizer with one merge rule removed must fail the message check: the test above has teeth."""
+    spec = json.loads((FIXTURES / "smollm2_tokenizer.json").read_text(encoding="utf-8"))
+    broken = ByteLevelBPETokenizer.from_file(FIXTURES / "smollm2_tokenizer.json")
+    pair = tuple(spec["model"]["merges"][200].split(" "))
+    del broken.ranks[pair]
+    messages = all_messages()
+    assert ids_hash([broken.encode(m) for m in messages]) != CASES["messages"]["sha256_of_ids"]
+
+
+def test_pieces_follow_gpt2_rules():
+    split = PieceSplitter(split_digits=True).split
+    assert split("Please pick up 12 boxes") == ["Please", " pick", " up", " ", "1", "2", " boxes"]
+    assert split("we'll  go\n\nnow") == ["we", "'ll", " ", " go", "\n", "\n", "now"]
+    assert PieceSplitter(split_digits=False).split("at 12:45") == ["at", " 12", ":", "45"]
+
+
+def test_special_tokens_and_round_trip(tokenizer):
+    assert tokenizer.encode("<|im_start|>user\n") == [1, 4093, 198]
+    assert tokenizer.token_id("<|im_end|>") == 2
+    text = "Giao 3 thùng 📦 đến Hà Nội<|im_end|>"
+    assert tokenizer.decode(tokenizer.encode(text)) == text
