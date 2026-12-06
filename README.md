@@ -45,6 +45,24 @@ python3 -m venv .venv && .venv/bin/pip install torch transformers
 `--train-layers N` trains only the top N of the model's 30 blocks: each step is faster, so more
 examples fit in the same time.
 
+## Three kinds of model: dense, looped, mixture-of-experts
+
+`train.py --arch` picks how the pretrained model is arranged before training (`architectures.py`):
+
+| `--arch` | What it does | At the start of training |
+|---|---|---|
+| `dense` (default) | the model as it comes: 30 different layers, each used once | the pretrained model |
+| `loop` | keeps every second layer (15 of 30) and runs that stack twice | same depth, half the layer weights; it has to relearn, because each layer now follows a different one |
+| `moe` | in every second layer, the feed-forward part becomes 4 copies ("experts"); a small router sends each token to 2 of them | exactly the dense model's answers: the 2 chosen copies are equal and their weights add up to 1 |
+
+```bash
+.venv/bin/python train.py --arch loop --out model_loop --steps 110 --minutes 9
+.venv/bin/python train.py --arch moe  --out model_moe  --steps 80  --minutes 9
+```
+
+Each kind runs at a different speed, so measure it first with `--speedtest 6` and set `--steps` so
+training ends before the time limit. `evaluate.py` and `try_model.py` work the same for all three.
+
 ## Download the trained model and test it on your computer
 
 You need Python 3.10 or newer and about 2 GB of free disk space. No GPU is needed.
