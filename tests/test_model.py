@@ -41,8 +41,10 @@ def as_if_trained(model):
 
 
 def test_same_scores_as_hugging_face():
+    """The reference was recorded on an ARM Mac, where the difference is 0.0. Other CPUs round a little
+    differently: on CI's x86 CPU it was up to 1.3e-5. A real mistake is far bigger (see the next test)."""
     got = scores(tiny(), torch.tensor(EXPECTED["input_ids"]))
-    assert (got - torch.tensor(EXPECTED["logits"])).abs().max() < 1e-5
+    assert (got - torch.tensor(EXPECTED["logits"])).abs().max() < 1e-4
 
 
 def test_same_greedy_answer_as_hugging_face():
