@@ -123,7 +123,8 @@ class RotaryEmbedding(nn.Module):
 class KVCache:
     """The keys and values of every token so far. With it, each new token of an answer needs one short step
     through the model, not a run over the whole text again. Each layer keeps its own entry, numbered by its
-    "slot"; slot i is layer i."""
+    "slot"; slot i is layer i. (Why slots and not just layer numbers? A model that runs a layer twice needs two
+    entries for that layer.)"""
 
     def __init__(self):
         self.keys, self.values = {}, {}
@@ -249,10 +250,14 @@ class LeftPaddedBatch:
 
     def first_mask(self):
         """What each token may look at in the first step: True means "may look". Shape (rows, 1, width, width):
-        for each row, one line per token. A token sees the real tokens up to itself. A padding token sees only
-        itself, because a line with nothing to look at would give NaN ("not a number") in the softmax.
+        for each row, one line per token; the 1 is there so the same mask works for every attention head. A token
+        sees the real tokens up to itself. A padding token sees only itself, because a line with nothing to look
+        at would give NaN ("not a number") in the softmax. For one row "pad, A, B":
 
-        One row "pad, A, B":  pad sees [pad]   A sees [A]   B sees [A, B]"""
+                   pad    A      B          <- may look at
+            pad    True   False  False
+            A      False  True   False
+            B      False  True   True"""
         width, device = self.ids.shape[1], self.ids.device
         causal = torch.ones(width, width, dtype=torch.bool, device=device).tril()  # the past, and itself
         itself = torch.eye(width, dtype=torch.bool, device=device)
@@ -260,7 +265,8 @@ class LeftPaddedBatch:
 
     def next_step(self):
         """After one new token per row: it is real, and its position is one past the row's last position.
-        Returns that position and the mask for the step: shape (rows, 1, 1, tokens so far), True = may look."""
+        Returns that position and the mask for the step: shape (rows, 1, 1, tokens so far), True = may look.
+        One line per row: the newest token may look at every real token so far, and at itself."""
         rows, device = self.real.shape[0], self.real.device
         self.real = torch.cat((self.real, torch.ones(rows, 1, dtype=torch.bool, device=device)), dim=1)
         self.positions = self.positions[:, -1:] + 1

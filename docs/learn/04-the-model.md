@@ -44,9 +44,18 @@ flowchart TB
   Information can flow straight through many layers, which makes deep models trainable.
 - **Attention** is the only place where tokens share information.
 - **Feed-forward** works on each token alone. Two weight tables each widen the 576 numbers to 1,536. One of
-  the two results goes through a smooth curve (called SiLU) and then works like a dimmer on the other: the two
-  lists are multiplied number by number. A third table narrows the result back to 576. This is the "SwiGLU"
-  design, and it is why the weight table below counts three tables of 576 × 1,536.
+  the two results goes through SiLU, a smooth curve that keeps big positive numbers about the same and pulls
+  negative numbers close to 0. Then the two lists are multiplied number by number, so the first works like a
+  dimmer on the second: a number near 0 turns its partner almost off. A third table narrows the result back
+  to 576. This is the "SwiGLU" design, and it is why the weight table below counts three tables of 576 × 1,536.
+
+SiLU on a few numbers:
+
+```python
+>>> import torch
+>>> torch.nn.functional.silu(torch.tensor([-3.0, -1.0, 0.0, 1.0, 3.0])).round(decimals=2)
+tensor([-0.1400, -0.2700,  0.0000,  0.7300,  2.8600])
+```
 
 ## Attention, step by step
 
@@ -81,12 +90,23 @@ flowchart LR
   each query and key is turned by an angle that grows with its position. Then how well two tokens match
   depends on how far apart they are.
 
+The "only looks back" rule as a table, for the 4 tokens of "Please pick up boxes". Each row is one token, and
+"yes" marks what it may look at. The yeses form a triangle, which is why this mask is often called triangular:
+
+| token | Please | ␣pick | ␣up | ␣boxes |
+|---|---|---|---|---|
+| Please | yes | no | no | no |
+| ␣pick | yes | yes | no | no |
+| ␣up | yes | yes | yes | no |
+| ␣boxes | yes | yes | yes | yes |
+
 ### Attention with small numbers
 
 Three tokens, each with a key and a value of just 2 numbers. Token 3 compares its query with every key (a "dot
 product": multiply the numbers pair by pair and add them up). Softmax turns the scores into weights that add up
-to 1, and the output is the weighted mix of the values. In PyTorch, `@` does the dot products: `keys @ query`
-matches the query with every key at once, and `weights @ values` mixes the values by the weights.
+to 1, and the output is the weighted mix of the values. In PyTorch, `@` is matrix multiplication; here it does
+one dot product per row, all at once. `keys @ query` matches the query with every key, and `weights @ values`
+mixes the values by the weights.
 
 ```python
 >>> import torch
@@ -99,11 +119,16 @@ tensor([2., 0., 2.])
 >>> weights = torch.softmax(scores, dim=0)
 >>> weights.round(decimals=2)
 tensor([0.4700, 0.0600, 0.4700])
+>>> torch.exp(scores)   # how softmax works: e (about 2.718) to the power of each score ...
+tensor([7.3891, 1.0000, 7.3891])
+>>> (torch.exp(scores) / torch.exp(scores).sum()).round(decimals=2)   # ... divided by their total, 15.78
+tensor([0.4700, 0.0600, 0.4700])
 >>> (weights @ values).round(decimals=1)
 tensor([7., 3.])
 ```
 
-Token 1 and token 3 match the query best, so they give most of the output. Two more details in the real model:
+Token 1 and token 3 match the query best, so they give most of the output. Token 2 still gets 0.06, not 0:
+e to the power 0 is 1, so every token gets a small share. Two more details in the real model:
 each score is first divided by 8 (the square root of the 64 numbers per head), which keeps the scores from
 growing too big; and token 2 would compare its query only with the keys of tokens 1 and 2, never 3
 ("causal").
@@ -160,7 +185,10 @@ So a table from 576 numbers to 1,536 numbers holds 576 × 1,536 weights, and the
 
 ## The shapes of the numbers
 
-PyTorch keeps numbers in tables called tensors. Their shapes, for one message of 7 tokens:
+PyTorch keeps numbers in tables called tensors. Their shapes, for one message of 7 tokens. The first number,
+1, is the batch size: how many messages go through together. For the heads, each token's 576 numbers are cut
+into 9 pieces of 64, and then the order changes from (tokens, heads) to (heads, tokens). So each head gets its
+own table of 7 × 64, and PyTorch runs all 9 heads at once.
 
 | Step | Shape | Meaning |
 |---|---|---|
@@ -178,18 +206,23 @@ PyTorch keeps numbers in tables called tensors. Their shapes, for one message of
 sequenceDiagram
     participant T as text so far
     participant M as model
-    T->>M: the whole prompt (first step only)
+    participant C as cache
+    T->>M: step 1: the whole prompt
+    M->>C: save the keys and values of every prompt token
     M-->>T: best next token, added to the text
-    T->>M: only the newest token
+    T->>M: step 2: only the newest token
+    C-->>M: the saved keys and values
+    M->>C: add the newest token's keys and values
     M-->>T: best next token, added to the text
-    Note over T,M: repeat until the end token (72 tokens at most)
+    Note over T,C: repeat step 2 until the end token (72 tokens at most)
 ```
 
 - **Greedy.** The model always takes the highest score. There is no randomness, so the same model always
   gives the same answers.
 - **The key/value cache.** The keys and values of earlier tokens do not change when a new token arrives.
-  So the model keeps them (`KVCache`) and runs only the newest token through the layers. Without the cache,
-  each new token would mean running the whole text again.
+  So the model saves them (`KVCache`) and runs only the newest token through the layers. The newest token's
+  query is compared with all the saved keys and its own, so the model still sees the whole prompt. Without the
+  cache, each new token would mean running the whole text again.
 
 ## Try it
 

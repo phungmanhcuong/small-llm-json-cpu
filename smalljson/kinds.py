@@ -92,8 +92,9 @@ class LoopedBackbone(Backbone):
     def __init__(self, dense, passes):
         # Backbone.__init__ would build 30 new layers with random weights. We want the trained ones, so this skips
         # it and takes over every part of the dense backbone instead; the weights keep their names.
-        if list(dense.parameters(recurse=False)) or list(dense.buffers(recurse=False)):
-            raise ValueError("a Backbone must keep all its weights in its child parts")
+        plain = set(vars(dense)) - set(vars(nn.Module()))  # plain attributes, which would not be taken over
+        if plain or list(dense.parameters(recurse=False)) or list(dense.buffers(recurse=False)):
+            raise ValueError("a Backbone must keep everything it has in its child parts")
         nn.Module.__init__(self)
         for name, part in dense.named_children():
             setattr(self, name, part)
@@ -131,7 +132,10 @@ class Looped(ModelKind):
 
 
 class ExpertFeedForward(nn.Module):
-    """`experts` copies of a feed-forward part, and a router that sends each token to `topk` of them."""
+    """`experts` copies of a feed-forward part, and a router that sends each token to `topk` of them.
+
+    Two attributes are set from outside, by the MixtureOfExperts kind, in each training step: `real` before the
+    forward pass (which tokens are real, not padding) and cleared after it; `balance_loss` is read after it."""
 
     def __init__(self, feed_forward, experts, topk):
         super().__init__()
@@ -145,7 +149,9 @@ class ExpertFeedForward(nn.Module):
     def forward(self, x):
         flat = x.reshape(-1, x.shape[-1])
         self.balance_loss = None  # set again below, by a forward pass in training mode
-        if self.real is not None and self.real.numel() == flat.shape[0]:
+        if self.real is not None:
+            if self.real.numel() != flat.shape[0]:
+                raise ValueError("the real-token mask does not fit this batch (was it cleared after training?)")
             out = torch.zeros_like(flat)  # padding goes to no expert: nothing reads it
             out[self.real] = self.route(flat[self.real])
             return out.reshape(x.shape)

@@ -32,9 +32,21 @@ every number is written with the same ten digit tokens, and the tokenizer never 
 
 ### Step 3: bytes as characters
 
-Each piece is turned into bytes (UTF-8). Each of the 256 possible byte values has its own visible character:
-the space byte is shown as `Ġ` and the newline byte as `Ċ`. An "é" is two bytes, so it becomes two
-characters. That is why the tokenizer can handle any text, even emoji, and never meets an unknown character.
+Each piece is turned into bytes (UTF-8), and each byte is written as one visible character. Why not keep the
+bytes as they are? Some bytes are invisible (the space, the newline, control codes), and the merge list of
+step 4 is stored as text. So each of the 256 possible byte values gets its own visible character. Bytes that are
+already visible letters, digits or signs stay themselves; the space byte is shown as `Ġ` and the newline byte
+as `Ċ`. An "é" is two bytes, so it becomes two characters:
+
+```python
+>>> from smalljson.tokenizer import ByteAlphabet
+>>> list("é".encode())   # "é" is two bytes in UTF-8
+[195, 169]
+>>> ByteAlphabet().to_chars("é".encode()), ByteAlphabet().to_chars(" \n".encode())
+('Ã©', 'ĠĊ')
+```
+
+That is why the tokenizer can handle any text, even emoji, and never meets an unknown character.
 
 ### Step 4: BPE merges
 
@@ -91,12 +103,15 @@ The same text is used in two ways:
 ```mermaid
 flowchart LR
     subgraph training ["training: the whole example is given"]
-        P1["prompt<br>(not scored)"] --> A1["answer + end token<br>(scored)"]
+        P1["prompt<br>(not scored: nothing<br>to learn here)"] --> A1["answer + end token<br>(scored: the model<br>learns to write it)"]
     end
     subgraph answering ["answering: only the prompt is given"]
         P2["prompt"] --> A2["the model writes the answer,<br>one token at a time,<br>until it writes the end token"]
     end
 ```
+
+Here "scored" means that training checks the model's guesses there and learns from its mistakes
+([lesson 5](05-training.md) shows how). It is not the test score.
 
 ## A real-world surprise
 

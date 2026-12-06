@@ -40,7 +40,7 @@ class TrainingSettings:
 class StepSchedule:
     """Share of the full learning rate at each step: warm up to 1, then fall in a straight line to 0.1.
     Both schedules take (step, elapsed seconds), so the trainer can call either one the same way; this one
-    ignores the seconds."""
+    ignores the seconds. Steps count from 0 here; the run record counts them from 1."""
 
     def __init__(self, planned, warmup):
         self.planned, self.warm = planned, max(1, warmup)
@@ -55,7 +55,7 @@ class TimeSchedule:
     """Like StepSchedule, but the fall follows the clock: the rate falls with the time since training started and
     reaches 10% at the time limit. Right after warm-up it is a little below the peak (about 0.96 in these runs,
     where warm-up takes about 4% of the time). It gives several kinds of model the same training time without
-    guessing their speed."""
+    guessing their speed. Steps count from 0, as in StepSchedule."""
 
     def __init__(self, limit_seconds, warmup):
         if limit_seconds <= 0:
@@ -123,7 +123,8 @@ class Trainer:
 
     def __init__(self, model, kind, tokenizer, settings):
         if settings.train_layers and kind.name != "dense":
-            raise ValueError("train_layers works with the dense kind only (it would freeze the looped gates)")
+            raise ValueError("train_layers works with the dense kind only: it would freeze the looped gates, or the "
+                             "MoE routers and experts of the lower layers")
         if settings.schedule not in ("steps", "time"):
             raise ValueError(f"unknown schedule {settings.schedule!r}: use \"steps\" or \"time\"")
         if settings.minutes <= 0:

@@ -89,6 +89,11 @@ class Evaluator:
 
     def answers(self, messages):
         """What the model writes for each message (the text before its end token)."""
+        return [text for text, _ in self.answers_and_endings(messages)]
+
+    def answers_and_endings(self, messages):
+        """For each message: what the model wrote, and whether it finished by writing the end token (if not, it
+        ran out of room at max_new_tokens)."""
         prompts = [self.tokenizer.encode(self.prompt(message)) for message in messages]
         outputs = []
         for start in range(0, len(prompts), self.batch):
@@ -98,7 +103,8 @@ class Evaluator:
             written = self.model.generate(batch, end_id=self.end_id, pad_id=self.end_id,
                                           max_new_tokens=self.max_new_tokens)
             assert len(written) == len(batch)  # one answer per prompt, so the answers line up with the messages
-            outputs += [self.format.answer_part(self.tokenizer.decode(ids)) for ids in written]
+            outputs += [(self.format.answer_part(self.tokenizer.decode(ids)), bool(ids) and ids[-1] == self.end_id)
+                        for ids in written]
         return outputs
 
     @staticmethod
@@ -111,10 +117,10 @@ class Evaluator:
         """Answers the messages of a test file, saves predictions_<name>.jsonl, and returns the scores."""
         examples = JsonlFile(path).examples()[:limit or None]
         started = time.monotonic()
-        outputs = self.answers([e.message for e in examples])
-        result = self.scorer.score([e.answer.to_dict() for e in examples], outputs)
+        outputs = self.answers_and_endings([e.message for e in examples])
+        result = self.scorer.score([e.answer.to_dict() for e in examples], [text for text, _ in outputs])
         result["seconds"] = round(time.monotonic() - started, 1)
         JsonlFile(Path(out_folder) / f"predictions_{self.output_name(path, limit)}.jsonl").write_rows(
-            {"message": e.message, "answer": e.answer.to_dict(), "output": output}
-            for e, output in zip(examples, outputs))
+            {"message": e.message, "answer": e.answer.to_dict(), "output": output, "finished": finished}
+            for e, (output, finished) in zip(examples, outputs))
         return result

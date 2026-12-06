@@ -25,7 +25,7 @@ class ModelFiles:
         root = cache or os.environ.get("SMALLJSON_CACHE") or Path.home() / ".cache" / "smalljson"
         self.folder = Path(root) / f"SmolLM2-135M-Instruct-{REVISION[:7]}"
         self.base_url = (base_url or f"https://huggingface.co/{BASE_MODEL}/resolve/{REVISION}").rstrip("/")
-        self.files = files or SHA256
+        self.files = SHA256 if files is None else files
 
     def fetch(self):
         """Downloads every missing or damaged file, checks all of them, and returns the folder."""

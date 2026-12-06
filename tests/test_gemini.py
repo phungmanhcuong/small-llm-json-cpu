@@ -209,3 +209,27 @@ def test_checker_cases_from_the_fourth_review():
 
 def test_reply_ids_may_have_four_digits():
     assert GeminiReplies.LINE.match("g1_1000\tPick up 3 boxes").group(1) == "g1_1000"
+
+
+def test_checker_cases_from_the_fifth_review():
+    """Round 5 of the Gemini review: each case got the wrong verdict before."""
+    def answer(action, quantity, time, item="box"):
+        return Answer(action, item, quantity, "today", time, "Pine Road", False)
+    unclear = [  # must be dropped
+        ("At 09:15 please collect boxes from Pine Road today.", answer("pickup", 15, "09:15")),  # 15 is the minutes
+        ("Please arrange a parcel pickup for 5 parcels at Pine Road today at 14:00.", answer("pickup", 1, "14:00", "parcel")),
+        ("Deliver 5 boxes or 8 boxes to Pine Road today at 14:00.", answer("delivery", 5, "14:00")),
+        ("Please pick up and deliver 3 boxes at Pine Road today at 14:00.", answer("pickup", 3, "14:00")),
+        ("Good evening. Please deliver 2 boxes to Pine Road today at 9:00.", answer("delivery", 2, "09:00")),
+    ]
+    clear = [  # must be kept
+        ("Please bring 3 boxes to the back door at Pine Road today at 14:00.", answer("delivery", 3, "14:00")),
+        ("Please deliver 3 boxes to Pine Road today at 14:00, we don't need them right away.",
+         answer("delivery", 3, "14:00")),
+        ("Pick up 5 amazing boxes from Pine Road today at 14:00.", answer("pickup", 5, "14:00")),
+        ("Deliver 2 boxes to Pine Road today at 08:30 am.", answer("delivery", 2, "08:30")),
+        ("Good morning. Please deliver 2 boxes to Pine Road today at 12:00.", answer("delivery", 2, "12:00")),
+        ("Please send a driver to collect 8 boxes from Pine Road today at 14:00.", answer("pickup", 8, "14:00")),
+    ]
+    assert all(CHECKER.problems(message, a) for message, a in unclear)
+    assert [CHECKER.problems(message, a) for message, a in clear] == [[]] * len(clear)

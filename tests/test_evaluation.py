@@ -87,3 +87,17 @@ def test_a_field_written_twice_or_nan_is_not_valid_json():
     twice = text(RIGHT)[:-1] + ',"action":"cancel"}'
     assert SCORER.parse(twice) is None
     assert SCORER.parse(text({**RIGHT, "quantity": 1}).replace("1", "NaN", 1)) is None
+
+
+def test_saved_answers_say_whether_the_model_finished(tmp_path):
+    model = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=2,
+                                      num_attention_heads=4, num_key_value_heads=2, head_dim=8)).eval()
+    tokenizer = ByteLevelBPETokenizer.from_file(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json")
+    evaluator = Evaluator(model, tokenizer, batch=2, max_new_tokens=2)
+    end = evaluator.end_id  # in each batch of 2, the first answer ends with the end token; the second runs out of room
+    model.generate = lambda prompts, **_: [[90, end] if i % 2 == 0 else [90, 91] for i in range(len(prompts))]
+    tests = tmp_path / "test_tiny.jsonl"
+    JsonlFile(tests).write(DatasetBuilder(3).make_files(train=4, train_only=True)["train"])
+    evaluator.test_file(tests, tmp_path)
+    saved = JsonlFile(tmp_path / "predictions_test_tiny.jsonl").rows()
+    assert [row["finished"] for row in saved] == [True, False, True, False]

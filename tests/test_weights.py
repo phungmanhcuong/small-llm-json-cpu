@@ -134,3 +134,22 @@ def test_header_and_leftover_rules_and_a_failed_write(tmp_path, monkeypatch):
     with pytest.raises(ZeroDivisionError):
         SafetensorsFile(tmp_path / "new.safetensors").write({"w": torch.ones(2)})
     assert [p.name for p in tmp_path.iterdir()] == ["w.safetensors"]  # no half file, no leftover temporary file
+
+
+def test_a_failed_rename_leaves_no_temporary_file(tmp_path):
+    folder = tmp_path / "taken"
+    folder.mkdir()  # a folder already has the file's name, so the last step, the rename, fails
+    with pytest.raises(OSError):
+        SafetensorsFile(folder).write({"w": torch.zeros(2)})
+    assert [path.name for path in tmp_path.iterdir()] == ["taken"]
+
+
+def test_metadata_is_text_and_no_tensor_is_called_metadata(tmp_path):
+    with pytest.raises(ValueError, match="text to text"):
+        SafetensorsFile(tmp_path / "a.safetensors").write({"w": torch.zeros(2)}, metadata={"step": 100})
+    with pytest.raises(ValueError, match="__metadata__"):
+        SafetensorsFile(tmp_path / "b.safetensors").write({"__metadata__": torch.zeros(2)})
+
+
+def test_an_empty_file_list_downloads_nothing():
+    assert ModelFiles(files={}).files == {}

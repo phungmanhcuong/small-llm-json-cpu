@@ -52,7 +52,8 @@ class PieceSplitter:
 
         1. 's 't 're 've 'm 'll 'd        (lower case only)
         2. an optional space, then letters
-        3. an optional space, then numbers
+        3. an optional space, then numbers (with split_digits, the digits were cut apart before these rules run,
+           so a space before a digit stays a piece of its own: "at 12" -> "at", " ", "1", "2")
         4. an optional space, then other symbols (punctuation, emoji, ...)
         5. a run of white space; if a word follows, its last space is left to go in front of that word
 
@@ -163,6 +164,7 @@ class ByteLevelBPETokenizer:
         flags = ("lstrip", "rstrip", "single_word", "normalized")
         if any(token.get(flag) for token in spec["added_tokens"] for flag in flags):
             raise ValueError(f"{path}: special tokens with {', '.join(flags)} are not supported")
+        # Every added token is matched whole, as in Hugging Face. SmolLM2's 17 are all marked "special".
         special = {token["content"]: token["id"] for token in spec["added_tokens"]}
         if split_digits is None:
             split_digits = names[0] == "Digits"
@@ -189,7 +191,8 @@ class ByteLevelBPETokenizer:
         return self.cache[piece]
 
     def merge_steps(self, piece):
-        """Every stage of step 4 for one piece, from single byte characters to the final tokens."""
+        """Every stage of step 4 for one piece, from single byte characters to the final tokens. Only the last
+        stage is needed to tokenize; the others are kept so you can watch BPE work (see lesson 3)."""
         parts = list(self.alphabet.to_chars(piece.encode("utf-8")))  # step 3
         stages = [parts]
         while len(parts) > 1:  # step 4: join the best pair everywhere it appears, then look again

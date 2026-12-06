@@ -42,7 +42,20 @@ checker accepts "an envelope".
 | `test_new.jsonl` | 8 sentence patterns and 6 place names that never appear in training | did it learn the job, or only memorise patterns and names? |
 | `gemini_test.jsonl` | messages written by Gemini, in its own words | how does it do on wording that no code template made? |
 
-Each file has 200 messages, and no test message appears in the training data.
+Each file has 200 messages, and no test message appears in the training data. The first message of each file
+shows the difference:
+
+```python
+>>> from smalljson.data import JsonlFile
+>>> for name in ("data/test_same.jsonl", "data/test_new.jsonl", "gemini/gemini_test.jsonl"):
+...     print(JsonlFile(name).examples()[0].message)
+Could you take back thirteen envelopes to Bay Road at half past 7 in the evening on Monday?
+Good morning. Could somebody please cancel the pickup of 20 pallets at Pebble Wharf, ideally later today at 14:30? Thanks!
+Hi, please deliver 11 boxes to Ash Grove on Saturday at 7:15 pm. Thanks.
+```
+
+The first sounds like the training messages. The second uses a sentence pattern ("Could somebody please ...")
+and a place (Pebble Wharf) that training never shows. The third is Gemini's own wording.
 
 ## Messages from another AI, checked by code
 

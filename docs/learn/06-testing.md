@@ -48,7 +48,8 @@ test files right.
 
 ## Reading the mistakes
 
-Every answer is saved in `predictions_*.jsonl`, next to the right answer. Reading the mistakes teaches more
+Every answer is saved in `predictions_*.jsonl`, next to the right answer. (Since version 0.2, each saved
+answer also says if the model `finished`: true if it wrote its end token, false if it ran out of room first.) Reading the mistakes teaches more
 than the score. Here is one from the first trained model (`r1`) on new wording:
 
 ```python

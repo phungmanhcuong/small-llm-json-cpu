@@ -67,16 +67,24 @@ class SafetensorsFile:
                 tensors[name] = torch.empty(info["shape"], dtype=dtype)
             else:  # a view into `data`, not a copy: writing to the tensor would change `data`
                 tensors[name] = torch.frombuffer(data, dtype=dtype, count=count, offset=begin).reshape(info["shape"])
-        edges = [edge for span in sorted(spans) for edge in span] or [0, 0]  # no tensors: no data either
-        if edges[0] != 0 or edges[-1] != len(data) or edges[1:-1:2] != edges[2::2]:
+        cursor = 0  # walk through the tensors in file order: each must start exactly where the last one ended
+        for begin, end in sorted(spans):
+            if begin != cursor:
+                raise ValueError(f"{self.path}: the tensors overlap, leave gaps, or do not fill the file")
+            cursor = end
+        if cursor != len(data):
             raise ValueError(f"{self.path}: the tensors overlap, leave gaps, or do not fill the file")
         return tensors
 
     def write(self, tensors, metadata=None):
         """Bigger number types first, so every tensor starts at a multiple of its own size (aligned reads). The file
-        is written under a temporary name and then renamed, so a failed write never leaves half a file."""
+        is written under a temporary name and then renamed, so a failed write never leaves half a file.
+        metadata: notes saved with the weights; the format allows only text, both as keys and as values."""
+        metadata = {"format": "pt"} if metadata is None else metadata
+        if "__metadata__" in tensors or not all(isinstance(v, str) for kv in metadata.items() for v in kv):
+            raise ValueError("no tensor may be called __metadata__, and metadata must map text to text")
         items = sorted(tensors.items(), key=lambda item: (-item[1].element_size(), item[0]))
-        header, offset = {"__metadata__": {"format": "pt"} if metadata is None else metadata}, 0
+        header, offset = {"__metadata__": metadata}, 0
         for name, tensor in items:
             size = tensor.numel() * tensor.element_size()
             header[name] = {"dtype": NAMES[tensor.dtype], "shape": list(tensor.shape),
@@ -86,15 +94,17 @@ class SafetensorsFile:
         text += b" " * (-len(text) % 8)  # pad the header, so the data starts at a multiple of 8
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=self.path.parent, prefix=f".{self.path.name}.", delete=False) as stream:
-            try:
-                stream.write(struct.pack("<Q", len(text)) + text)
+            part = Path(stream.name)
+        try:
+            with open(part, "wb") as out:
+                out.write(struct.pack("<Q", len(text)) + text)
                 for _, tensor in items:
-                    # The raw bytes are read straight from memory, so the tensor must be on the CPU and in one
-                    # block: a slice or a transposed tensor can be spread out (contiguous() makes one block).
+                    # The raw bytes are read straight from memory: data_ptr() is the address of the tensor's
+                    # first byte. So the tensor must be on the CPU and in one block (a slice or a transposed
+                    # tensor can be spread out; contiguous() makes one block). This needs no NumPy, which this
+                    # project does not use and which has no bfloat16 type anyway.
                     tensor = tensor.detach().cpu().contiguous()
-                    # (Without NumPy, which this project does not use and which has no bfloat16 type anyway.)
-                    stream.write(ctypes.string_at(tensor.data_ptr(), tensor.numel() * tensor.element_size()))
-            except BaseException:
-                Path(stream.name).unlink(missing_ok=True)
-                raise
-        Path(stream.name).replace(self.path)
+                    out.write(ctypes.string_at(tensor.data_ptr(), tensor.numel() * tensor.element_size()))
+            part.replace(self.path)
+        finally:
+            part.unlink(missing_ok=True)

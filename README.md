@@ -123,6 +123,8 @@ The share of test messages where the whole JSON answer is exactly right, 200 mes
   ([`runs/environment.txt`](runs/environment.txt)).
 - "Training time" is the training loop, by the script's own clock. Loading and saving the model take a few
   seconds more.
+- "Examples seen" is how many training examples a run used: 8 per step, for as many steps as fit in its time.
+  So r1 used 880<!--r1/examples--> of its 3,000 examples, each one once.
 - Each run was done once, so differences of a few points can be chance.
 - The evidence for each run is in `runs/<run>/`: `run.json` (the settings, and the loss and time of every
   step), `predictions_*.jsonl` (every answer the model gave) and `summary_strict.json` (the scores).

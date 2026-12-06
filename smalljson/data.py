@@ -136,6 +136,8 @@ class MessageWriter:
     def write(self, rng, answer, quarter_to=False):
         book = self.book
         times = book.time_phrases(answer.hour, answer.minute)
+        if quarter_to and not any(t.startswith("quarter to") for t in times):
+            raise ValueError(f"{answer.time} cannot be said as \"quarter to ...\"")
         words = {
             "act": rng.choice(book.verbs(answer.action)),
             "qty": rng.choice(book.quantity_phrases(answer.quantity)),

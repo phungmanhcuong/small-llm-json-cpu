@@ -1,13 +1,16 @@
 """The data maker must write right answers, the same bytes every time, and keep the test files apart."""
 import hashlib
 import json
+import random
 import subprocess
 import sys
 from pathlib import Path
 
-from smalljson.data import NEW_PLACES, TRAIN_PLACES, DatasetBuilder, JsonlFile
+import pytest
+
+from smalljson.data import NEW_PLACES, TRAIN_PATTERNS, TRAIN_PLACES, DatasetBuilder, JsonlFile, MessageWriter
 from smalljson.phrasing import Phrasebook
-from smalljson.task import FIELDS
+from smalljson.task import FIELDS, Answer
 
 ROOT = Path(__file__).resolve().parent.parent
 BOOK = Phrasebook()
@@ -87,3 +90,9 @@ def test_command_line(tmp_path):
                              capture_output=True, text=True, cwd=ROOT, check=False)
     assert refused.returncode != 0 and "--avoid" in refused.stderr
     assert json.loads((tmp_path / "train.jsonl").read_text().splitlines()[0])["answer"]
+
+
+def test_quarter_to_needs_a_time_that_can_be_said_that_way():
+    answer = Answer("pickup", "box", 3, "Monday", "14:00", "Mill Lane", False)
+    with pytest.raises(ValueError, match="quarter to"):
+        MessageWriter(TRAIN_PATTERNS).write(random.Random(0), answer, quarter_to=True)

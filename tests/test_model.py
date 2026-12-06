@@ -252,3 +252,17 @@ def test_a_config_with_only_its_sizes_gets_llama_defaults(tmp_path):
     (tmp_path / "config.json").write_text(json.dumps({"rope_scaling": {"rope_type": None, "type": "default"}}))
     config = ModelConfig.from_file(tmp_path / "config.json")
     assert (config.vocab_size, config.hidden_size, config.num_hidden_layers, config.head_dim) == (32000, 4096, 32, 128)
+
+
+def test_a_real_token_mask_that_does_not_fit_is_refused():
+    moe = tiny(KINDS[2])
+    MixtureOfExperts().mark_real_tokens(moe, torch.ones(2, 5, dtype=torch.bool))  # 10 tokens; the prompt has 24
+    with pytest.raises(ValueError, match="does not fit"):
+        scores(moe)
+
+
+def test_the_looped_kind_refuses_a_backbone_with_a_plain_attribute():
+    model = tiny()
+    model.model.note = "would be lost"  # a plain attribute, not a child part
+    with pytest.raises(ValueError, match="child parts"):
+        ModelKind.from_dict(KINDS[1]).apply(model)
