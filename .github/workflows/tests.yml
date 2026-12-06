@@ -35,5 +35,5 @@ jobs:
           distribution: corretto
           java-version: "17"
           cache: maven
-      - name: Java tests (no Python needed)
-        run: mvn -B -q -f java/pom.xml test
+      - name: Java tests, then the runnable jar (no Python needed)
+        run: mvn -B -q -f java/pom.xml package

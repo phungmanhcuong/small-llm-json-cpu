@@ -1,0 +1,446 @@
+package smalljson.training;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
+import smalljson.Repo;
+import smalljson.architectures.common.Blocks.Block;
+import smalljson.architectures.common.LanguageModel;
+import smalljson.architectures.common.ModelConfig;
+import smalljson.architectures.common.ModelKind;
+import smalljson.architectures.dense.Dense;
+import smalljson.architectures.looped.Looped;
+import smalljson.architectures.moe.MixtureOfExperts;
+import smalljson.checkpoint.Checkpoint;
+import smalljson.data.DatasetBuilder;
+import smalljson.layers.Init;
+import smalljson.layers.Module;
+import smalljson.layers.Parameter;
+import smalljson.math.Tensor;
+import smalljson.math.random.PythonRandom;
+import smalljson.task.Example;
+import smalljson.task.PromptFormat;
+import smalljson.tokenizer.ByteLevelBpeTokenizer;
+import smalljson.weights.SafetensorsFile;
+import smalljson.weights.StoredTensor;
+
+/**
+ * Training (Python: tests/test_training.py), checked on a small random model with the real tokenizer, and against
+ * the numbers PyTorch gave for the tiny model (tests/fixtures/torch_reference).
+ */
+public class TrainingTest {
+    static final ByteLevelBpeTokenizer TOKENIZER =
+        ByteLevelBpeTokenizer.fromFile(Repo.path("tests/fixtures/smollm2_tokenizer.json"), null);
+    static final List<Example> EXAMPLES = new DatasetBuilder(1).makeFiles(24, 200, 0, 0, true).get("train");
+
+    public static LanguageModel smallModel(ModelKind kind) {
+        Init.seed(0);
+        ModelConfig config = new ModelConfig();
+        config.hiddenSize = 32;
+        config.intermediateSize = 64;
+        config.numHiddenLayers = 4;
+        config.numAttentionHeads = 4;
+        config.numKeyValueHeads = 2;
+        config.headDim = 8;
+        LanguageModel model = new LanguageModel(config);
+        if (kind != null) {
+            kind.apply(model);
+        }
+        return model;
+    }
+
+    public static Batcher.Batch aBatch(int size) {
+        return new Batcher(EXAMPLES, TOKENIZER, size, new PythonRandom(0)).encode(EXAMPLES.subList(0, size));
+    }
+
+    static TrainingSettings settings(Integer steps, int batch, double lr, int warmup) {
+        TrainingSettings settings = new TrainingSettings();
+        settings.steps = steps;
+        settings.batch = batch;
+        settings.lr = lr;
+        settings.warmup = warmup;
+        return settings;
+    }
+
+    @Test
+    void labelsScoreOnlyTheAnswer() {
+        Batcher.Batch batch = aBatch(3);
+        int end = TOKENIZER.tokenId(PromptFormat.END);
+        for (int row = 0; row < 3; row++) {
+            List<Integer> scored = new ArrayList<>();
+            for (int label : batch.labels()[row]) {
+                if (label != Batcher.NOT_SCORED) {
+                    scored.add(label);
+                }
+            }
+            Example example = EXAMPLES.get(row);
+            assertEquals(example.answer().toJson() + PromptFormat.END, TOKENIZER.decode(scored));
+            int length = 0;
+            for (boolean real : batch.real()[row]) {
+                length += real ? 1 : 0;
+            }
+            int prompt = TOKENIZER.encode(new PromptFormat().prompt(example.message())).size();
+            for (int t = 0; t < batch.ids()[row].length; t++) {
+                if (t < prompt || t >= length) {
+                    assertEquals(Batcher.NOT_SCORED, batch.labels()[row][t]);
+                }
+                if (t >= length) {
+                    assertEquals(end, batch.ids()[row][t]);  // padding after the text
+                }
+            }
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theBatchesAreThePythonBatches() {  // the same examples, in the same order, as the same token numbers
+        Map<String, Object> recorded = (Map<String, Object>) Repo.json("tests/fixtures/java/batches.json");
+        var batches = new Batcher(EXAMPLES, TOKENIZER, 4, new PythonRandom(0)).iterator();
+        List<Example> byMessage = EXAMPLES;
+        for (Object one : (List<Object>) recorded.get("batches")) {
+            Batcher.Batch batch = batches.next();
+            List<Object> messages = (List<Object>) one;
+            Batcher.Batch want = new Batcher(EXAMPLES, TOKENIZER, 4, new PythonRandom(0)).encode(
+                messages.stream().map(m -> byMessage.stream().filter(e -> e.message().equals(m)).findFirst()
+                    .orElseThrow()).collect(java.util.stream.Collectors.toList()));
+            assertTrue(java.util.Arrays.deepEquals(want.ids(), batch.ids()), "the batch's examples differ");
+        }
+        Map<String, Object> first = (Map<String, Object>) recorded.get("first");
+        Batcher.Batch batch = new Batcher(EXAMPLES, TOKENIZER, 4, new PythonRandom(0)).iterator().next();
+        assertTrue(java.util.Arrays.deepEquals(ints(first.get("ids")), batch.ids()));
+        assertTrue(java.util.Arrays.deepEquals(ints(first.get("labels")), batch.labels()));
+        assertTrue(java.util.Arrays.deepEquals(flags(first.get("real")), batch.real()));
+    }
+
+    @Test
+    void paddingAfterTheTextChangesNothing() {  // why training needs no padding mask
+        LanguageModel model = smallModel(null);
+        Batcher.Batch batch = aBatch(3);
+        try (var off = Tensor.noGrad()) {
+            float[] together = model.hiddenStates(batch.ids()).data;
+            int width = batch.ids()[0].length;
+            for (int row = 0; row < 3; row++) {
+                int length = 0;
+                for (boolean real : batch.real()[row]) {
+                    length += real ? 1 : 0;
+                }
+                float[] alone = model.hiddenStates(new int[][] {java.util.Arrays.copyOf(batch.ids()[row], length)}).data;
+                for (int i = 0; i < length * 32; i++) {
+                    assertEquals(together[row * width * 32 + i], alone[i], 1e-5);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theAnswerLossIsCrossEntropyOnTheAnswerTokens() {
+        LanguageModel model = smallModel(null);
+        Batcher.Batch batch = aBatch(3);
+        Trainer trainer = new Trainer(model, new Dense(), TOKENIZER, new TrainingSettings());
+        try (var off = Tensor.noGrad()) {
+            float[] logits = model.forward(batch.ids()).data;
+            int width = batch.ids()[0].length;
+            int vocabulary = model.config().vocabSize;
+            double total = 0;
+            int count = 0;
+            for (int b = 0; b < 3; b++) {
+                for (int t = 0; t + 1 < width; t++) {
+                    int target = batch.labels()[b][t + 1];
+                    if (target == Batcher.NOT_SCORED) {
+                        continue;
+                    }
+                    int at = (b * width + t) * vocabulary;
+                    double biggest = Double.NEGATIVE_INFINITY;
+                    for (int v = 0; v < vocabulary; v++) {
+                        biggest = Math.max(biggest, logits[at + v]);
+                    }
+                    double sum = 0;
+                    for (int v = 0; v < vocabulary; v++) {
+                        sum += Math.exp(logits[at + v] - biggest);
+                    }
+                    total -= logits[at + target] - biggest - Math.log(sum);  // minus the log-probability of the answer
+                    count++;
+                }
+            }
+            Trainer.Losses losses = trainer.losses(batch);
+            assertEquals(total / count, losses.answer().item(), 1e-5);
+            assertEquals(0f, losses.extra().item());  // the dense kind has no extra loss
+        }
+    }
+
+    @Test
+    void theLearningRateSchedules() {
+        Schedule steps = new Schedule.Steps(60, 5);
+        for (int step = 0; step < 5; step++) {
+            assertEquals((step + 1) / 5.0, steps.scale(step, 0));
+        }
+        assertTrue(steps.scale(5, 0) < 1.0);  // the peak is not repeated
+        assertEquals(0.1, steps.scale(59, 0), 1e-9);  // ends at exactly 10%
+        assertEquals(1.0, new Schedule.Steps(10, 0).scale(0, 0));  // no warm-up: no division by zero
+        assertEquals(0.1, new Schedule.Steps(10, 5).scale(12, 0));  // never below 10%
+        Schedule clock = new Schedule.Time(600, 5);
+        assertEquals(0.2, clock.scale(0, 0));
+        assertEquals(1.0, clock.scale(5, 0));
+        assertEquals(0.55, clock.scale(50, 300), 1e-9);  // halfway through the time: 55%
+        assertEquals(0.1, clock.scale(99, 600), 1e-9);
+        assertEquals(0.1, clock.scale(99, 1200));
+        assertThrows(IllegalArgumentException.class, () -> new Schedule.Time(0, 5));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aShortRunLearns() {
+        for (ModelKind kind : List.of(new Dense(), new Looped(), new MixtureOfExperts())) {
+            LanguageModel model = smallModel(kind);
+            Trainer trainer = new Trainer(model, kind, TOKENIZER, settings(8, 4, 3e-3, 1));
+            Map<String, Object> run = trainer.train(EXAMPLES, 0);
+            List<Map<String, Object>> log = (List<Map<String, Object>>) run.get("log");
+            assertEquals(8, run.get("steps_done"), kind.name());
+            assertEquals(32, run.get("examples_seen"));
+            assertEquals(kind.name(), ((Map<String, Object>) run.get("arch")).get("arch"));
+            assertTrue((Double) log.get(7).get("loss") < (Double) log.get(0).get("loss"), kind.name());
+            assertFalse(model.isTraining());  // back in test mode after training
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void trainingGivesWhatPytorchGave() {
+        Map<String, Object> reference = (Map<String, Object>) Repo.json("tests/fixtures/torch_reference/reference.json");
+        Map<String, Object> batchJson = (Map<String, Object>) reference.get("batch");
+        Batcher.Batch batch = new Batcher.Batch(ints(batchJson.get("ids")), ints(batchJson.get("labels")),
+                                                flags(batchJson.get("real")));
+        for (ModelKind kind : List.of(new Dense(), new Looped(), new MixtureOfExperts())) {
+            String name = kind.name();
+            Map<String, Object> recorded = (Map<String, Object>) ((Map<String, Object>) reference.get("kinds")).get(name);
+            LanguageModel model = new Checkpoint(Repo.path("tests/fixtures/tiny_llama")).load().model();
+            kind.apply(model);
+            if (!name.equals("dense")) {  // the gates (0.5) and the routers' random start weights that PyTorch used
+                model.loadStateDict(floats("tests/fixtures/torch_reference/" + name + "_start.safetensors"));
+            }
+            TrainingSettings settings = settings(null, 8, (Double) reference.get("learning_rate"), 1);
+            settings.balanceWeight = (Double) reference.get("balance_weight");
+            Trainer trainer = new Trainer(model, kind, null, settings);
+            model.train(true);
+            Trainer.Losses losses = trainer.losses(batch);
+            losses.answer().add(losses.extra().mul((float) settings.balanceWeight)).backward();
+            double answer = (Double) recorded.get("answer_loss");
+            double balance = ((Number) recorded.get("balance_loss")).doubleValue();
+            assertEquals(answer, losses.answer().item(), 1e-5 * Math.abs(answer), name + ": the answer loss");
+            assertEquals(balance, losses.extra().item(), 1e-5 * Math.abs(balance) + 1e-7, name + ": the balance loss");
+            // every gradient within 2e-4 of its table's largest number (both are rounded 32-bit results)
+            Map<String, Tensor> expected = floats("tests/fixtures/torch_reference/" + name + "_grads.safetensors");
+            List<Map.Entry<String, Parameter>> named = model.namedParameters();
+            assertEquals(expected.keySet(), named.stream().map(Map.Entry::getKey).collect(java.util.stream.Collectors.toSet()));
+            for (Map.Entry<String, Parameter> weight : named) {
+                float[] want = expected.get(weight.getKey()).data;
+                float[] got = weight.getValue().grad;
+                double largest = 0;
+                double gap = 0;
+                for (int i = 0; i < want.length; i++) {
+                    largest = Math.max(largest, Math.abs(want[i]));
+                    gap = Math.max(gap, Math.abs(got[i] - want[i]));
+                }
+                assertTrue(gap <= 2e-4 * largest + 1e-9, name + ": gradient of " + weight.getKey() + " off by " + gap);
+            }
+            for (Parameter weight : model.parameters()) {
+                weight.grad = null;
+            }
+            List<Object> stepLosses = (List<Object>) recorded.get("step_losses");
+            for (int step = 0; step < 2; step++) {
+                double want = (Double) stepLosses.get(step);
+                assertEquals(want, trainer.trainStep(batch, settings.lr), 1e-3 * Math.abs(want), name + ": step loss");
+            }
+            // the weights after two steps: at least 99% within 1e-4, and none off by more than one step (0.01)
+            Map<String, Tensor> after = floats("tests/fixtures/torch_reference/" + name + "_after_2_steps.safetensors");
+            Map<String, Parameter> state = model.stateDict();
+            long close = 0;
+            long all = 0;
+            double biggest = 0;
+            for (Map.Entry<String, Tensor> weight : after.entrySet()) {
+                float[] want = weight.getValue().data;
+                float[] got = state.get(weight.getKey()).data;
+                for (int i = 0; i < want.length; i++) {
+                    double gap = Math.abs(got[i] - want[i]);
+                    close += gap <= 1e-4 ? 1 : 0;
+                    biggest = Math.max(biggest, gap);
+                    all++;
+                }
+            }
+            assertTrue(close >= 0.99 * all, name + ": only " + close + " of " + all + " weights within 1e-4");
+            assertTrue(biggest <= 0.01, name + ": a weight is off by " + biggest);
+        }
+    }
+
+    private static Map<String, Tensor> floats(String file) {
+        Map<String, Tensor> tensors = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, StoredTensor> stored : new SafetensorsFile(Repo.path(file)).read().entrySet()) {
+            tensors.put(stored.getKey(), new Tensor(stored.getValue().toFloats(), stored.getValue().shape()));
+        }
+        return tensors;
+    }
+
+    private static int[][] ints(Object rows) {
+        List<?> list = (List<?>) rows;
+        int[][] table = new int[list.size()][];
+        for (int r = 0; r < table.length; r++) {
+            table[r] = ((List<?>) list.get(r)).stream().mapToInt(v -> ((Number) v).intValue()).toArray();
+        }
+        return table;
+    }
+
+    private static boolean[][] flags(Object rows) {
+        List<?> list = (List<?>) rows;
+        boolean[][] table = new boolean[list.size()][];
+        for (int r = 0; r < table.length; r++) {
+            List<?> row = (List<?>) list.get(r);
+            table[r] = new boolean[row.size()];
+            for (int i = 0; i < row.size(); i++) {
+                Object value = row.get(i);
+                table[r][i] = value instanceof Boolean ? (Boolean) value : ((Number) value).intValue() != 0;
+            }
+        }
+        return table;
+    }
+
+    @Test
+    void theTimeLimitStopsTraining() {
+        TrainingSettings settings = settings(50, 4, 2e-4, 5);
+        settings.minutes = 1e-5;
+        Map<String, Object> run = new Trainer(smallModel(null), new Dense(), TOKENIZER, settings).train(EXAMPLES, 0);
+        assertEquals(1, run.get("steps_done"));
+        assertTrue(((String) run.get("stop")).startsWith("time limit"));
+    }
+
+    @Test
+    void trainLayersTrainsTheTopLayersAndZeroTrainsEverything() {
+        LanguageModel model = smallModel(null);
+        TrainingSettings two = new TrainingSettings();
+        two.trainLayers = 2;
+        Trainer trainer = new Trainer(model, new Dense(), TOKENIZER, two);
+        Set<Parameter> top = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<Module> parts = new ArrayList<>();
+        for (int i = 2; i < 4; i++) {
+            Block layer = model.backbone().layers().get(i);
+            parts.add(layer);
+        }
+        parts.add(model.backbone().norm());
+        for (Module part : parts) {
+            top.addAll(part.parameters());
+        }
+        Set<Parameter> trained = Collections.newSetFromMap(new IdentityHashMap<>());
+        trained.addAll(trainer.weights());
+        assertEquals(top, trained);
+        assertFalse(model.backbone().embedTokens().weight().requiresGrad());
+        assertEquals(model.parameters().size(), new Trainer(model, new Dense(), TOKENIZER, new TrainingSettings())
+            .weights().size());  // 0 trains every weight again
+        TrainingSettings tooMany = new TrainingSettings();
+        tooMany.trainLayers = 99;
+        assertThrows(IllegalArgumentException.class, () -> new Trainer(model, new Dense(), TOKENIZER, tooMany));
+        IllegalArgumentException wrong = assertThrows(IllegalArgumentException.class,
+            () -> new Trainer(smallModel(new Looped()), new Looped(), TOKENIZER, two));
+        assertTrue(wrong.getMessage().contains("dense"));
+    }
+
+    @Test
+    void impossibleSettingsAreRefused() {
+        assertThrows(IllegalArgumentException.class, () -> new Batcher(EXAMPLES.subList(0, 3), TOKENIZER, 4,
+                                                                       new PythonRandom(0)));
+        List<TrainingSettings> wrong = new ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            wrong.add(new TrainingSettings());
+        }
+        wrong.get(0).minutes = Double.NaN;
+        wrong.get(1).lr = -2e-4;
+        wrong.get(2).warmup = -1;
+        wrong.get(3).balanceWeight = -0.01;
+        wrong.get(4).steps = -5;
+        wrong.get(5).batch = 0;
+        wrong.get(6).lr = Double.POSITIVE_INFINITY;
+        wrong.get(7).balanceWeight = Double.NaN;
+        wrong.get(8).schedule = "clock";
+        for (TrainingSettings settings : wrong) {
+            assertThrows(IllegalArgumentException.class, () -> new Trainer(smallModel(null), new Dense(), TOKENIZER,
+                                                                            settings));
+        }
+        IllegalArgumentException speed = assertThrows(IllegalArgumentException.class,
+            () -> new Trainer(smallModel(null), new Dense(), TOKENIZER, settings(null, 4, 2e-4, 5)).train(EXAMPLES, -1));
+        assertTrue(speed.getMessage().contains("speedtest"));
+        assertThrows(IllegalArgumentException.class, () -> new Looped(1, null));
+        assertThrows(IllegalArgumentException.class, () -> new Looped(2, -2));
+        assertThrows(IllegalArgumentException.class, () -> new MixtureOfExperts(2, 4, 2));
+        assertThrows(IllegalArgumentException.class, () -> new MixtureOfExperts(4, 2, 0));
+        assertThrows(IllegalArgumentException.class, () -> new MixtureOfExperts(1, 1, 2));
+        assertThrows(IllegalArgumentException.class, () -> new MixtureOfExperts(4, 2, 9).apply(smallModel(null)));
+    }
+
+    @Test
+    void aSpeedTestIsRecordedAsOne() {
+        Map<String, Object> run = new Trainer(smallModel(null), new Dense(), TOKENIZER, settings(null, 4, 2e-4, 5))
+            .train(EXAMPLES, 2);
+        assertEquals(2, run.get("steps_planned"));
+        assertEquals("speed test done", run.get("stop"));
+        TrainingSettings clock = new TrainingSettings();
+        clock.schedule = "time";
+        assertTrue(clock.plannedSteps() > 60);
+        assertEquals(60, new TrainingSettings().plannedSteps());
+    }
+
+    @Test
+    void oldGradientsDoNotChangeTheFirstStep() {
+        float[][] after = new float[2][];
+        for (int stale = 0; stale < 2; stale++) {
+            LanguageModel model = smallModel(null);
+            if (stale == 1) {
+                for (Parameter weight : model.parameters()) {
+                    weight.grad = new float[weight.size()];
+                    java.util.Arrays.fill(weight.grad, 100f);
+                }
+            }
+            new Trainer(model, new Dense(), TOKENIZER, settings(1, 4, 2e-4, 5)).train(EXAMPLES, 0);
+            after[stale] = model.backbone().layers().get(0).parameters().get(0).data.clone();
+        }
+        assertTrue(java.util.Arrays.equals(after[0], after[1]));
+    }
+
+    @Test
+    void theBalanceLossIsMadeOnlyInTrainingAndCountedOnce() {
+        LanguageModel model = smallModel(new MixtureOfExperts());
+        Batcher.Batch batch = aBatch(3);
+        model.eval();
+        assertEquals(0f, new MixtureOfExperts().trainingPass(model, batch.ids(), batch.real()).extraLoss().item());
+        new Trainer(model, new MixtureOfExperts(), TOKENIZER, new TrainingSettings()).trainStep(batch, 2e-4);
+        assertTrue(model.isTraining());  // one training step switches training mode on
+        assertTrue(new MixtureOfExperts().trainingPass(model, batch.ids(), batch.real()).extraLoss().item() > 0);
+    }
+
+    @Test
+    void trainingEndsInTestModeEvenAfterAnError() {
+        ModelKind failing = new ModelKind() {
+            @Override
+            public String name() {
+                return "dense";
+            }
+
+            @Override
+            public Pass trainingPass(LanguageModel model, int[][] ids, boolean[][] real) {
+                throw new ArithmeticException("a step that fails");
+            }
+        };
+        LanguageModel model = smallModel(null);
+        Trainer trainer = new Trainer(model, failing, TOKENIZER, settings(3, 4, 2e-4, 5));
+        assertThrows(ArithmeticException.class, () -> trainer.train(EXAMPLES, 0));
+        assertFalse(model.isTraining());
+    }
+}

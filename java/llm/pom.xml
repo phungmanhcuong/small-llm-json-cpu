@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- llm: everything about the language model: the practice data, the Gemini checker, the tokenizer, weight files,
+     the layers, the three kinds of model, training, testing, the results tables, and the jobs (smalljson.Main).
+     Uses text and math. Builds the runnable jar java/target/smalljson.jar, with text and math inside. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>smalljson</groupId>
+    <artifactId>smalljson-parent</artifactId>
+    <version>0.2.0</version>
+  </parent>
+
+  <artifactId>smalljson-llm</artifactId>
+  <name>small-llm-json-cpu, Java: llm</name>
+
+  <dependencies>
+    <dependency>
+      <groupId>smalljson</groupId>
+      <artifactId>smalljson-text</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>smalljson</groupId>
+      <artifactId>smalljson-math</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>smalljson</groupId>
+      <artifactId>smalljson-text</artifactId>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>smalljson</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-assembly-plugin</artifactId>
+        <executions>
+          <!-- one jar with the classes of all three modules, at java/target/smalljson.jar -->
+          <execution>
+            <id>runnable-jar</id>
+            <phase>package</phase>
+            <goals>
+              <goal>single</goal>
+            </goals>
+            <configuration>
+              <descriptorRefs>
+                <descriptorRef>jar-with-dependencies</descriptorRef>
+              </descriptorRefs>
+              <appendAssemblyId>false</appendAssemblyId>
+              <attach>false</attach>
+              <outputDirectory>${project.basedir}/../target</outputDirectory>
+              <archive>
+                <manifest>
+                  <mainClass>smalljson.Main</mainClass>
+                </manifest>
+              </archive>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

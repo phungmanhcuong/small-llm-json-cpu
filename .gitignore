@@ -6,3 +6,4 @@ __pycache__/
 /data_v2/
 .ruff_cache/
 java/target/
+java/*/target/

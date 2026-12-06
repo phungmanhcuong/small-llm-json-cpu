@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- math: tensors and gradients, matrix multiply, number types, rounding, random numbers, threads.
+     Uses no other module, so math code cannot use LLM code: it would not compile. Only the tests use text, to read
+     the numbers that the Python version recorded in JSON files. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>smalljson</groupId>
+    <artifactId>smalljson-parent</artifactId>
+    <version>0.2.0</version>
+  </parent>
+
+  <artifactId>smalljson-math</artifactId>
+  <name>small-llm-json-cpu, Java: math</name>
+
+  <dependencies>
+    <dependency>
+      <groupId>smalljson</groupId>
+      <artifactId>smalljson-text</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>smalljson</groupId>
+      <artifactId>smalljson-text</artifactId>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

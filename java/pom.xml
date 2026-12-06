@@ -1,16 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The Java version of small-llm-json-cpu. No libraries at run time: everything is written by hand, like the NumPy
-     version. JUnit is used only by the tests. Build and test:  mvn -q -f java/pom.xml test
-     Build the runnable jar:  mvn -q -f java/pom.xml package  (gives java/target/smalljson.jar) -->
+<!-- The Java version of small-llm-json-cpu, in three modules (java/README.md, "How the code is organized"):
+       text  Python's JSON, strings, regular expressions, and numbers printed as text. Uses no other module.
+       math  tensors and gradients, matrix multiply, number types, rounding, random numbers, threads. Uses no other
+             module.
+       llm   everything about the language model: data, tokenizer, weight files, layers, models, training, testing,
+             the jobs. Uses text and math.
+     No libraries at run time: everything is written by hand, like the NumPy version. JUnit is used only by the tests.
+     Build and test:          mvn -q -f java/pom.xml test
+     Build the runnable jar:  mvn -q -f java/pom.xml package -DskipTests   (gives java/target/smalljson.jar) -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>smalljson</groupId>
-  <artifactId>smalljson</artifactId>
+  <artifactId>smalljson-parent</artifactId>
   <version>0.2.0</version>
-  <packaging>jar</packaging>
+  <packaging>pom</packaging>
   <name>small-llm-json-cpu, Java version</name>
+
+  <modules>
+    <module>text</module>
+    <module>math</module>
+    <module>llm</module>
+  </modules>
 
   <properties>
     <!-- source and target, not release: with release, javac cannot see the incubator module jdk.incubator.vector -->
@@ -19,6 +31,29 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <junit.version>5.10.1</junit.version>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>smalljson</groupId>
+        <artifactId>smalljson-text</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>smalljson</groupId>
+        <artifactId>smalljson-math</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <!-- the test helpers that all three modules share (smalljson.Repo, smalljson.Recorded), from text's tests -->
+      <dependency>
+        <groupId>smalljson</groupId>
+        <artifactId>smalljson-text</artifactId>
+        <version>${project.version}</version>
+        <type>test-jar</type>
+        <scope>test</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <dependencies>
     <dependency>
@@ -30,73 +65,74 @@
   </dependencies>
 
   <build>
-    <finalName>smalljson</finalName>
-    <plugins>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-resources-plugin</artifactId>
-        <version>3.3.1</version>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-clean-plugin</artifactId>
-        <version>3.3.2</version>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.13.0</version>
-        <configuration>
-          <compilerArgs>
-            <arg>-Xlint:all</arg>
-            <!-- the JDK's vector API, for the fast matrix multiply (smalljson.engine.VectorMatMul) -->
-            <arg>--add-modules</arg>
-            <arg>jdk.incubator.vector</arg>
-          </compilerArgs>
-        </configuration>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-surefire-plugin</artifactId>
-        <version>3.2.5</version>
-        <configuration>
-          <!-- the tests read the shared files of the repo (tests/fixtures, data, runs) from the folder above -->
-          <workingDirectory>${project.basedir}/..</workingDirectory>
-          <!-- what the tests print goes to target/surefire-reports/*-output.txt, not the screen -->
-          <redirectTestOutputToFile>true</redirectTestOutputToFile>
-          <argLine>-Xmx4g --add-modules jdk.incubator.vector</argLine>
-        </configuration>
-        <executions>
-          <!-- The math once more without the vector module, so the plain loops (the fallback) are tested too -->
-          <execution>
-            <id>plain-loops</id>
-            <goals>
-              <goal>test</goal>
-            </goals>
-            <configuration>
-              <argLine>-Xmx4g</argLine>
-              <includes>
-                <include>**/EngineTest.java</include>
-                <include>**/MatMulTest.java</include>
-                <include>**/ModelTest.java</include>
-              </includes>
-              <reportsDirectory>${project.build.directory}/surefire-reports-plain-loops</reportsDirectory>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-jar-plugin</artifactId>
-        <version>3.4.1</version>
-        <configuration>
-          <archive>
-            <manifest>
-              <mainClass>smalljson.Main</mainClass>
-            </manifest>
-          </archive>
-        </configuration>
-      </plugin>
-    </plugins>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-resources-plugin</artifactId>
+          <version>3.3.1</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-clean-plugin</artifactId>
+          <version>3.3.2</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <version>3.13.0</version>
+          <configuration>
+            <compilerArgs>
+              <arg>-Xlint:all</arg>
+              <!-- the JDK's vector API, for the fast loops (math: VectorMatMul; llm: VectorAdamW) -->
+              <arg>--add-modules</arg>
+              <arg>jdk.incubator.vector</arg>
+            </compilerArgs>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>3.2.5</version>
+          <configuration>
+            <!-- the tests read the shared files of the repo (tests/fixtures, data, runs) from its top folder -->
+            <workingDirectory>${project.basedir}/../..</workingDirectory>
+            <!-- what the tests print goes to target/surefire-reports/*-output.txt, not the screen -->
+            <redirectTestOutputToFile>true</redirectTestOutputToFile>
+            <argLine>-Xmx4g --add-modules jdk.incubator.vector</argLine>
+          </configuration>
+          <executions>
+            <!-- The math once more without the vector module, so the plain loops (the fallback) are tested too -->
+            <execution>
+              <id>plain-loops</id>
+              <goals>
+                <goal>test</goal>
+              </goals>
+              <configuration>
+                <argLine>-Xmx4g</argLine>
+                <includes>
+                  <include>**/TensorTest.java</include>
+                  <include>**/MatMulTest.java</include>
+                  <include>**/FunctionsTest.java</include>
+                  <include>**/AdamWTest.java</include>
+                  <include>**/ModelTest.java</include>
+                </includes>
+                <reportsDirectory>${project.build.directory}/surefire-reports-plain-loops</reportsDirectory>
+              </configuration>
+            </execution>
+          </executions>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-jar-plugin</artifactId>
+          <version>3.4.1</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-assembly-plugin</artifactId>
+          <version>3.6.0</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
   </build>
 </project>
