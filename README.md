@@ -52,13 +52,17 @@ examples fit in the same time.
 | `--arch` | What it does | At the start of training |
 |---|---|---|
 | `dense` (default) | the model as it comes: 30 different layers, each used once | the pretrained model |
-| `loop` | keeps every second layer (15 of 30) and runs that stack twice | same depth, half the layer weights; it has to relearn, because each layer now follows a different one |
+| `loop` | keeps all 30 layers, then runs the top 15 a second time with the same weights; each extra pass is scaled by a learned gate that starts at 0 | exactly the dense model's answers; training decides how much the extra passes count |
 | `moe` | in every second layer, the feed-forward part becomes 4 copies ("experts"); a small router sends each token to 2 of them | exactly the dense model's answers: the 2 chosen copies are equal and their weights add up to 1 |
 
 ```bash
 .venv/bin/python train.py --arch loop --out model_loop --steps 110 --minutes 9
 .venv/bin/python train.py --arch moe  --out model_moe  --steps 80  --minutes 9
 ```
+
+A first looped design kept every second layer and ran that stack twice. It scrambled what the
+pretrained model knew (the loss started at 20 instead of 2) and scored 0% after 7 minutes of
+training: see `runs/loop_v1`. The gated design above replaced it.
 
 Each kind runs at a different speed, so measure it first with `--speedtest 6` and set `--steps` so
 training ends before the time limit. `evaluate.py` and `try_model.py` work the same for all three.
@@ -124,6 +128,8 @@ few seconds more.
 | Run | Kind | Trained on | Examples seen | Training time | Same patterns | New patterns and places | Gemini-written |
 |---|---|---|---|---|---|---|---|
 | before | dense | none (instructions and 2 examples in the prompt) | - | - | 1.0% | 3.5% | 2.0% |
+| dense_c1 | dense | 3,000 code-written + 400 Gemini-written | 1,088 | 8.9 min | 99.0% | 83.5% | 97.5% |
+| loop_v1 | loop v1 (half the layers x 2) | 3,000 code-written + 400 Gemini-written | 936 | 7.2 min | 0.0% | 0.0% | 0.0% |
 | r1 | dense | 3,000 code-written | 880 | 7.1 min | 96.5% | 75.5% | 89.0% |
 | r2 | dense | 3,000 code-written + 400 Gemini-written | 880 | 7.0 min | 97.5% | 89.0% | 97.0% |
 | r3 | dense | 3,000 code-written v2 (made-up places, more "quarter to") | 880 | 6.9 min | 99.0% | 92.5% | 90.0% |

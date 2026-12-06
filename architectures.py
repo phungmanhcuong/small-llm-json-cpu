@@ -1,8 +1,10 @@
 """Three versions of the same pretrained model: dense, looped and mixture-of-experts (MoE).
 
 dense  the model as it comes: 30 different layers, each run once.
-loop   keep every second layer (15 of 30) and run that stack twice: the same depth, half the layer weights.
-       The model has to relearn, because layer 2 now follows layer 0, and the stack follows itself.
+loop   keep all 30 layers, then run the top 15 a second time with the same weights. Each extra pass is
+       scaled by a learned gate that starts at 0, so the looped model starts with exactly the dense
+       model's answers and learns how much the extra depth should count. (A first design kept every
+       second layer and ran that stack twice. It scrambled what the model knew: 0% right after 7 minutes.)
 moe    in every second layer, the feed-forward block becomes 4 copies (experts) and a small router sends
        each token to 2 of them. The two choices get weights that add up to 1, and the copies start equal,
        so the MoE model starts with exactly the dense model's answers ("sparse upcycling").
@@ -20,7 +22,8 @@ from torch import nn
 from torch.nn import functional as F
 from transformers import AutoConfig, AutoModelForCausalLM
 
-DEFAULTS = {"dense": {}, "loop": {"loops": 2}, "moe": {"experts": 4, "topk": 2, "every": 2}}
+DEFAULTS = {"dense": {}, "loop": {"loops": 2, "start": None}, "moe": {"experts": 4, "topk": 2, "every": 2}}
+# loop "start": the first layer that runs again (None = the top half: 15 of 30 layers run twice)
 
 
 class Pass(nn.Module):
@@ -38,6 +41,19 @@ class Pass(nn.Module):
     def forward(self, *args, **kwargs):
         self.layer.self_attn.layer_idx = self.slot
         return self.layer(*args, **kwargs)
+
+
+class GatedPass(Pass):
+    """An extra pass through a shared layer. Its change to the hidden state is multiplied by a learned gate
+    that starts at 0: at the start the pass changes nothing, and training decides how much it counts."""
+
+    def __init__(self, layer, slot):
+        super().__init__(layer, slot)
+        self.gate = nn.Parameter(torch.zeros(()))
+
+    def forward(self, hidden_states, *args, **kwargs):
+        out = super().forward(hidden_states, *args, **kwargs)
+        return hidden_states + self.gate * (out - hidden_states)
 
 
 class MoEFeedForward(nn.Module):
@@ -83,10 +99,14 @@ def transform(model, arch):
     kind = arch["arch"]
     layers = model.model.layers
     if kind == "loop":
-        loops = arch["loops"]
-        kept = [layers[i] for i in range(0, len(layers), loops)]
-        model.model.layers = nn.ModuleList(Pass(layer, slot) for slot, layer in enumerate(kept * loops))
-        model.config.num_hidden_layers = len(kept) * loops
+        start = arch["start"] if arch.get("start") is not None else len(layers) // 2
+        passes = [Pass(layer, slot) for slot, layer in enumerate(layers)]
+        for _ in range(arch["loops"] - 1):
+            for layer in list(layers)[start:]:
+                passes.append(GatedPass(layer, len(passes)))  # each pass gets its own cache slot
+        model.config.base_layers = len(layers)  # save_model stores the original layer count
+        model.model.layers = nn.ModuleList(passes)
+        model.config.num_hidden_layers = len(passes)
     elif kind == "moe":
         for index, layer in enumerate(layers):
             if (index + 1) % arch["every"] == 0:
@@ -127,7 +147,7 @@ def save_model(model, tokenizer, folder, arch):
         model.save_pretrained(folder)
     else:
         config = copy.deepcopy(model.config)
-        config.num_hidden_layers = arch.get("base_layers", config.num_hidden_layers)
+        config.num_hidden_layers = getattr(model.config, "base_layers", config.num_hidden_layers)
         config.save_pretrained(folder)
         save_file({k: v.contiguous() for k, v in unique_weights(model).items()}, str(folder / "model.safetensors"))
     tokenizer.save_pretrained(folder)

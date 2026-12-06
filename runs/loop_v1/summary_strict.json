@@ -1,0 +1,45 @@
+{
+ "rescored_from": "runs/loop_v1",
+ "gemini_test": {
+  "rows": 200,
+  "exact": 0.0,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 0.67,
+   "item": 0.985,
+   "quantity": 0.26,
+   "day": 0.295,
+   "time": 0.06,
+   "place": 0.065,
+   "urgent": 0.78
+  }
+ },
+ "test_new": {
+  "rows": 200,
+  "exact": 0.0,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 0.635,
+   "item": 0.97,
+   "quantity": 0.205,
+   "day": 0.3,
+   "time": 0.03,
+   "place": 0.0,
+   "urgent": 0.77
+  }
+ },
+ "test_same": {
+  "rows": 200,
+  "exact": 0.0,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 0.685,
+   "item": 0.97,
+   "quantity": 0.21,
+   "day": 0.255,
+   "time": 0.045,
+   "place": 0.07,
+   "urgent": 0.815
+  }
+ }
+}

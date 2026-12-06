@@ -89,7 +89,8 @@ def main():
     cli.add_argument("--out", default="model")
     cli.add_argument("--model", default=MODEL)
     cli.add_argument("--arch", choices=list(DEFAULTS), default="dense", help="dense, loop or moe (see architectures.py)")
-    cli.add_argument("--loops", type=int, default=2, help="loop: how many times the kept layers run")
+    cli.add_argument("--loops", type=int, default=2, help="loop: how many times the top layers run")
+    cli.add_argument("--loop-start", type=int, default=None, help="loop: first layer that runs again (default: the top half)")
     cli.add_argument("--experts", type=int, default=4, help="moe: experts per MoE block")
     cli.add_argument("--topk", type=int, default=2, help="moe: experts used per token")
     cli.add_argument("--moe-every", type=int, default=2, help="moe: every Nth layer gets experts")
@@ -115,7 +116,8 @@ def main():
     model = AutoModelForCausalLM.from_pretrained(options.model, dtype=torch.float32)
     arch = {"arch": options.arch}
     if options.arch == "loop":
-        arch["loops"] = options.loops
+        start = options.loop_start if options.loop_start is not None else len(model.model.layers) // 2
+        arch.update(loops=options.loops, start=start)
     if options.arch == "moe":
         arch.update(experts=options.experts, topk=options.topk, every=options.moe_every)
     if options.train_layers and options.arch != "dense":

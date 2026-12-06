@@ -39,6 +39,8 @@ def rows():
             run = json.loads(run_file.read_text())
             settings = run["settings"]
             arch = settings.get("arch", "dense")
+            if arch == "loop":  # two designs: v1 kept every second layer; v2 adds gated passes
+                arch = "loop v2 (gated)" if "start" in run.get("arch", {}) else "loop v1 (half the layers x 2)"
             minutes = f"{run['training_seconds'] / 60:.1f} min"
             out.append([folder.name, arch, describe(settings), f"{run['examples_seen']:,}", minutes] + cells)
         else:
