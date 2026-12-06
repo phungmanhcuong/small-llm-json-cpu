@@ -21,12 +21,18 @@ from .tensor import as_tensor, result
 def linear(x, weight):
     """y = x @ weight.T: each output is a weighted sum of the inputs. weight has one row per output (outputs,
     inputs), as in PyTorch and in the weight files. Gradients: x gets grad @ weight; weight gets grad.T @ x,
-    added up over every token."""
+    added up over every token.
+
+    The tokens of every row are first stacked into one table (all tokens, inputs). Then NumPy does one big matrix
+    multiplication, on all cores, instead of one small one per row: when 32 answers are written at once, one new
+    token each, that is 32 times fewer multiplications."""
+    flat_x = x.data.reshape(-1, x.shape[-1])
+
     def pass_back(g):
         flat_g = g.reshape(-1, g.shape[-1])
-        flat_x = x.data.reshape(-1, x.shape[-1])
-        return g @ weight.data, flat_g.T @ flat_x
-    return result(x.data @ weight.data.T, (x, weight), pass_back)
+        return (flat_g @ weight.data).reshape(x.shape), flat_g.T @ flat_x
+    out = flat_x @ weight.data.T
+    return result(out.reshape(*x.shape[:-1], weight.shape[0]), (x, weight), pass_back)
 
 
 def embedding(ids, table):
@@ -95,8 +101,11 @@ def attention(q, k, v, mask=None):
     """Attention, with key/value heads shared by several query heads.
 
     q: (batch, heads, new tokens, d); k and v: (batch, key/value heads, all tokens, d). Each key/value head serves
-    heads / key/value heads query heads in a row: query heads 0 to 2 use key/value head 0, and so on.
-    mask: True where a token may look. None means "causal": each token sees itself and every token before it.
+    `group` query heads in a row: query heads 0 to 2 use key/value head 0, and so on. So the queries are first
+    put in groups, one per key/value head: (batch, key/value heads, group * new tokens, d). Each group then meets
+    its keys in one matrix multiplication, and the keys and values are never copied for every query head.
+    mask: True where a token may look, shape (..., new tokens, all tokens): the same for every head. None means
+    "causal": each token sees itself and every token before it.
 
         scores = q @ k.T / sqrt(d)    how well each query matches each key
         p      = softmax(scores)      masked places get 0
@@ -108,28 +117,29 @@ def attention(q, k, v, mask=None):
         scores:  p * (grad of p - sum(grad of p * p))        (softmax)
         q:       grad of scores @ k / sqrt(d)
         k:       grad of scores.T @ q / sqrt(d)
-    The query heads that share a key/value head add their key and value gradients together."""
-    group = q.shape[1] // k.shape[1]
-    keys, values = np.repeat(k.data, group, axis=1), np.repeat(v.data, group, axis=1)
+    The query heads of a group sit in one multiplication, so their key and value gradients add up in it."""
+    batch, heads, new, d = q.shape
+    kv_heads, total = k.shape[1], k.shape[2]
+    group = heads // kv_heads
+    queries = q.data.reshape(batch, kv_heads, group * new, d)  # head h = kv head * group + j; rows go (j, token)
     # A plain Python number. A NumPy number (np.sqrt gives one) would be 64-bit, and NumPy 2 turns 32-bit numbers
     # times a 64-bit NumPy number into 64-bit numbers: the whole model would quietly run in 64 bits, slower.
-    scale = 1.0 / math.sqrt(q.shape[-1])
-    scores = (q.data @ keys.swapaxes(-1, -2)) * scale
+    scale = 1.0 / math.sqrt(d)
+    scores = (queries @ k.data.swapaxes(-1, -2)) * scale  # (batch, key/value heads, group * new, total)
     if mask is None:
-        new, total = scores.shape[-2:]
         mask = np.tri(new, total, total - new, dtype=bool)  # each new token sees every earlier token, and itself
-    scores = np.where(mask, scores, -np.inf)
+    scores = np.where(np.concatenate([mask] * group, axis=-2), scores, -np.inf)  # the same mask for each head
     p = np.exp(scores - scores.max(-1, keepdims=True))
     p /= p.sum(-1, keepdims=True)
 
     def pass_back(g):
-        gp = g @ values.swapaxes(-1, -2)
+        g = g.reshape(batch, kv_heads, group * new, d)
+        gp = g @ v.data.swapaxes(-1, -2)
         gscores = p * (gp - (gp * p).sum(-1, keepdims=True))
-        shared = k.shape[:2] + (group,) + k.shape[2:]  # (batch, key/value heads, group, tokens, d)
-        gk = (gscores.swapaxes(-1, -2) @ q.data) * scale
-        gv = p.swapaxes(-1, -2) @ g
-        return (gscores @ keys) * scale, gk.reshape(shared).sum(2), gv.reshape(shared).sum(2)
-    return result(p @ values, (q, k, v), pass_back)
+        gq = (gscores @ k.data) * scale
+        gk = (gscores.swapaxes(-1, -2) @ queries) * scale
+        return gq.reshape(batch, heads, new, d), gk, p.swapaxes(-1, -2) @ g
+    return result((p @ v.data).reshape(batch, heads, new, d), (q, k, v), pass_back)
 
 
 def cross_entropy(logits, targets):
