@@ -94,9 +94,12 @@ sequenceDiagram
     S->>K: convert(model, seed): turn the dense model into the kind
     S->>T: Trainer(model, kind, tokenizer, settings)
     S->>T: train(examples)
-    loop every step, until the time limit
+    loop every step, until the planned steps are done or the time is up
         T->>T: Batcher: 8 examples as tokens and labels
-        T->>T: loss, backward pass, AdamW step
+        T->>K: mark_real_tokens(model, real)
+        T->>T: the model's forward pass, the answer loss
+        T->>K: mark_real_tokens(model, None), then extra_loss(model)
+        T->>T: backward pass, clip, AdamW step
     end
     T-->>S: the run record: loss, time and learning rate of every step
     S->>C: save(model, kind) into the --out folder

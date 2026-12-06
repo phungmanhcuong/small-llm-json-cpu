@@ -12,7 +12,7 @@ flowchart TB
     T --> M["model: numbers for every position;<br>scores for the next token only where<br>an answer token comes next"]
     M --> L["loss: how surprised the model was<br>by each right answer token, on average"]
     L --> G["backward pass: for every weight,<br>how the loss changes when that weight changes<br>(the gradient)"]
-    G --> C["clip: limit the size of the change"]
+    G --> C["clip: if the gradients are too big<br>overall, shrink them"]
     C --> U["AdamW: move every weight a little the other way,<br>so the loss falls; the learning rate sets how far"]
     U -->|next step| B
 ```
@@ -23,10 +23,13 @@ Each example is the prompt followed by the right answer. At every position, the 
 token, but only the predictions inside the answer count. So the model learns to write answers, not to repeat
 messages.
 
-The labels say what each position should predict. They copy the answer's token numbers, and mark the prompt
-and the padding with -100 (`NOT_SCORED`), the number PyTorch's loss function knows as "ignore this position".
-Each position predicts the token one place to its right: the last token of the prompt predicts the first token
-of the answer.
+The labels sit under the tokens. Under each answer token, the label is that token's own number. Under the
+prompt and the padding, it is -100 (`NOT_SCORED`), the number PyTorch's loss function knows as "ignore this".
+Then each position is trained to predict the label one place to its right, because a position predicts the
+next token: the last token of the prompt predicts the first token of the answer.
+
+"The other way" in the diagram: if making a weight bigger would make the loss bigger (a positive gradient),
+AdamW makes that weight a little smaller, and the other way round. So the loss goes down.
 
 ## The loss
 
@@ -135,18 +138,19 @@ Look at the labels of one example: which tokens are scored?
 >>> tokenizer.decode(labels[0][scored].tolist())
 '{"action":"delivery","item":"pallet","quantity":3,"day":"Friday","time":"09:45","place":"Victoria Dock","urgent":false}<|im_end|>'
 >>> for position in range(41, 47):   # where the prompt ends and the answer starts
-...     print(position, repr(tokenizer.decode([ids[0, position].item()])), labels[0, position].item())
-41 'ass' -100
-42 'istant' -100
-43 '\n' -100
-44 '{"' 39428
-45 'action' 4667
-46 '":"' 25535
+...     token = repr(tokenizer.decode([ids[0, position].item()]))
+...     print(position, token, labels[0, position].item(), "-> predicts", labels[0, position + 1].item())
+41 'ass' -100 -> predicts -100
+42 'istant' -100 -> predicts -100
+43 '\n' -100 -> predicts 39428
+44 '{"' 39428 -> predicts 4667
+45 'action' 4667 -> predicts 25535
+46 '":"' 25535 -> predicts 31625
 ```
 
-Positions 41 to 43 end the prompt ("assistant" is two tokens here, then a newline), so they are not scored.
-From position 44 on, each label is the answer's own token number. In the loss, the model's numbers at position
-43 (the newline) are trained to predict the label at position 44: `{"`, the first token of the answer.
+Read line 43: the newline is part of the prompt, so its own label is -100. But its numbers must predict
+39428, which is `{"`, the first token of the answer. Lines 41 and 42 predict -100: what comes after them is
+still prompt, so nothing is scored there.
 
 The learning rate of a 60-step run, as a share of the peak:
 

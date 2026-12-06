@@ -129,7 +129,9 @@ class PieceSplitter:
 
 class ByteLevelBPETokenizer:
     """Turns text into token numbers and back, from a Hugging Face tokenizer.json file. Its special tokens (the
-    file's "added_tokens") are matched exactly, before any other step, and are never cut into pieces."""
+    file's "added_tokens") are matched exactly, before any other step, and are never cut into pieces.
+
+    split_digits: cut every digit apart before the other rules ("123" -> "1", "2", "3"; without it: "123")."""
 
     def __init__(self, vocab, merges, special_tokens, split_digits=True):
         self.vocab = vocab  # token text -> number

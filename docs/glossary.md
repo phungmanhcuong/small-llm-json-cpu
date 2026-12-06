@@ -27,7 +27,7 @@ most is in brackets.
 | **greedy decoding** | Writing an answer by always taking the token with the highest score. No randomness. [6] |
 | **head** | One of the copies of attention that run side by side (9 query heads here). [4] |
 | **hidden state** | The list of numbers that stands for one token inside the model (576 here). [4] |
-| **label** | The token the model should predict at a position, or "not scored" (-100). [5] |
+| **label** | The right token at a position (the position before it is trained to predict it), or "not scored" (-100). [5] |
 | **layer** | One block of the model: attention, then the feed-forward part (30 layers here). [4] |
 | **learning rate** | How far each training step moves the weights. [5] |
 | **logits** | Another word for the scores the model gives to every possible next token. [4] |

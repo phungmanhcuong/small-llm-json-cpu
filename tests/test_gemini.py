@@ -51,14 +51,18 @@ def test_ways_of_writing_that_the_first_checker_wrongly_dropped():
         assert CHECKER.problems(message, Answer.from_dict({**base, **extra})) == [], message
 
 
-def test_same_verdicts_as_before_the_refactor():
-    """All 600 Gemini messages with their own answer (kept), and with another message's answer (dropped)."""
+def test_still_keeps_every_gemini_message_and_rejects_every_wrong_pair():
+    """All 600 Gemini messages with their own answer are kept. Each paired with another message's answer is
+    still rejected, for at least the reasons the checker gave before the review rounds. (Round 4 found more
+    reasons for 2 pairs: "quarter to 9 in the morning" was taken for 09:00 because it contains "9 in the
+    morning". Those pairs were rejected anyway.)"""
     recorded = json.loads((FIXTURES / "checker_verdicts.json").read_text())
     examples = JsonlFile(ROOT / "gemini" / "gemini_train.jsonl").examples()
     examples += JsonlFile(ROOT / "gemini" / "gemini_test.jsonl").examples()
     assert [CHECKER.problems(e.message, e.answer) for e in examples] == recorded["own"]
     wrong = [CHECKER.problems(e.message, Answer.from_dict(a)) for e, a in zip(examples, recorded["wrong_answers"])]
-    assert wrong == recorded["wrong_pair"]
+    assert all(set(old) <= set(new) for old, new in zip(recorded["wrong_pair"], wrong))
+    assert sum(map(bool, wrong)) == sum(map(bool, recorded["wrong_pair"])) == 599
 
 
 def test_prompts_are_the_ones_that_were_sent(tmp_path):
@@ -182,3 +186,26 @@ def test_checker_cases_from_the_third_review():
     urgent = Answer("delivery", "box", 2, "today", "09:00", "North Gate", True)
     assert CHECKER.problems("Don't forget it's urgent: deliver 2 boxes to North Gate today at 9 am", urgent) == []
     assert CHECKER.problems("Deliver 2 boxes to North Gate today at 9 am. Urgent? No.", urgent) == ["urgent"]
+
+
+def test_checker_cases_from_the_fourth_review():
+    """Gemini review, round 4: each of these was judged wrongly before."""
+    delivery = Answer("delivery", "box", 3, "Monday", "14:00", "North Gate", False)
+    back = "Please send all 3 of these boxes back to North Gate on Monday at 2 pm."
+    assert CHECKER.problems(back, delivery) == ["action"]
+    assert CHECKER.problems(back, Answer("return", "box", 3, "Monday", "14:00", "North Gate", False)) == []
+    two = Answer("pickup", "box", 2, "Monday", "14:00", "North Gate", False)
+    assert CHECKER.problems("Pick up 2 pallets or boxes from North Gate on Monday at 2 pm.", two) == ["quantity"]
+    assert CHECKER.problems("Pick up 2 boxes and 5 pallets from North Gate on Monday at 2 pm.", two) == ["quantity"]
+    slow = "Deliver 3 boxes to North Gate on Monday at 2 pm; we do not need this delivered right away."
+    assert CHECKER.problems(slow, delivery) == []
+    noon = Answer("delivery", "box", 3, "Monday", "12:00", "North Gate", False)
+    assert CHECKER.problems("Deliver 3 boxes to North Gate on Monday at 12:00 tonight.", noon) == ["time"]
+    assert CHECKER.problems("Deliver 3 boxes to North Gate on Monday at 2 pm or 4 pm.", delivery) == ["time"]
+    assert CHECKER.problems("No rush - deliver 3 boxes to North Gate on Monday at 2 pm.", delivery) == []
+    nine = Answer("delivery", "box", 3, "Monday", "09:00", "North Gate", False)
+    assert CHECKER.problems("Deliver 3 boxes to North Gate on Monday at quarter to 9 in the morning.", nine) == ["time"]
+
+
+def test_reply_ids_may_have_four_digits():
+    assert GeminiReplies.LINE.match("g1_1000\tPick up 3 boxes").group(1) == "g1_1000"

@@ -46,6 +46,20 @@ When the gate is 0, the change drops out and `new` is exactly `old`.
   (its own "slot" in the cache). A test checks that writing step by step gives the same scores as computing
   everything at once.
 
+```mermaid
+flowchart LR
+    subgraph first ["first run of every layer"]
+        S0["slot 0: layer 1"] --> S1["..."] --> S29["slot 29: layer 30"]
+    end
+    subgraph again ["extra passes"]
+        S30["slot 30: layer 16 again"] --> S31["..."] --> S44["slot 44: layer 30 again"]
+    end
+    S29 --> S30
+```
+
+Why its own slot? If the second run of layer 16 used layer 16's slot, it would overwrite the keys and values
+of the first run, and every later token would read the wrong ones.
+
 ### The first looped design, which failed
 
 The first design kept every second layer (15 of 30) and ran that stack twice: the same depth, with only
@@ -83,11 +97,12 @@ flowchart LR
 - **The router starts random,** so different tokens go to different experts, and the copies drift apart
   as they train.
 - **A load-balancing loss** keeps the experts evenly used [6]. Without it, the router could send most tokens
-  to the same two experts and leave the others untrained. So training adds a small extra loss, 0.01 times a
-  number that grows when the experts get unequal shares of the tokens.
-- **At the start the router learns nothing yet.** The experts are still identical copies, so whichever two
-  it picks, the output is the same, and its choice cannot change the loss. Its choices start to matter once
-  the experts drift apart.
+  to the same two experts and leave the others untrained. So training lowers the sum of two losses: the
+  answer loss, plus 0.01 times a balance penalty that grows when the experts get unequal shares of the tokens.
+  When one expert gets too many tokens, the penalty's gradient pushes the router's scores toward the others.
+- **At the start the router's choice cannot change the answers.** The experts are still identical copies,
+  so whichever two it picks, the output is the same. So at first only the small balance penalty moves the
+  router. Its choices start to matter for the answers once the experts drift apart.
 - **Padding is skipped.** In a batch, shorter messages are filled with padding at the end. Padding goes to
   no expert, and does not count in the balance loss.
 - **Size and speed:** 253,988,928<!--speed_c1/moe/weights--> weights, and every token runs 2 experts in 15

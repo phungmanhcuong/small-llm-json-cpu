@@ -13,12 +13,16 @@ import re
 from pathlib import Path
 
 from .data import NEW_PLACES, TRAIN_PLACES, DatasetBuilder, JsonlFile
-from .phrasing import NUMBER_WORDS, Phrasebook
+from .phrasing import NUMBER_WORDS, PLURALS, Phrasebook
 from .task import ACTIONS, DAYS, ITEMS, Answer, Example
 
 
 class GeminiPromptBuilder:
-    """Picks the answers first, then writes the prompts that ask Gemini for one message per answer."""
+    """Picks the answers first, then writes the prompts that ask Gemini for one message per answer.
+
+    It draws its random numbers in its own order (the time first), not with AnswerSampler, because the published
+    prompts and answers were made that way: the same seed must give the same files. The prompt keys ("JOB
+    slj_r1_data1_u0") are the ones those prompts were sent with; "_u0" and "_u1" were two Gemini accounts."""
 
     HEAD = """JOB {key}.
 Independent task: ignore all earlier messages and chats.
@@ -82,16 +86,21 @@ ACTION_WORDS = {  # the first action whose words appear decides; "return" is che
     "delivery": ("deliver", "delivered", "delivering", "delivery", "drop off", "dropped off", "drop-off", "bring",
                  "send over", "send", "sent", "ship", "shipped"),
 }
-SPLIT_VERBS = {  # a verb and its small word with up to 4 words between: "send the 3 boxes back", "pick them up"
-    "return": r"(?:send|sent|take|bring|ship)(?:\s+\S+){1,4}?\s+back",
-    "pickup": r"(?:pick|picked)(?:\s+\S+){1,4}?\s+up",
-    "delivery": r"(?:drop|dropped)(?:\s+\S+){1,4}?\s+off",
+_WORDS_BETWEEN = r"(?:\s+[^\s.,;:!?]+){1,8}?\s+"  # up to 8 words, in the same part of the sentence
+SPLIT_VERBS = {  # a verb and its small word with words between: "send all 3 of these boxes back", "pick them up"
+    "return": r"(?:send|sent|take|bring|ship)" + _WORDS_BETWEEN + "back",
+    "pickup": r"(?:pick|picked)" + _WORDS_BETWEEN + "up",
+    "delivery": r"(?:drop|dropped)" + _WORDS_BETWEEN + "off",
 }
 URGENT_WORDS = ("urgent", "urgently", "asap", "as soon as possible", "right away", "immediately", "a.s.a.p")
 NEGATIONS = ("not", "no", "non", "never", "nothing", "isn't", "isnt", "aren't", "arent", "don't", "dont", "doesn't",
              "doesnt", "didn't", "didnt", "won't", "wont")  # "not urgent" does not say urgent
 NOT_NEGATING_AFTER = ("delay", "delays", "later", "time", "waiting",  # "no delay", "no later" are not negations,
-                      "forget", "worry", "hesitate", "wait")  # nor are "don't forget" and "don't wait"
+                      "forget", "worry", "hesitate", "wait",  # nor are "don't forget" and "don't wait",
+                      "rush", "hurry")  # nor "no rush - deliver ...": "no" is about the rush
+CLAUSE_END = r"[.,;:!?/\u2013\u2014]|\s-\s"  # a part of the sentence ends here (a spaced dash too)
+TIME_WORDS = re.compile(r"(?<![\w:])\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|(?<![\w:])\d{1,2}:\d{2}(?![\w:])"
+                        r"|\bnoon\b|\bmidday\b|\bmidnight\b|\b(?:quarter|half) (?:past|to) \d{1,2}\b|\b\d{1,2} o'clock\b")
 
 
 class MessageChecker:
@@ -123,7 +132,7 @@ class MessageChecker:
         `window` words before it, in the same part of the sentence, and is not answered "no" right after it
         ("Urgent? No."). "No" before "delay" and "don't" before "forget" are not negations."""
         for match in re.finditer(r"(?<![\w])" + pattern + r"(?![\w])", text):
-            words = re.findall(r"[\w']+", re.split(r"[.,;:!?]", text[:match.start()])[-1])[-window:]
+            words = re.findall(r"[\w']+", re.split(CLAUSE_END, text[:match.start()])[-1])[-window:]
             following = [*words[1:], match.group(0).split()[0]]
             negated = any(word in NEGATIONS and after not in NOT_NEGATING_AFTER for word, after in zip(words, following))
             if not negated and not re.match(r"\s*\?\s*(?:no|not)\b", text[match.end():]):
@@ -141,6 +150,9 @@ class MessageChecker:
         "at 10 grab 4 boxes" and "at 5 pm, box pickup" do not say 10 or 5 boxes. For one item, "an" counts too
         ("an envelope"), and the item must be singular: "a dozen boxes" is not one box."""
         nouns = [answer.item, self.book.plural(answer.item)]
+        others = [word for item, plural in PLURALS.items() if item != answer.item for word in (item, plural)]
+        if any(self.has(text, word) for word in others):  # "2 pallets or boxes": another item, so unclear
+            return False
         numbers = self.book.quantity_phrases(answer.quantity)
         if answer.quantity == 1:
             numbers, nouns = [*numbers, "an"], [answer.item]
@@ -151,16 +163,19 @@ class MessageChecker:
                    for n in numbers for noun in nouns)
 
     def says_time(self, text, answer):
-        """One of the time's forms appears. A form with its half of the day ("9 am", "half past 9 in the
-        morning") is enough. A bare clock time up to 12:59 ("9:00") could mean either half, so it counts only if
-        the message never names the other half: "9:00 pm" and "this evening at 9:00" do not say 09:00."""
-        found = [form for form in self.time_forms(answer.hour, answer.minute) if self.has(text, form)]
-        if any(re.search(r"[a-z]", form) for form in found):
+        """One of the time's forms appears, and no other time does ("at 2 pm or 4 pm" is unclear). A form with
+        its half of the day ("9 am", "half past 9 in the morning") is enough. A bare clock time up to 12:59
+        ("9:00") could mean either half, so it counts only if the message never names the other half: "9:00 pm"
+        and "this evening at 9:00" do not say 09:00, and "12:00 tonight" is not noon."""
+        forms = self.time_forms(answer.hour, answer.minute)
+        spans = [m.span() for form in forms for m in re.finditer(r"(?<![\w])" + re.escape(form) + r"(?![\w])", text)]
+        if not spans or any(not any(a <= m.start() and m.end() <= b for a, b in spans) for m in TIME_WORDS.finditer(text)):
+            return False
+        found = [form for form in forms if self.has(text, form)]
+        if any(re.search(r"[a-z]", form) for form in found) or answer.hour > 12:  # 13:00 and later: one reading
             return True
-        if not found or answer.hour > 12:  # 13:00 and later can only be read one way
-            return bool(found)
         other_half = ("pm", "p.m.", "afternoon", "evening", "tonight", "night") if answer.hour < 12 else \
-            ("am", "a.m.", "morning", "midnight")
+            ("am", "a.m.", "morning", "midnight", "tonight", "night", "evening")
         return not any(self.has(text, word) for word in other_half)
 
     def says_day(self, message, answer):
@@ -193,8 +208,9 @@ class MessageChecker:
         return False
 
     def says_urgency(self, text, answer):
-        """An urgency word counts unless it is negated ("not urgent", "not at all urgent", "don't need it asap")."""
-        urgent = any(self.said_plainly(text, re.escape(word), 3) for word in URGENT_WORDS)
+        """An urgency word counts unless it is negated, up to 6 words before it ("not urgent", "not at all
+        urgent", "we do not need this delivered right away")."""
+        urgent = any(self.said_plainly(text, re.escape(word), 6) for word in URGENT_WORDS)
         return urgent == answer.urgent
 
     def time_forms(self, hour, minute):
@@ -227,7 +243,7 @@ class MessageChecker:
 class GeminiReplies:
     """Reads Gemini's reply files and keeps only the messages that say their answer."""
 
-    LINE = re.compile(r"^\s*(g\d+_\d{3})\s*\t\s*(.+?)\s*$")  # an id, a TAB, the message
+    LINE = re.compile(r"^\s*(g\d+_\d{3,})\s*\t\s*(.+?)\s*$")  # an id, a TAB, the message
 
     def __init__(self, answers_path, checker=None, avoid=()):
         self.answers = {row["id"]: row for row in JsonlFile(answers_path).rows()}

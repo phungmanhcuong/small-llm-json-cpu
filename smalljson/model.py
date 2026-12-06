@@ -18,6 +18,11 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+# What Hugging Face's LlamaConfig uses when a setting is missing from config.json.
+LLAMA_DEFAULTS = {"vocab_size": 32000, "hidden_size": 4096, "intermediate_size": 11008, "num_hidden_layers": 32,
+                  "num_attention_heads": 32, "rms_norm_eps": 1e-6, "max_position_embeddings": 2048,
+                  "tie_word_embeddings": False}
+
 
 @dataclass
 class ModelConfig:
@@ -39,10 +44,13 @@ class ModelConfig:
     def from_file(cls, path):
         """Settings missing from the file get the defaults of Hugging Face's Llama, not SmolLM2's."""
         values = json.loads(Path(path).read_text())
+        for key, value in LLAMA_DEFAULTS.items():
+            if values.get(key) is None:
+                values[key] = value
         rope = values.get("rope_parameters") or {}
         scaling = values.get("rope_scaling") or {}
-        unsupported = (scaling.get("rope_type", scaling.get("type", "default")) != "default"
-                       or rope.get("rope_type", "default") != "default"
+        unsupported = ((scaling.get("rope_type") or scaling.get("type") or "default") != "default"
+                       or (rope.get("rope_type") or "default") != "default"
                        or values.get("hidden_act", "silu") != "silu"
                        or values.get("attention_bias") or values.get("mlp_bias"))
         if unsupported:
@@ -53,8 +61,6 @@ class ModelConfig:
             values["head_dim"] = values["hidden_size"] // values["num_attention_heads"]
         if values.get("num_key_value_heads") is None:  # older Llama files: one key/value head per query head
             values["num_key_value_heads"] = values["num_attention_heads"]
-        values.setdefault("tie_word_embeddings", False)
-        values.setdefault("rms_norm_eps", 1e-6)
         known = {field.name for field in fields(cls)}
         return cls(**{key: value for key, value in values.items() if key in known})
 
@@ -105,7 +111,10 @@ class RotaryEmbedding(nn.Module):
 
     @staticmethod
     def rotate(x, cos, sin):
-        """Turn every pair (a, b) by its angle: (a cos - b sin, b cos + a sin)."""
+        """Turn every pair (a, b) by its angle: (a cos - b sin, b cos + a sin).
+
+        With 4 numbers x = [a0, a1, b0, b1], the pairs are (a0, b0) and (a1, b1), and swapped = [-b0, -b1, a0, a1].
+        So x * cos + swapped * sin = [a0 cos - b0 sin, a1 cos - b1 sin, b0 cos + a0 sin, b1 cos + a1 sin]."""
         half = x.shape[-1] // 2
         swapped = torch.cat((-x[..., half:], x[..., :half]), dim=-1)
         return x * cos + swapped * sin
@@ -212,8 +221,7 @@ class Backbone(nn.Module):
         return self.norm(x)
 
     def run_layers(self, x, cos, sin, mask=None, cache=None):
-        """Every layer once, in order. Layer i keeps its keys and values in cache slot i. (The looped kind in
-        kinds.py replaces this method to run some layers again.)"""
+        """Every layer once, in order. Layer i keeps its keys and values in cache slot i."""
         for slot, layer in enumerate(self.layers):
             x = layer(x, cos, sin, mask, cache, slot)
         return x
@@ -222,7 +230,11 @@ class Backbone(nn.Module):
 class LeftPaddedBatch:
     """Prompts of different lengths, padded on the left so that every row ends at the same place, where the next
     token goes. `real` marks the real tokens; `positions` count only real tokens, so padding does not move them
-    (the rotary angles then match those of the prompt alone)."""
+    (the rotary angles then match those of the prompt alone). Two prompts, [7, 8, 9] and [5, 6], with pad 0:
+
+        ids        [[7, 8, 9], [0, 5, 6]]
+        real       [[T, T, T], [F, T, T]]
+        positions  [[0, 1, 2], [0, 0, 1]]   (the padding gets 0 too; the mask stops anyone looking at it)"""
 
     def __init__(self, prompts, pad_id, device=None):
         if not prompts or not all(prompts):
@@ -285,8 +297,8 @@ class LanguageModel(nn.Module):
         cache, written = KVCache(), [[] for _ in prompts]
         done = torch.zeros(len(prompts), dtype=torch.bool, device=device)
         last = self.model(batch.ids, batch.positions, batch.first_mask(), cache)[:, -1]
-        for step in range(max_new_tokens):
-            next_ids = self.lm_head(last).argmax(-1)
+        for step in range(max_new_tokens):  # rows that are done keep stepping (the batch stays one block); their
+            next_ids = self.lm_head(last).argmax(-1)  # extra tokens are never kept, and rows never see each other
             for row in (~done).nonzero().flatten().tolist():
                 written[row].append(next_ids[row].item())
             done |= next_ids == end_id

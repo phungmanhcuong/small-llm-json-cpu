@@ -78,10 +78,10 @@ def test_moe_skips_padding_and_balances_on_real_tokens_only():
     masked = part(x)
     assert torch.allclose(masked[real], full[real], atol=1e-6)  # real tokens get the same answer
     assert sum(rows) == part.topk * int(real.sum())  # the experts ran on real tokens only
-    with_mask = part.balance
+    with_mask = part.balance_loss
     part.real = None
     part(x[real].reshape(1, -1, 32))
-    assert torch.isclose(with_mask, part.balance)  # the balance loss counts the real tokens alone
+    assert torch.isclose(with_mask, part.balance_loss)  # the balance loss counts the real tokens alone
 
 
 def test_learning_rate_schedule():
@@ -170,7 +170,7 @@ def test_a_top_1_router_learns_from_the_answers():
 def test_train_layers_counts_from_the_top_and_zero_trains_everything():
     """Gemini review, round 2: 30 of 30 layers unfroze the embeddings, and 0 did not undo an earlier freeze."""
     model = small_model()
-    Trainer(model, Dense(), TOKENIZER, TrainingSettings(train_layers=99))
+    Trainer(model, Dense(), TOKENIZER, TrainingSettings(train_layers=4))
     assert not model.model.embed_tokens.weight.requires_grad and model.model.layers[0].mlp.up_proj.weight.requires_grad
     trainer = Trainer(model, Dense(), TOKENIZER, TrainingSettings(train_layers=0))
     assert len(trainer.weights) == len(list(model.parameters()))
@@ -211,3 +211,27 @@ def test_the_balance_loss_is_counted_once():
     model(a_batch()[0])
     kind = MixtureOfExperts()
     assert kind.extra_loss(model) > 0 and kind.extra_loss(model) == 0
+
+
+def test_old_gradients_do_not_change_the_first_step():
+    """Gemini review, round 4: gradients were cleared only after a step, so leftovers changed the first one."""
+    def first_step(stale):
+        model = small_model()
+        if stale:
+            for weight in model.parameters():
+                weight.grad = torch.full_like(weight, 100.0)
+        Trainer(model, Dense(), TOKENIZER, TrainingSettings(steps=1, batch=4)).train(EXAMPLES)
+        return model.model.layers[0].mlp.up_proj.weight.detach().clone()
+    assert torch.equal(first_step(stale=False), first_step(stale=True))
+
+
+def test_a_speed_test_is_recorded_as_one_and_settings_are_checked():
+    """Gemini review, round 4: a speed test reported its planned steps as 60 and "planned steps done"."""
+    run = Trainer(small_model(), Dense(), TOKENIZER, TrainingSettings(batch=4)).train(EXAMPLES, speedtest=2)
+    assert run["steps_planned"] == 2 and run["stop"] == "speed test done"
+    assert TrainingSettings(schedule="time").planned_steps() > 60 and TrainingSettings().planned_steps() == 60
+    for settings in (TrainingSettings(train_layers=99), TrainingSettings(minutes=0)):
+        with pytest.raises(ValueError):
+            Trainer(small_model(), Dense(), TOKENIZER, settings)
+    with pytest.raises(ValueError):
+        TimeSchedule(0, 5)

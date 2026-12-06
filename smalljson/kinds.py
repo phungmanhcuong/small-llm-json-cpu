@@ -79,7 +79,9 @@ class GatedPass(nn.Module):
 
     def forward(self, layer, x, cos, sin, mask=None, cache=None):
         change = layer(x, cos, sin, mask, cache, self.slot) - x  # what this pass would add to the numbers
-        return x + self.gate * change  # with the gate at 0, the numbers stay exactly as they were
+        # With the gate at 0, the numbers stay exactly as they were. The gate can still learn: the output's
+        # gradient with respect to the gate is `change`, which is not 0, so training can move the gate away from 0.
+        return x + self.gate * change
 
 
 class LoopedBackbone(Backbone):
@@ -90,6 +92,8 @@ class LoopedBackbone(Backbone):
     def __init__(self, dense, passes):
         # Backbone.__init__ would build 30 new layers with random weights. We want the trained ones, so this skips
         # it and takes over every part of the dense backbone instead; the weights keep their names.
+        if list(dense.parameters(recurse=False)) or list(dense.buffers(recurse=False)):
+            raise ValueError("a Backbone must keep all its weights in its child parts")
         nn.Module.__init__(self)
         for name, part in dense.named_children():
             setattr(self, name, part)
@@ -136,11 +140,11 @@ class ExpertFeedForward(nn.Module):
         nn.init.normal_(self.router.weight, std=0.02)  # random, so the tokens spread over the experts
         self.topk = topk
         self.real = None  # set by training: which positions are real tokens (not padding)
-        self.balance = None  # the load-balancing loss of the last forward pass
+        self.balance_loss = None  # the load-balancing loss of the last forward pass
 
     def forward(self, x):
         flat = x.reshape(-1, x.shape[-1])
-        self.balance = None  # set again below, by a forward pass in training mode
+        self.balance_loss = None  # set again below, by a forward pass in training mode
         if self.real is not None and self.real.numel() == flat.shape[0]:
             out = torch.zeros_like(flat)  # padding goes to no expert: nothing reads it
             out[self.real] = self.route(flat[self.real])
@@ -167,7 +171,7 @@ class ExpertFeedForward(nn.Module):
                 out.index_add_(0, rows, expert(flat[rows]) * weight)
         if self.training:  # load-balancing loss (Switch Transformer): smallest when the experts share the tokens equally
             share = F.one_hot(chosen, len(self.experts)).float().sum((0, 1)) / (flat.shape[0] * self.topk)
-            self.balance = len(self.experts) * (share * probs.mean(0)).sum()
+            self.balance_loss = len(self.experts) * (share * probs.mean(0)).sum()
         return out
 
 
@@ -204,9 +208,9 @@ class MixtureOfExperts(ModelKind):
     def extra_loss(self, model):
         """The mean load-balancing loss of the last forward pass. Reading it also clears it, so it is counted
         once and its computation graph is let go."""
-        values = [part.balance for part in self.expert_parts(model) if part.balance is not None]
+        values = [part.balance_loss for part in self.expert_parts(model) if part.balance_loss is not None]
         for part in self.expert_parts(model):
-            part.balance = None
+            part.balance_loss = None
         return torch.stack(values).mean() if values else torch.zeros(())
 
 

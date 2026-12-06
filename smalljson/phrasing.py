@@ -30,15 +30,17 @@ class Phrasebook:
     def plural(item):
         return PLURALS[item]
 
-    def item_word(self, item, number):
-        return item if number == 1 else self.plural(item)
+    @staticmethod
+    def item_word(item, number):
+        return item if number == 1 else PLURALS[item]
 
     @staticmethod
     def period(hour):
         """The part of the day a 24-hour hour falls in."""
         return "in the morning" if hour < 12 else ("in the afternoon" if hour < 17 else "in the evening")
 
-    def time_phrases(self, hour, minute):
+    @staticmethod
+    def time_phrases(hour, minute):
         """Every way a message may say the 24-hour time hour:minute ("17:30" -> "half past 5 in the evening").
         AnswerSampler.QUARTER_TO_HOURS (data.py) follows the same "never quarter to 12" rule, and the Gemini
         checker's time_forms (gemini.py) starts from this list and adds more ways people write times."""
@@ -47,15 +49,15 @@ class Phrasebook:
         out = [f"{hour:02d}:{minute:02d}"]
         if minute == 0:
             out += [f"{h12} {ampm}", f"{h12}{ampm}"]
-            out += ["noon", "midday"] if hour == 12 else [f"{h12} o'clock {self.period(hour)}"]
+            out += ["noon", "midday"] if hour == 12 else [f"{h12} o'clock {Phrasebook.period(hour)}"]
         else:
             out += [f"{h12}:{minute:02d} {ampm}", f"{h12}:{minute:02d}{ampm}"]
         if minute == 15:
-            out.append(f"quarter past {h12} {self.period(hour)}")
+            out.append(f"quarter past {h12} {Phrasebook.period(hour)}")
         if minute == 30:
-            out.append(f"half past {h12} {self.period(hour)}")
+            out.append(f"half past {h12} {Phrasebook.period(hour)}")
         if minute == 45 and hour + 1 != 12:  # "quarter to 12" would be ambiguous, so it is never used
-            out.append(f"quarter to {(hour + 1) % 12 or 12} {self.period(hour + 1)}")
+            out.append(f"quarter to {(hour + 1) % 12 or 12} {Phrasebook.period(hour + 1)}")
         return out
 
     @staticmethod

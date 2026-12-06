@@ -76,9 +76,10 @@ def main():
             setattr(options, names[key], value)
     trainer = Trainer(model, kind, tokenizer, TrainingSettings(
         steps=options.steps, minutes=options.minutes, batch=options.batch, lr=options.lr, warmup=options.warmup,
-        schedule=options.schedule, balance=options.balance, train_layers=options.train_layers, seed=options.seed))
+        schedule=options.schedule, balance_weight=options.balance, train_layers=options.train_layers, seed=options.seed))
+    trained = f"top {options.train_layers} layers; the embeddings stay frozen" if options.train_layers else "all"
     print(f"model {options.model} as {options.arch}: {count_weights(model):,} weights, training "
-          f"{sum(w.numel() for w in trainer.weights):,} (top {options.train_layers or 'all'} layers), "
+          f"{sum(w.numel() for w in trainer.weights):,} ({trained}), "
           f"{options.threads} threads; loaded in {time.monotonic() - loaded:.1f} s", flush=True)
 
     examples = JsonlFile(Path(options.data) / "train.jsonl").examples()
@@ -87,8 +88,9 @@ def main():
     run = trainer.train(examples, options.speedtest)
     if options.speedtest:
         timed = [row["seconds"] for row in run["log"][1:]] or [run["log"][0]["seconds"]]
-        print(f"SPEED {sum(timed) / len(timed):.2f} s per step of {options.batch} examples "
-              f"(mean of {len(timed)} steps after the first)", flush=True)
+        which = f"mean of {len(timed)} steps after the first" if len(run["log"]) > 1 else \
+            "the first step only, which also includes one-time setup"
+        print(f"SPEED {sum(timed) / len(timed):.2f} s per step of {options.batch} examples ({which})", flush=True)
         return
     out = Path(options.out)
     Checkpoint(out).save(model, kind, base.folder / "tokenizer.json")

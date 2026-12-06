@@ -72,7 +72,9 @@ class StrictScorer:
 
 
 class Evaluator:
-    """Makes a model answer test messages, many at a time, and keeps what it wrote."""
+    """Makes a model answer test messages, many at a time, and keeps what it wrote. The model's generate() must
+    take a list of prompts (token numbers) and return, for each, only the tokens it wrote, ending at the end
+    token: LanguageModel.generate does."""
 
     def __init__(self, model, tokenizer, batch=32, max_new_tokens=72, shots=(), prompt_format=None):
         self.model, self.tokenizer = model, tokenizer
@@ -92,8 +94,10 @@ class Evaluator:
         for start in range(0, len(prompts), self.batch):
             # SmolLM2 has no padding token, so the end token also fills the padding. That is safe: the mask hides
             # the padding, and generate() stops a row only on the tokens it writes, never on the prompt's padding.
-            written = self.model.generate(prompts[start:start + self.batch], end_id=self.end_id, pad_id=self.end_id,
+            batch = prompts[start:start + self.batch]
+            written = self.model.generate(batch, end_id=self.end_id, pad_id=self.end_id,
                                           max_new_tokens=self.max_new_tokens)
+            assert len(written) == len(batch)  # one answer per prompt, so the answers line up with the messages
             outputs += [self.format.answer_part(self.tokenizer.decode(ids)) for ids in written]
         return outputs
 

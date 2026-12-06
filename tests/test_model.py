@@ -245,3 +245,10 @@ def test_llama_defaults_and_a_plain_rope_scaling_entry(tmp_path):
     (tmp_path / "config.json").write_text(json.dumps(sizes))
     config = ModelConfig.from_file(tmp_path / "config.json")
     assert config.tie_word_embeddings is False and config.rms_norm_eps == 1e-6
+
+
+def test_a_config_with_only_its_sizes_gets_llama_defaults(tmp_path):
+    """Gemini review, round 4: missing sizes got SmolLM2's values, and "rope_type": null was refused."""
+    (tmp_path / "config.json").write_text(json.dumps({"rope_scaling": {"rope_type": None, "type": "default"}}))
+    config = ModelConfig.from_file(tmp_path / "config.json")
+    assert (config.vocab_size, config.hidden_size, config.num_hidden_layers, config.head_dim) == (32000, 4096, 32, 128)

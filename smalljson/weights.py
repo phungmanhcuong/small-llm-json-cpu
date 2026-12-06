@@ -10,6 +10,7 @@ import json
 import math
 import struct
 import sys
+import tempfile
 from pathlib import Path
 
 import torch
@@ -37,14 +38,15 @@ class SafetensorsFile:
         file_size = self.path.stat().st_size
         start = stream.read(8)
         size = struct.unpack("<Q", start)[0] if len(start) == 8 else None
-        raw = stream.read(size) if size is not None and size <= file_size - 8 else b""
-        if size is None or len(raw) != size:
+        raw = stream.read(size) if size is not None and size <= min(file_size - 8, 100_000_000) else b""
+        if size is None or len(raw) != size or not raw.startswith(b"{"):  # "{": the header must be a JSON object
             raise ValueError(f"{self.path}: not a complete safetensors file")
         return json.loads(raw)
 
     def read(self):
         """Every tensor of the file. They share one block of memory with the whole file, so keeping any one of them
-        keeps the whole file in memory (models copy the numbers into their own weights, which is fine)."""
+        keeps the whole file in memory (models copy the numbers into their own weights, which is fine). To change
+        a tensor in place, .clone() it first: writing to one view would change the shared block."""
         with open(self.path, "rb") as stream:
             header = self.read_header(stream)
             data = bytearray(self.path.stat().st_size - stream.tell())
@@ -65,15 +67,16 @@ class SafetensorsFile:
                 tensors[name] = torch.empty(info["shape"], dtype=dtype)
             else:  # a view into `data`, not a copy: writing to the tensor would change `data`
                 tensors[name] = torch.frombuffer(data, dtype=dtype, count=count, offset=begin).reshape(info["shape"])
-        edges = [edge for span in sorted(spans) for edge in span]
-        if edges and (edges[0] != 0 or edges[-1] != len(data) or edges[1:-1:2] != edges[2::2]):
+        edges = [edge for span in sorted(spans) for edge in span] or [0, 0]  # no tensors: no data either
+        if edges[0] != 0 or edges[-1] != len(data) or edges[1:-1:2] != edges[2::2]:
             raise ValueError(f"{self.path}: the tensors overlap, leave gaps, or do not fill the file")
         return tensors
 
     def write(self, tensors, metadata=None):
-        """Bigger number types first, so every tensor starts at a multiple of its own size (aligned reads)."""
+        """Bigger number types first, so every tensor starts at a multiple of its own size (aligned reads). The file
+        is written under a temporary name and then renamed, so a failed write never leaves half a file."""
         items = sorted(tensors.items(), key=lambda item: (-item[1].element_size(), item[0]))
-        header, offset = {"__metadata__": metadata or {"format": "pt"}}, 0
+        header, offset = {"__metadata__": {"format": "pt"} if metadata is None else metadata}, 0
         for name, tensor in items:
             size = tensor.numel() * tensor.element_size()
             header[name] = {"dtype": NAMES[tensor.dtype], "shape": list(tensor.shape),
@@ -82,11 +85,16 @@ class SafetensorsFile:
         text = json.dumps(header, separators=(",", ":")).encode()
         text += b" " * (-len(text) % 8)  # pad the header, so the data starts at a multiple of 8
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.path, "wb") as stream:
-            stream.write(struct.pack("<Q", len(text)) + text)
-            for _, tensor in items:
-                # contiguous(): a slice or a transposed tensor can be spread out in memory; this makes one block
-                tensor = tensor.detach().cpu().contiguous()
-                # The tensor's raw bytes, read straight from its memory. (Without NumPy, which this project does
-                # not use and which has no bfloat16 type anyway.)
-                stream.write(ctypes.string_at(tensor.data_ptr(), tensor.numel() * tensor.element_size()))
+        with tempfile.NamedTemporaryFile(dir=self.path.parent, prefix=f".{self.path.name}.", delete=False) as stream:
+            try:
+                stream.write(struct.pack("<Q", len(text)) + text)
+                for _, tensor in items:
+                    # The raw bytes are read straight from memory, so the tensor must be on the CPU and in one
+                    # block: a slice or a transposed tensor can be spread out (contiguous() makes one block).
+                    tensor = tensor.detach().cpu().contiguous()
+                    # (Without NumPy, which this project does not use and which has no bfloat16 type anyway.)
+                    stream.write(ctypes.string_at(tensor.data_ptr(), tensor.numel() * tensor.element_size()))
+            except BaseException:
+                Path(stream.name).unlink(missing_ok=True)
+                raise
+        Path(stream.name).replace(self.path)

@@ -22,6 +22,8 @@ with care. All the runs at a glance (the same table as in the README, built from
 | moe_c2 | comparison 2 (fixed code): mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 776 | 8.5 min | 97.0% | 83.5% | 95.5% |
 <!-- results:end -->
 
+The runs in the order they were made (an arrow means "came next", not "used the same data"):
+
 ```mermaid
 flowchart LR
     B["before:<br>untrained"] --> R1["r1: first run"]
@@ -77,8 +79,11 @@ A better fit for the dense runs is the learning rate at the end:
 - `dense_c1` and `r4` hit the time limit before their schedule finished, so their learning rate ended at
   19.3%<!--dense_c1/last_lr--> and 18.7%<!--r4/last_lr--> of its peak. They got
   85.0%<!--dense_c1/test_new/place--> and 81.0%<!--r4/test_new/place--> of new place names right.
-- The dense runs whose rate fell to 10.8%<!--dense_c2/last_lr--> got 92.5%<!--r2/test_new/place--> to
-  96.0%<!--dense_c2/test_new/place--> of them right.
+- `r2` and `dense_c2` trained on the same data (code-written plus Gemini messages), and their rate fell to
+  10.8%<!--r2/last_lr--> and 10.8%<!--dense_c2/last_lr-->. They got 92.5%<!--r2/test_new/place--> and
+  96.0%<!--dense_c2/test_new/place--> of new place names right.
+- `r1` also ended at 10.8%<!--r1/last_lr-->, but got only 80.5%<!--r1/test_new/place-->: it had no Gemini
+  messages, so it is not a fair comparison.
 
 But the mixture-of-experts runs do not fit. `moe_c1` ended at 15.3%<!--moe_c1/last_lr--> and got
 95.0%<!--moe_c1/test_new/place--> of new place names right; `moe_c2` ended at 11.9%<!--moe_c2/last_lr-->

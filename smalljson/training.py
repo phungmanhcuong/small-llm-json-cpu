@@ -21,15 +21,20 @@ NOT_SCORED = -100  # the label of a token the loss ignores (the prompt and the p
 
 @dataclass
 class TrainingSettings:
-    steps: int = 60  # planned optimizer steps; with schedule "time" only an upper limit, so set it high
+    steps: int = None  # planned optimizer steps; None means 60 for schedule "steps" and no limit for "time"
     minutes: float = 9.5  # hard limit for the training loop
     batch: int = 8  # examples per step
     lr: float = 2e-4  # peak learning rate
     warmup: int = 5  # steps to reach the peak
     schedule: str = "steps"  # "steps" (StepSchedule) or "time" (TimeSchedule)
-    balance: float = 0.01  # MoE only: weight of the load-balancing loss
+    balance_weight: float = 0.01  # MoE only: how much the load-balancing loss counts
     train_layers: int = 0  # dense only: train only the top N layers (0 = all)
     seed: int = 0
+
+    def planned_steps(self):
+        if self.steps is not None:
+            return self.steps
+        return 60 if self.schedule == "steps" else 1_000_000  # the clock schedule ends at the time limit
 
 
 class StepSchedule:
@@ -53,6 +58,8 @@ class TimeSchedule:
     guessing their speed."""
 
     def __init__(self, limit_seconds, warmup):
+        if limit_seconds <= 0:
+            raise ValueError("the time limit must be above 0")
         self.limit, self.warm = limit_seconds, max(1, warmup)
 
     def scale(self, step, elapsed):
@@ -119,15 +126,18 @@ class Trainer:
             raise ValueError("train_layers works with the dense kind only (it would freeze the looped gates)")
         if settings.schedule not in ("steps", "time"):
             raise ValueError(f"unknown schedule {settings.schedule!r}: use \"steps\" or \"time\"")
+        if settings.minutes <= 0:
+            raise ValueError("minutes must be above 0")
         self.model, self.kind, self.tokenizer, self.settings = model, kind, tokenizer, settings
         self.weights = self.trainable_weights()
         self.optimizer = torch.optim.AdamW(self.weights, lr=settings.lr, betas=(0.9, 0.95), weight_decay=0.0)
 
     def trainable_weights(self):
-        """Every weight (train_layers 0), or only the top `train_layers` layers and the final norm."""
+        """Every weight (train_layers 0), or only the top `train_layers` layers and the final norm. With
+        train_layers above 0, the embedding table, and so the tied output layer, stays frozen."""
         layers, model = self.settings.train_layers, self.model
-        if layers < 0:
-            raise ValueError("train_layers must be 0 (every weight) or more")
+        if not 0 <= layers <= len(model.model.layers):
+            raise ValueError(f"train_layers must be from 0 (every weight) to {len(model.model.layers)}")
         for weight in model.parameters():
             weight.requires_grad = layers == 0
         if layers:
@@ -153,11 +163,12 @@ class Trainer:
         A speed test (speedtest > 0) trains for real: the model and the optimizer have changed afterwards."""
         settings, model = self.settings, self.model
         batches = iter(Batcher(examples, self.tokenizer, settings.batch, random.Random(settings.seed)))
-        planned, limit = speedtest or settings.steps, settings.minutes * 60
+        planned, limit = speedtest or settings.planned_steps(), settings.minutes * 60
         clock = settings.schedule == "time" and not speedtest
         schedule = TimeSchedule(limit, settings.warmup) if clock else StepSchedule(planned, settings.warmup)
         model.train()
-        log, started, step_seconds, stop = [], time.monotonic(), 0.0, "planned steps done"
+        log, started, step_seconds = [], time.monotonic(), 0.0
+        stop = "speed test done" if speedtest else "planned steps done"
         for step in range(planned):
             elapsed = time.monotonic() - started
             if not speedtest and elapsed + step_seconds > limit:
@@ -168,12 +179,12 @@ class Trainer:
                 group["lr"] = settings.lr * scale
             begin = time.monotonic()
             ids, labels, real = next(batches)
+            self.optimizer.zero_grad(set_to_none=True)  # before the step, so no old gradient can sneak in
             answer = self.answer_loss(ids, labels, real)
-            loss = answer + settings.balance * self.kind.extra_loss(model)
+            loss = answer + settings.balance_weight * self.kind.extra_loss(model)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(self.weights, 1.0)
             self.optimizer.step()
-            self.optimizer.zero_grad(set_to_none=True)
             step_seconds = time.monotonic() - begin
             # "loss" is the answer loss only, so it can be compared across the three kinds.
             log.append({"step": step + 1, "loss": round(answer.item(), 4), "seconds": round(step_seconds, 2),
@@ -182,6 +193,6 @@ class Trainer:
                   f"elapsed {time.monotonic() - started:6.1f} s", flush=True)
         model.eval()
         return {"arch": self.kind.to_dict(), "weights": f"{count_weights(model):,} weights", "steps_done": len(log),
-                "steps_planned": settings.steps, "stop": stop, "training_seconds": round(time.monotonic() - started, 1),
+                "steps_planned": planned, "stop": stop, "training_seconds": round(time.monotonic() - started, 1),
                 "examples_seen": len(log) * settings.batch, "train_rows": len(examples), "settings": asdict(settings),
                 "log": log}

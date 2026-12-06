@@ -115,3 +115,22 @@ def test_the_reader_refuses_overlapping_tensors(tmp_path):
     path.write_bytes(raw[:8] + header.encode() + raw[8 + size:])
     with pytest.raises(ValueError, match="overlap"):
         SafetensorsFile(path).read()
+
+
+def test_header_and_leftover_rules_and_a_failed_write(tmp_path, monkeypatch):
+    """Gemini review, round 4: bytes after a file with no tensors, and a header that is not a JSON object, went
+    unnoticed; an empty metadata dict was replaced; a failed write left half a file behind."""
+    path = tmp_path / "w.safetensors"
+    path.write_bytes(struct.pack("<Q", 8) + b'{}      ' + b"leftover")
+    with pytest.raises(ValueError, match="fill"):
+        SafetensorsFile(path).read()
+    path.write_bytes(struct.pack("<Q", 2) + b"[]")
+    with pytest.raises(ValueError):
+        SafetensorsFile(path).read()
+    SafetensorsFile(path).write({"w": torch.ones(2)}, metadata={})
+    assert SafetensorsFile(path).header()["__metadata__"] == {}
+    import ctypes
+    monkeypatch.setattr(ctypes, "string_at", lambda *args: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        SafetensorsFile(tmp_path / "new.safetensors").write({"w": torch.ones(2)})
+    assert [p.name for p in tmp_path.iterdir()] == ["w.safetensors"]  # no half file, no leftover temporary file
