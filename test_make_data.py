@@ -51,3 +51,20 @@ def test_same_seed_same_bytes(tmp_path):
     make(tmp_path / "b")
     for name in ("train", "test_same", "test_new"):
         assert (tmp_path / "a" / f"{name}.jsonl").read_bytes() == (tmp_path / "b" / f"{name}.jsonl").read_bytes()
+
+
+def test_varied_training_data_never_holds_a_test_message(tmp_path):
+    make(tmp_path / "base")
+    subprocess.run([sys.executable, str(HERE / "make_data.py"), str(tmp_path / "v2"), "--train-only", "--train", "400",
+                    "--seed", "7", "--varied-places", "0.5", "--quarter-to", "0.2", "--avoid",
+                    str(tmp_path / "base" / "test_same.jsonl"), str(tmp_path / "base" / "test_new.jsonl")],
+                   check=True, capture_output=True)
+    rows = [json.loads(line) for line in open(tmp_path / "v2" / "train.jsonl")]
+    tests = {json.loads(line)["message"] for name in ("test_same", "test_new")
+             for line in open(tmp_path / "base" / f"{name}.jsonl")}
+    assert not (tmp_path / "v2" / "test_same.jsonl").exists()
+    assert not any(row["message"] in tests for row in rows)
+    assert not any(row["answer"]["place"] in md.NEW_PLACES for row in rows)
+    made_up = sum(row["answer"]["place"] not in md.TRAIN_PLACES for row in rows)
+    assert 0.35 < made_up / len(rows) < 0.65
+    assert sum("quarter to" in row["message"].lower() for row in rows) / len(rows) > 0.15

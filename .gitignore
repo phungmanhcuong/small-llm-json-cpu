@@ -3,3 +3,4 @@ model*/
 results*/
 __pycache__/
 .pytest_cache/
+data_v2/

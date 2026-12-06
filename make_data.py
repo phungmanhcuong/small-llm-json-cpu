@@ -37,6 +37,17 @@ TRAIN_PLACES = [
     "Ash Grove", "Bay Road", "Castle Street",
 ]
 NEW_PLACES = ["Kestrel Way", "Lantern Lane", "Marsh Road", "Nettle Street", "Orchard Rise", "Pebble Wharf"]
+# Parts for made-up place names (training only). None of these words is in NEW_PLACES.
+NAME_WORDS = ["Copper", "Falcon", "Meadow", "Thistle", "Beacon", "Harvest", "Silver", "Hazel", "Sparrow",
+              "Bramble", "Clover", "Primrose", "Raven", "Saffron", "Tinker", "Walnut", "Amber", "Birch",
+              "Crystal", "Daisy", "Ember", "Frost", "Granite", "Juniper"]
+NAME_STARTS = ["Tal", "Mir", "Quen", "Bram", "Cor", "Dun", "Fel", "Gar", "Hol", "Jen", "Kel", "Lor", "Pel",
+               "Ros", "Sal", "Tor", "Vel", "Wen", "Yar", "Zan", "Bel", "Cal", "Dor", "Fen"]
+NAME_ENDS = ["ver", "by", "ton", "wick", "ford", "ley", "mere", "ham", "dale", "worth", "stead", "more", "field",
+             "brook", "bury", "well"]
+STREET_WORDS = ["Road", "Lane", "Street", "Way", "Close", "Rise", "Wharf", "Court", "Avenue", "Square", "Park",
+                "Hill", "Gate", "Dock", "Yard", "Terrace", "Drive", "Grove", "Walk", "Point", "View", "Row",
+                "Place", "Crescent"]
 
 # Sentence patterns. {Act} with a capital letter means "start this phrase with a capital".
 TRAIN_PATTERNS = [
@@ -126,22 +137,41 @@ def capital(text):
     return text[:1].upper() + text[1:]
 
 
-def example(rng, patterns, places):
-    """Pick an answer first, then write one message that says exactly that answer."""
+def made_up_place(rng):
+    """A place name the model has never seen, so it must learn to copy names, not memorise them."""
+    while True:
+        first = (rng.choice(NAME_WORDS) if rng.random() < 0.5
+                 else rng.choice(NAME_STARTS) + rng.choice(NAME_ENDS))
+        name = f"{first} {rng.choice(STREET_WORDS)}"
+        if name not in NEW_PLACES and name not in TRAIN_PLACES:
+            return name
+
+
+def example(rng, patterns, places, varied=0.0, quarter_to=0.0):
+    """Pick an answer first, then write one message that says exactly that answer.
+
+    varied: share of messages with a made-up place name. quarter_to: share of messages whose time
+    is said as "quarter to ...". Both are 0 for the shipped files, which keeps their bytes unchanged.
+    """
     action = rng.choice(list(ACTIONS))
     item = rng.choice(list(ITEMS))
     number = rng.randint(1, 20)
     day = rng.choice(DAYS)
-    hour, minute = rng.randint(8, 19), rng.choice([0, 15, 30, 45])
-    place = rng.choice(places)
+    quarter = bool(quarter_to) and rng.random() < quarter_to
+    if quarter:  # "quarter to X" is 45 minutes past the hour before X, the slip run 1 made most
+        hour, minute = rng.choice([h for h in range(8, 19) if h != 11]), 45
+    else:
+        hour, minute = rng.randint(8, 19), rng.choice([0, 15, 30, 45])
+    place = made_up_place(rng) if varied and rng.random() < varied else rng.choice(places)
     urgent = rng.random() < 0.3
+    times = time_phrases(hour, minute)
     words = {
         "act": rng.choice(ACTIONS[action]),
         "qty": rng.choice(quantity_phrases(number)),
         "item": item if number == 1 else ITEMS[item],
         "place": f"{rng.choice(PLACE_WORDS[action])} {place}",
         "day": rng.choice(day_phrases(day)),
-        "time": "at " + rng.choice(time_phrases(hour, minute)),
+        "time": "at " + (next(t for t in times if t.startswith("quarter to")) if quarter else rng.choice(times)),
     }
     words.update({capital(key): capital(value) for key, value in list(words.items())})
     body = rng.choice(patterns).format(**words)
@@ -156,10 +186,10 @@ def example(rng, patterns, places):
     return {"message": message, "answer": answer}
 
 
-def build(rng, count, patterns, places, taken):
+def build(rng, count, patterns, places, taken, varied=0.0, quarter_to=0.0):
     rows = []
     while len(rows) < count:
-        row = example(rng, patterns, places)
+        row = example(rng, patterns, places, varied, quarter_to)
         if row["message"] not in taken:  # no message appears twice, in any file
             taken.add(row["message"])
             rows.append(row)
@@ -172,14 +202,21 @@ def main():
     cli.add_argument("--train", type=int, default=3000)
     cli.add_argument("--test", type=int, default=200, help="rows in each test file")
     cli.add_argument("--seed", type=int, default=20261206)
+    cli.add_argument("--train-only", action="store_true", help="write only train.jsonl (keeps the test files)")
+    cli.add_argument("--varied-places", type=float, default=0.0, help="share of training rows with a made-up place")
+    cli.add_argument("--quarter-to", type=float, default=0.0, help="share of training rows with a 'quarter to' time")
+    cli.add_argument("--avoid", nargs="*", default=[], help="files whose messages must not appear in training")
     options = cli.parse_args()
 
     rng, taken = random.Random(options.seed), set()
-    files = {
-        "train": build(rng, options.train, TRAIN_PATTERNS, TRAIN_PLACES, taken),
-        "test_same": build(rng, options.test, TRAIN_PATTERNS, TRAIN_PLACES, taken),
-        "test_new": build(rng, options.test, NEW_PATTERNS, NEW_PLACES, taken),
-    }
+    for path in options.avoid:  # never train on a test message
+        with open(path) as stream:
+            taken |= {json.loads(line)["message"] for line in stream}
+    files = {"train": build(rng, options.train, TRAIN_PATTERNS, TRAIN_PLACES, taken,
+                            options.varied_places, options.quarter_to)}
+    if not options.train_only:
+        files["test_same"] = build(rng, options.test, TRAIN_PATTERNS, TRAIN_PLACES, taken)
+        files["test_new"] = build(rng, options.test, NEW_PATTERNS, NEW_PLACES, taken)
     out = Path(options.out)
     out.mkdir(parents=True, exist_ok=True)
     for name, rows in files.items():
