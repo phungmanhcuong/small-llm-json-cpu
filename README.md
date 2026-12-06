@@ -78,23 +78,26 @@ python3 -m venv .venv
 
 On Windows, write `.venv\Scripts\python` and `.venv\Scripts\pip` instead of `.venv/bin/...`.
 
-**2. Download the model from the latest release and check it**
+**2. Download a model from the latest release and check it**
+
+The release has one model of each kind: `small-llm-json-dense.zip`, `small-llm-json-loop.zip` and
+`small-llm-json-moe.zip` (see the results below). These steps use the dense one.
 
 ```bash
-curl -LO https://github.com/phungmanhcuong/small-llm-json-cpu/releases/latest/download/small-llm-json-model.zip
+curl -LO https://github.com/phungmanhcuong/small-llm-json-cpu/releases/latest/download/small-llm-json-dense.zip
 curl -LO https://github.com/phungmanhcuong/small-llm-json-cpu/releases/latest/download/SHA256SUMS.txt
-shasum -a 256 -c SHA256SUMS.txt        # on Linux: sha256sum -c SHA256SUMS.txt
-unzip small-llm-json-model.zip         # makes the folder small-llm-json-model/
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing     # on Linux: sha256sum -c SHA256SUMS.txt --ignore-missing
+unzip small-llm-json-dense.zip                       # makes the folder small-llm-json-dense/
 ```
 
-The check must print `small-llm-json-model.zip: OK`. If it does not, the download is broken:
+The check must print `small-llm-json-dense.zip: OK`. If it does not, the download is broken:
 download it again.
 
 **3. Try it on your own messages**
 
 ```bash
-.venv/bin/python try_model.py small-llm-json-model "Hi, can you pick up 3 boxes from North Gate tomorrow at 5 pm?"
-.venv/bin/python try_model.py small-llm-json-model     # or type messages, one per line; Ctrl-D to stop
+.venv/bin/python try_model.py small-llm-json-dense "Hi, can you pick up 3 boxes from North Gate tomorrow at 5 pm?"
+.venv/bin/python try_model.py small-llm-json-dense     # or type messages, one per line; Ctrl-D to stop
 ```
 
 It prints the JSON and how long the answer took (about a second on a laptop).
@@ -103,7 +106,7 @@ It prints the JSON and how long the answer took (about a second on a laptop).
 
 ```bash
 .venv/bin/python make_data.py data
-.venv/bin/python evaluate.py --model small-llm-json-model --out my_results \
+.venv/bin/python evaluate.py --model small-llm-json-dense --out my_results \
     --tests data/test_same.jsonl data/test_new.jsonl gemini/gemini_test.jsonl
 ```
 
