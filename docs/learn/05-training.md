@@ -56,6 +56,7 @@ in the same 8.5 minutes they take fewer steps.
 
 <!-- charts:start -->
 ```mermaid
+%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#1f6feb"}}}}%%
 xychart-beta
     title "dense (dense_c2): answer loss at each step"
     x-axis "training step" 1 --> 139
@@ -64,6 +65,7 @@ xychart-beta
 ```
 
 ```mermaid
+%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#1f6feb"}}}}%%
 xychart-beta
     title "gated looped (loop_v2): answer loss at each step"
     x-axis "training step" 1 --> 89
@@ -72,6 +74,7 @@ xychart-beta
 ```
 
 ```mermaid
+%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#1f6feb"}}}}%%
 xychart-beta
     title "mixture of experts (moe_c2): answer loss at each step"
     x-axis "training step" 1 --> 97
@@ -80,6 +83,7 @@ xychart-beta
 ```
 
 ```mermaid
+%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#1f6feb"}}}}%%
 xychart-beta
     title "dense (dense_c2): learning rate as a share of its peak"
     x-axis "training step" 1 --> 139

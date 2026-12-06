@@ -106,9 +106,10 @@ class TrainingCharts(GeneratedBlock):
 
     START, END = "<!-- charts:start -->", "<!-- charts:end -->"
     RUNS = (("dense_c2", "dense"), ("loop_v2", "gated looped"), ("moe_c2", "mixture of experts"))
+    LINE_COLOUR = '%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#1f6feb"}}}}%%'  # readable when dark
 
     def chart(self, title, y_name, values, top):
-        return "\n".join(["```mermaid", "xychart-beta", f'    title "{title}"',
+        return "\n".join(["```mermaid", self.LINE_COLOUR, "xychart-beta", f'    title "{title}"',
                           f'    x-axis "training step" 1 --> {len(values)}', f'    y-axis "{y_name}" 0 --> {top}',
                           "    line [" + ", ".join(f"{v:g}" for v in values) + "]", "```"])
 

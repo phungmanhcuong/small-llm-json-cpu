@@ -85,9 +85,9 @@ You need Python 3.10 or newer. No GPU is needed.
 git clone https://github.com/phungmanhcuong/small-llm-json-cpu.git
 cd small-llm-json-cpu
 python3 -m venv .venv && .venv/bin/pip install -r dependencies.txt
-.venv/bin/python make_data.py data                   # the practice data (about a second)
-.venv/bin/python train.py --out model --minutes 9    # fine-tune; downloads the 269 MB base model once
-.venv/bin/python try_model.py model "Hi, can you pick up 3 boxes from North Gate tomorrow at 5 pm?"
+.venv/bin/python make_data.py data                  # the practice data, in about a second
+.venv/bin/python train.py --out model --minutes 9   # downloads the base model once (269 MB)
+.venv/bin/python try_model.py model "Pick up 3 boxes from North Gate tomorrow at 5 pm"
 ```
 
 On Windows, write `.venv\Scripts\python` and `.venv\Scripts\pip` instead of `.venv/bin/...`.

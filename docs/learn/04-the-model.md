@@ -95,7 +95,7 @@ sequenceDiagram
     M-->>T: best next token, added to the text
     T->>M: only the newest token
     M-->>T: best next token, added to the text
-    Note over T,M: repeat until the model writes the end token, at most 72 tokens
+    Note over T,M: repeat until the end token (72 tokens at most)
 ```
 
 - **Greedy.** The model always takes the highest score. There is no randomness, so the same model always
