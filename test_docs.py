@@ -25,7 +25,7 @@ UNTAGGED_PERCENT = re.compile(r"(?<![\d.,])(\d+\.\d)%(?!<!--)")
 
 def hand_written(doc):
     """The text of a doc without the results table, which make_results.py builds from runs/."""
-    return re.sub(r"<!-- results:start -->.*?<!-- results:end -->", "", doc.read_text(), flags=re.S)
+    return re.sub(r"<!-- results:start -->.*?<!-- results:end -->", "", doc.read_text(), flags=re.DOTALL)
 
 
 def source_value(tag):
