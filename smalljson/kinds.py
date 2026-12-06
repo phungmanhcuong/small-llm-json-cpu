@@ -21,7 +21,11 @@ from .model import Backbone
 
 
 class ModelKind:
-    """Turns the dense model into another kind. Each kind overrides only what it needs."""
+    """Turns the dense model into another kind. Each kind overrides only what it needs.
+
+    In each training step the trainer calls, in this order: mark_real_tokens(model, real) so the MoE kind can
+    skip padding; the forward pass; mark_real_tokens(model, None); then extra_loss(model), the MoE kind's
+    load-balancing loss of that forward pass."""
 
     name = "dense"
 
@@ -80,8 +84,11 @@ class LoopedBackbone(Backbone):
     parts, so the layers keep their weights and their names."""
 
     def __init__(self, dense, passes):
+        # Backbone.__init__ would build 30 new layers with random weights. We want the trained ones, so this skips
+        # it and takes over every part of the dense backbone instead; the weights keep their names.
         nn.Module.__init__(self)
-        self.embed_tokens, self.layers, self.norm, self.rotary = dense.embed_tokens, dense.layers, dense.norm, dense.rotary
+        for name, part in dense.named_children():
+            setattr(self, name, part)
         self.extra_passes = nn.ModuleList(passes)
 
     def run_layers(self, x, cos, sin, mask=None, cache=None):
@@ -105,6 +112,8 @@ class Looped(ModelKind):
         count = len(model.model.layers)
         if self.start is None:
             self.start = count // 2
+        if self.loops < 2 or not 0 <= self.start < count:
+            raise ValueError(f"a looped model needs loops >= 2 and a start layer from 0 to {count - 1}")
         passes, slot = [], count  # slots 0..count-1 belong to the first pass
         for _ in range(self.loops - 1):
             for index in range(self.start, count):
@@ -127,6 +136,7 @@ class ExpertFeedForward(nn.Module):
 
     def forward(self, x):
         flat = x.reshape(-1, x.shape[-1])
+        self.balance = None  # set again below, by a forward pass in training mode
         if self.real is not None and self.real.numel() == flat.shape[0]:
             out = torch.zeros_like(flat)  # padding goes to no expert: nothing reads it
             out[self.real] = self.route(flat[self.real])
@@ -134,9 +144,16 @@ class ExpertFeedForward(nn.Module):
         return self.route(flat).reshape(x.shape)
 
     def route(self, flat):
+        if flat.shape[0] == 0:  # nothing to route (a batch of padding only)
+            return flat
         probs = F.softmax(self.router(flat).float(), dim=-1)
         top, chosen = probs.topk(self.topk, dim=-1)
-        weights = (top / top.sum(-1, keepdim=True)).to(flat.dtype)  # the chosen experts' weights add up to 1
+        if self.topk == 1:
+            # top / top.sum() would be exactly 1 here, and a constant teaches the router nothing. top / top.detach()
+            # is exactly 1 too, but its gradient still tells the router whether the chosen expert helped.
+            weights = (top / top.detach()).to(flat.dtype)
+        else:
+            weights = (top / top.sum(-1, keepdim=True)).to(flat.dtype)  # the chosen experts' weights add up to 1
         out = torch.zeros_like(flat)
         for index, expert in enumerate(self.experts):
             picked = chosen == index
@@ -154,6 +171,8 @@ class MixtureOfExperts(ModelKind):
     name = "moe"
 
     def __init__(self, experts=4, topk=2, every=2):
+        if experts < 2 or not 1 <= topk <= experts or every < 1:
+            raise ValueError("a mixture of experts needs experts >= 2, topk from 1 to experts, and every >= 1")
         self.experts = experts  # copies of the feed-forward part
         self.topk = topk  # experts per token
         self.every = every  # 2 = every second layer
@@ -162,6 +181,8 @@ class MixtureOfExperts(ModelKind):
         return {"experts": self.experts, "topk": self.topk, "every": self.every}
 
     def apply(self, model):
+        if self.every > len(model.model.layers):
+            raise ValueError(f"every={self.every} would give none of the {len(model.model.layers)} layers experts")
         for index, layer in enumerate(model.model.layers):
             if (index + 1) % self.every == 0:
                 layer.mlp = ExpertFeedForward(layer.mlp, self.experts, self.topk)

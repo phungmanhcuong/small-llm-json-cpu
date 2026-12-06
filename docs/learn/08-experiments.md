@@ -3,8 +3,24 @@
 **You will learn:** what the training runs showed, in the order we learned it, and how to read results
 honestly.
 
-Run names match the results table in the [README](../../README.md). The evidence for each run is in
-[`runs/`](../../runs/). Each run was done once, so treat small differences with care.
+The evidence for each run is in [`runs/`](../../runs/). Each run was done once, so treat small differences
+with care. All the runs at a glance (the same table as in the README, built from `runs/`):
+
+<!-- results:start -->
+| Run | What it is | Kind | Trained on | Examples seen | Training time | Same patterns | New patterns and places | Gemini-written |
+|---|---|---|---|---|---|---|---|---|
+| before | the untrained model, with instructions and 2 worked examples in the prompt | dense | nothing | - | - | 1.0% | 3.5% | 2.0% |
+| r1 | first training run: code-written data | dense | 3,000 code-written | 880 | 7.1 min | 96.5% | 75.5% | 89.0% |
+| r2 | run 1 plus 400 messages written by Gemini | dense | 3,000 code-written + 400 Gemini-written | 880 | 7.0 min | 97.5% | 89.0% | 97.0% |
+| r3 | code data v2: made-up place names and more "quarter to" times | dense | 3,000 code-written v2 (made-up places, more "quarter to") | 880 | 6.9 min | 99.0% | 92.5% | 90.0% |
+| r4 | both fixes: code data v2 plus the Gemini messages | dense | 3,000 code-written v2 (made-up places, more "quarter to") + 400 Gemini-written | 1,096 | 9.0 min | 100.0% | 81.0% | 99.0% |
+| dense_c1 | comparison 1: dense | dense | 3,000 code-written + 400 Gemini-written | 1,088 | 8.9 min | 99.0% | 83.5% | 97.5% |
+| loop_v1 | comparison 1: first looped design (it failed) | loop v1 (half the layers x 2) | 3,000 code-written + 400 Gemini-written | 936 | 7.2 min | 0.0% | 0.0% | 0.0% |
+| moe_c1 | comparison 1: mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 560 | 9.0 min | 95.5% | 89.0% | 93.5% |
+| dense_c2 | comparison 2 (fixed code): dense | dense | 3,000 code-written + 400 Gemini-written | 1,112 | 8.5 min | 99.0% | 95.5% | 95.5% |
+| loop_v2 | comparison 2 (fixed code): gated looped design | loop v2 (gated) | 3,000 code-written + 400 Gemini-written | 712 | 8.4 min | 96.5% | 93.0% | 96.0% |
+| moe_c2 | comparison 2 (fixed code): mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 776 | 8.5 min | 97.0% | 83.5% | 95.5% |
+<!-- results:end -->
 
 ```mermaid
 flowchart LR
@@ -44,7 +60,7 @@ messages with new sentence patterns and new place names. Its mistakes there
   92.5%<!--r3/test_new-->, but only 90.0%<!--r3/gemini_test--> on Gemini-written messages.
 - **`r4` combined both fixes.** It got 100.0%<!--r4/test_same--> of familiar-looking messages and
   99.0%<!--r4/gemini_test--> of Gemini-written ones right, but only 81.0%<!--r4/test_new--> of new patterns
-  and places: lower than either fix alone. Lesson 4 looks at why.
+  and places: lower than either fix alone. Section 4 below looks at why.
 
 Each fix helped most with the weakness it targeted. That is only visible because they were tested one at a
 time.

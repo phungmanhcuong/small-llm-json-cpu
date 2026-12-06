@@ -89,7 +89,7 @@ def test_replies_are_checked_and_split(tmp_path):
     kept, report = GeminiReplies(tmp_path / "answers.jsonl").check([reply], train_sends=1)
     assert [e.id for e in kept["train"]] == ["g1_001"] and [e.id for e in kept["test"]] == ["g2_001"]
     assert report["lines"] == 3 and report["kept"] == 2 and report["missing"] == 1
-    assert report["dropped"] == {"place": 1}
+    assert report["dropped"] == 1 and report["failed_checks"] == {"place": 1}
 
 
 def test_checker_cases_from_the_first_review():
@@ -124,4 +124,46 @@ def test_a_repeated_reply_message_is_dropped(tmp_path):
     reply = tmp_path / "reply.md"
     reply.write_text(f"g1_001\t{text}\ng2_001\t{text.upper()}.\n")
     kept, report = GeminiReplies(tmp_path / "answers.jsonl").check([reply], train_sends=1)
-    assert report["dropped"].get("repeated") == 1 and len(kept["train"]) + len(kept["test"]) == 1
+    assert report["failed_checks"].get("repeated") == 1 and report["dropped"] == 1  # the second copy is dropped
+    assert len(kept["train"]) + len(kept["test"]) == 1
+
+
+def test_checker_cases_from_the_second_review():
+    """Gemini review, round 2: each of these was judged wrongly before."""
+    ten = Answer("pickup", "box", 10, "tomorrow", "10:00", "North Gate", False)
+    assert CHECKER.problems("Tomorrow at 10 grab 4 boxes from North Gate (10:00 am).", ten) == ["quantity"]
+    nine = Answer("delivery", "box", 2, "tomorrow", "09:00", "North Gate", False)
+    assert CHECKER.problems("Deliver 2 boxes to North Gate tomorrow evening at 9:00.", nine) == ["time"]
+    assert CHECKER.problems("Deliver 2 boxes to North Gate tomorrow at 9:00 tonight.", nine) == ["time"]
+    assert CHECKER.problems("Deliver 2 boxes to North Gate tomorrow at 9am, we close in the evening.", nine) == []
+    saturday = Answer("pickup", "box", 3, "Saturday", "10:00", "North Gate", False)
+    assert CHECKER.problems("Pick up 3 boxes that sat at North Gate at 10am.", saturday) == ["day"]
+    assert CHECKER.problems("pick up 3 boxes from North Gate on sat at 10am", saturday) == []
+    thursday = Answer("pickup", "box", 3, "Thursday", "10:00", "North Gate", False)
+    assert CHECKER.problems("Pick up 3 boxes at North Gate on Thurs at 10am.", thursday) == []
+    calm = Answer("delivery", "box", 2, "tomorrow", "10:00", "North Gate", False)
+    assert CHECKER.problems("Deliver 2 boxes to North Gate tomorrow 10am, not at all urgent", calm) == []
+    assert CHECKER.problems("Deliver 2 boxes to North Gate tomorrow 10am, we don't need it asap", calm) == []
+    rushed = Answer("delivery", "box", 2, "tomorrow", "10:00", "North Gate", True)
+    assert CHECKER.problems("Deliver 2 boxes to North Gate tomorrow 10am with no delay, ASAP", rushed) == []
+    cancel = Answer("cancel", "box", 3, "Monday", "10:00", "North Gate", False)
+    assert CHECKER.problems("Pick up 3 boxes from North Gate Monday 10am, do not cancel", cancel) == ["action"]
+    quarter = Answer("delivery", "box", 2, "tomorrow", "11:45", "North Gate", False)
+    assert CHECKER.problems("Deliver 2 boxes to North Gate tomorrow at quarter to noon.", quarter) == []
+
+
+def test_a_dropped_message_does_not_block_a_later_one(tmp_path):
+    """Gemini review, round 2: a message dropped for a wrong fact still counted as "seen", so the same words under
+    a later id with the right answer were dropped as a repeat. Messages in `avoid` are dropped too."""
+    GeminiPromptBuilder(per_send=2).write(tmp_path, sends=1)
+    rows = JsonlFile(tmp_path / "answers.jsonl").rows()
+    right = Answer.from_dict(rows[1]["answer"])
+    verb = {"pickup": "pick up", "delivery": "deliver", "return": "return", "cancel": "cancel"}[right.action]
+    text = (f"please {verb} {right.quantity} {CHECKER.book.item_word(right.item, right.quantity)} at {right.place} "
+            f"{right.day} at {right.time}" + (" urgent" if right.urgent else ""))
+    reply = tmp_path / "reply.md"
+    reply.write_text(f"g1_001\t{text}\ng1_002\t{text}\n")  # wrong for g1_001's answer, right for g1_002's
+    kept, report = GeminiReplies(tmp_path / "answers.jsonl").check([reply], train_sends=1)
+    assert [e.id for e in kept["train"]] == ["g1_002"] and report["dropped"] == 1
+    kept, report = GeminiReplies(tmp_path / "answers.jsonl", avoid=[text.upper()]).check([reply], train_sends=1)
+    assert kept["train"] == [] and report["failed_checks"].get("repeated") == 2  # both lines repeat it

@@ -94,3 +94,12 @@ def test_download_checks_every_file(tmp_path):
     with pytest.raises(ValueError, match="SHA-256"):
         hub.fetch()
     assert not (folder / "config.json").exists() and not list(folder.glob("*.part"))  # the wrong file never landed
+
+
+def test_the_reader_refuses_a_cut_off_header(tmp_path):
+    """Gemini review, round 2: a header longer than the file gave a confusing error, or none."""
+    path = tmp_path / "w.safetensors"
+    path.write_bytes(struct.pack("<Q", 100) + b"{}")
+    for reader in (SafetensorsFile(path).header, SafetensorsFile(path).read):
+        with pytest.raises(ValueError, match="complete"):
+            reader()

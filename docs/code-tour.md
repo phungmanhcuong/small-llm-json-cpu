@@ -91,8 +91,8 @@ sequenceDiagram
     participant K as ModelKind
     S->>C: load the base model (downloaded once by ModelFiles)
     C-->>S: LanguageModel and tokenizer
+    S->>K: convert(model, seed): turn the dense model into the kind
     S->>T: Trainer(model, kind, tokenizer, settings)
-    T->>K: apply(model): turn the dense model into the kind
     S->>T: train(examples)
     loop every step, until the time limit
         T->>T: Batcher: 8 examples as tokens and labels

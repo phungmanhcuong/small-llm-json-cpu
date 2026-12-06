@@ -90,3 +90,12 @@ def test_a_tokenizer_without_special_tokens(tokenizer):
     """Gemini review, round 1: with no special tokens, the text was cut between every two characters."""
     plain = ByteLevelBPETokenizer(tokenizer.vocab, list(tokenizer.ranks), {})
     assert plain.encode("hello world") == tokenizer.encode("hello world") == [28120, 905]
+
+
+def test_a_byte_level_step_without_its_pattern_is_refused(tmp_path):
+    """Gemini review, round 2: "use_regex": false would have been ignored."""
+    spec = json.loads((FIXTURES / "smollm2_tokenizer.json").read_text(encoding="utf-8"))
+    spec["pre_tokenizer"]["pretokenizers"][-1]["use_regex"] = False
+    (tmp_path / "tokenizer.json").write_text(json.dumps(spec), encoding="utf-8")
+    with pytest.raises(ValueError):
+        ByteLevelBPETokenizer.from_file(tmp_path / "tokenizer.json")

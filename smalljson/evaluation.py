@@ -77,20 +77,27 @@ class Evaluator:
         prompts = [self.tokenizer.encode(self.prompt(message)) for message in messages]
         outputs = []
         for start in range(0, len(prompts), self.batch):
-            # SmolLM2 has no padding token, so the end token also fills the padding; the mask hides it anyway.
+            # SmolLM2 has no padding token, so the end token also fills the padding. That is safe: the mask hides
+            # the padding, and generate() stops a row only on the tokens it writes, never on the prompt's padding.
             written = self.model.generate(prompts[start:start + self.batch], end_id=self.end_id, pad_id=self.end_id,
                                           max_new_tokens=self.max_new_tokens)
             outputs += [self.format.answer_part(self.tokenizer.decode(ids)) for ids in written]
         return outputs
 
+    @staticmethod
+    def output_name(path, limit=0):
+        """The name a test's answers are saved under: a short trial run gets its own name, so it can never be
+        mistaken for the whole test (predictions_test_new_first10.jsonl, not predictions_test_new.jsonl)."""
+        return Path(path).stem + (f"_first{limit}" if limit else "")
+
     def test_file(self, path, out_folder, limit=0):
-        """Answers every message of a test file, saves predictions_<name>.jsonl, and returns the scores."""
+        """Answers the messages of a test file, saves predictions_<name>.jsonl, and returns the scores."""
         examples = JsonlFile(path).examples()[:limit or None]
         started = time.monotonic()
         outputs = self.answers([e.message for e in examples])
         result = self.scorer.score([e.answer.to_dict() for e in examples], outputs)
         result["seconds"] = round(time.monotonic() - started, 1)
-        JsonlFile(Path(out_folder) / f"predictions_{Path(path).stem}.jsonl").write_rows(
+        JsonlFile(Path(out_folder) / f"predictions_{self.output_name(path, limit)}.jsonl").write_rows(
             {"message": e.message, "answer": e.answer.to_dict(), "output": output}
             for e, output in zip(examples, outputs))
         return result

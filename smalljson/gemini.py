@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 from .data import TRAIN_PLACES, DatasetBuilder, JsonlFile
-from .phrasing import Phrasebook
+from .phrasing import NUMBER_WORDS, Phrasebook
 from .task import ACTIONS, DAYS, ITEMS, Answer, Example
 
 
@@ -74,8 +74,7 @@ The facts:
 
 ACTION_WORDS = {  # the first action whose words appear decides; "return" is checked before "delivery" ("send back")
     "cancel": ("cancel", "cancelled", "canceled", "cancelling", "canceling", "call off", "scrap", "no longer need",
-               "don't need the", "do not need the", "don't need them", "do not need them", "don't need it",
-               "do not need it"),
+               "don't need the", "do not need the", "don't need them", "do not need them"),
     "return": ("return", "returned", "returning", "returns", "send back", "send them back", "send it back",
                "sent back", "take back", "bring back", "ship back"),
     "pickup": ("pick up", "picked up", "picking up", "pick-up", "pickup", "pick them up", "pick it up", "collect",
@@ -84,11 +83,16 @@ ACTION_WORDS = {  # the first action whose words appear decides; "return" is che
                  "send over", "send", "sent", "ship", "shipped"),
 }
 URGENT_WORDS = ("urgent", "urgently", "asap", "as soon as possible", "right away", "immediately", "a.s.a.p")
-NEGATIONS = ("not", "no", "non", "isn't", "isnt", "never", "nothing")  # "not urgent" does not say urgent
+NEGATIONS = ("not", "no", "non", "never", "nothing", "isn't", "isnt", "aren't", "arent", "don't", "dont", "doesn't",
+             "doesnt", "didn't", "didnt", "won't", "wont")  # "not urgent" does not say urgent
+NOT_NEGATING_AFTER = ("delay", "delays", "later", "time", "waiting")  # "no delay" and "no later" are not negations
 
 
 class MessageChecker:
-    """Decides whether a message says exactly its answer: every fact present, nothing that contradicts it."""
+    """Decides whether a message says exactly its answer: every fact present, nothing that contradicts it.
+
+    When in doubt, it drops the message. A good message dropped by mistake costs one example; a wrong message
+    kept by mistake teaches the model a wrong answer."""
 
     def __init__(self, phrasebook=None):
         self.book = phrasebook or Phrasebook()
@@ -97,62 +101,86 @@ class MessageChecker:
     def problems(self, message, answer):
         """The facts this message gets wrong or leaves out (an empty list means it says its answer)."""
         text = message.lower()
-        checks = {"place": self.says_place, "quantity": self.says_quantity, "time": self.says_time,
-                  "day": self.says_day, "action": self.says_action, "urgent": self.says_urgency}
-        return [fact for fact, says in checks.items() if not says(text, answer)]
+        checks = {"place": lambda: self.says_place(text, answer), "quantity": lambda: self.says_quantity(text, answer),
+                  "time": lambda: self.says_time(text, answer), "day": lambda: self.says_day(message, answer),
+                  "action": lambda: self.says_action(text, answer), "urgent": lambda: self.says_urgency(text, answer)}
+        return [fact for fact, says in checks.items() if not says()]
 
     @staticmethod
     def has(text, phrase):
         """True if the phrase appears as whole words ("grab" is in "grab 3", not in "grabbed")."""
         return re.search(r"(?<![\w])" + re.escape(phrase.lower()) + r"(?![\w])", text) is not None
 
+    @staticmethod
+    def said_plainly(text, phrase, window):
+        """True if the phrase appears with no negation ("not", "don't", ...) among the `window` words before it,
+        in the same part of the sentence. "No" before "delay" or "later" is not a negation ("no delay, ASAP")."""
+        for match in re.finditer(r"(?<![\w])" + re.escape(phrase) + r"(?![\w])", text):
+            words = re.findall(r"[\w']+", re.split(r"[.,;:!?]", text[:match.start()])[-1])[-window:]
+            following = [*words[1:], phrase.split()[0]]
+            if not any(word in NEGATIONS and after not in NOT_NEGATING_AFTER for word, after in zip(words, following)):
+                return True
+        return False
+
     def says_place(self, text, answer):
         return answer.place.lower() in text
 
     def says_quantity(self, text, answer):
-        """The number comes before the item, with at most two words between ("7 big heavy boxes"). For one item,
-        "an" counts too ("an envelope"), and the item must be singular: "a dozen boxes" is not one box."""
+        """The number comes before the item, with at most two other words between ("7 big heavy boxes"), and
+        those may not be numbers ("at 10 grab 4 boxes" does not say 10 boxes). For one item, "an" counts too
+        ("an envelope"), and the item must be singular: "a dozen boxes" is not one box."""
         nouns = [answer.item, self.book.plural(answer.item)]
         numbers = self.book.quantity_phrases(answer.quantity)
         if answer.quantity == 1:
             numbers, nouns = [*numbers, "an"], [answer.item]
-        return any(re.search(r"(?<![\w])" + re.escape(n.lower()) + r"(?:\s+\S+){0,2}?\s+" + noun + r"(?![\w])", text)
+        gap = r"(?:\s+(?!\d|(?:" + "|".join((*NUMBER_WORDS, "dozen")) + r")(?![\w]))\S+){0,2}?"
+        return any(re.search(r"(?<![\w])" + re.escape(n.lower()) + gap + r"\s+" + noun + r"(?![\w])", text)
                    for n in numbers for noun in nouns)
 
     def says_time(self, text, answer):
-        """One of the time's forms appears. A bare clock time such as "9:00" must not be followed by the other half
-        of the day: "9:00 pm" does not say 09:00."""
-        other_half = ("pm", "p.m.", "in the afternoon", "in the evening", "at night") if answer.hour < 12 else \
-            ("am", "a.m.", "in the morning")
-        wrong_after = r"(?!\s*(?:" + "|".join(map(re.escape, other_half)) + r"))"
-        for form in self.time_forms(answer.hour, answer.minute):
-            pattern = r"(?<![\w])" + re.escape(form) + r"(?![\w])"
-            if not re.search(r"[a-z]", form):  # a bare clock time, with no "am", "pm" or day part of its own
-                pattern += wrong_after
-            if re.search(pattern, text):
-                return True
-        return False
+        """One of the time's forms appears. A form with its half of the day ("9 am", "half past 9 in the
+        morning") is enough. A bare clock time up to 12:59 ("9:00") could mean either half, so it counts only if
+        the message never names the other half: "9:00 pm" and "this evening at 9:00" do not say 09:00."""
+        found = [form for form in self.time_forms(answer.hour, answer.minute) if self.has(text, form)]
+        if any(re.search(r"[a-z]", form) for form in found):
+            return True
+        if not found or answer.hour > 12:  # 13:00 and later can only be read one way
+            return bool(found)
+        other_half = ("pm", "p.m.", "afternoon", "evening", "tonight", "night") if answer.hour < 12 else \
+            ("am", "a.m.", "morning", "midnight")
+        return not any(self.has(text, word) for word in other_half)
 
-    def says_day(self, text, answer):
+    def says_day(self, message, answer):
         """Exactly one day is mentioned, and it is the right one."""
-        said = {day for day, words in self.day_words.items() if any(self.has(text, w) for w in words)}
-        return said == {answer.day}
+        return self.days_said(message) == {answer.day}
+
+    def days_said(self, message):
+        """The days a message mentions. "sat" and "sun" are also ordinary words ("the boxes sat there"), so they
+        count only as "Sat" and "Sun", or after a word such as "on" or "this"."""
+        text, said = message.lower(), set()
+        for day, words in self.day_words.items():
+            for word in words:
+                if word in ("sat", "sun"):
+                    found = re.search(r"(?<![\w])" + word.capitalize() + r"(?![\w])", message) or \
+                        re.search(r"(?<![\w])(?:on|this|next|by|until|till|every|from)\s+" + word + r"(?![\w])", text)
+                else:
+                    found = self.has(text, word)
+                if found:
+                    said.add(day)
+                    break
+        return said
 
     def says_action(self, text, answer):
+        """The first action whose words appear plainly decides ("send back" is a return, so returns are checked
+        before deliveries; "do not cancel" is not a cancellation)."""
         for action, words in ACTION_WORDS.items():
-            if any(self.has(text, w) for w in words):
+            if any(self.said_plainly(text, word, 2) for word in words):
                 return action == answer.action
         return False
 
     def says_urgency(self, text, answer):
-        """An urgency word counts unless "not", "no" or a similar word comes up to two words before it, in the
-        same part of the sentence ("not urgent", "not very urgent"; but "No, it's urgent" is urgent)."""
-        urgent = False
-        for word in URGENT_WORDS:
-            for match in re.finditer(r"(?<![\w])" + re.escape(word) + r"(?![\w])", text):
-                clause = re.split(r"[.,;:!?]", text[:match.start()])[-1]
-                if not set(re.findall(r"[\w']+", clause)[-2:]) & set(NEGATIONS):
-                    urgent = True
+        """An urgency word counts unless it is negated ("not urgent", "not at all urgent", "don't need it asap")."""
+        urgent = any(self.said_plainly(text, word, 3) for word in URGENT_WORDS)
         return urgent == answer.urgent
 
     def time_forms(self, hour, minute):
@@ -168,6 +196,8 @@ class MessageChecker:
         forms.add(f"{hour}:{minute:02d}")
         if minute == 45 and hour + 1 != 12:  # 16:45 is "quarter to 5" in the afternoon or in the evening
             forms.add(f"quarter to {(hour + 1) % 12 or 12} {book.period(hour)}")
+        if (hour, minute) == (11, 45):  # "quarter to 12" alone is unclear; these are not
+            forms |= {"quarter to noon", "quarter to midday", "quarter to 12 in the morning"}
         return {form.lower() for form in forms}
 
     @staticmethod
@@ -176,7 +206,8 @@ class MessageChecker:
             return ["today"]
         if day == "tomorrow":
             return ["tomorrow", "tmrw", "tmr"]
-        return [day.lower(), day[:3].lower()]
+        longer = {"Tuesday": ["tues"], "Wednesday": ["weds"], "Thursday": ["thur", "thurs"]}.get(day, [])
+        return [day.lower(), day[:3].lower(), *longer]
 
 
 class GeminiReplies:
@@ -184,9 +215,10 @@ class GeminiReplies:
 
     LINE = re.compile(r"^\s*(g\d+_\d{3})\s*\t\s*(.+?)\s*$")  # an id, a TAB, the message
 
-    def __init__(self, answers_path, checker=None):
+    def __init__(self, answers_path, checker=None, avoid=()):
         self.answers = {row["id"]: row for row in JsonlFile(answers_path).rows()}
         self.checker = checker or MessageChecker()
+        self.avoid = {DatasetBuilder.same_text(message) for message in avoid}  # e.g. the code-written messages
 
     def lines(self, reply_paths):
         """(id, message) for every answer line in the replies. If an id appears twice, the first copy counts."""
@@ -199,26 +231,27 @@ class GeminiReplies:
                     yield match.group(1), match.group(2)
 
     def check(self, reply_paths, train_sends=4):
-        """Returns the kept examples ({"train": [...], "test": [...]}) and a report of what was dropped and why.
-        A message that repeats an earlier one (ignoring capitals and end punctuation) is dropped, so the same
-        message can never be in both the training and the test file."""
+        """Returns the kept examples ({"train": [...], "test": [...]}) and a report: how many messages were
+        dropped, and how often each check failed. A message that repeats a kept one (or one in `avoid`), ignoring
+        capitals and end punctuation, is dropped too, so the same message can never be in two files."""
         kept = {"train": [], "test": []}
-        report = {"replies": len(reply_paths), "lines": 0, "kept": 0, "missing": 0, "dropped": {}}
-        seen = set()
+        report = {"replies": len(reply_paths), "lines": 0, "kept": 0, "dropped": 0, "missing": 0, "failed_checks": {}}
+        seen = set(self.avoid)
         for ident, message in self.lines(reply_paths):
             report["lines"] += 1
-            if DatasetBuilder.same_text(message) in seen:
-                report["dropped"]["repeated"] = report["dropped"].get("repeated", 0) + 1
-                continue
-            seen.add(DatasetBuilder.same_text(message))
             row = self.answers[ident]
             answer = Answer.from_dict(row["answer"])
             wrong = self.checker.problems(message, answer)
+            if DatasetBuilder.same_text(message) in seen:
+                wrong.append("repeated")
             for fact in wrong:
-                report["dropped"][fact] = report["dropped"].get(fact, 0) + 1
-            if not wrong:
-                split = "train" if row["send"] <= train_sends else "test"
-                kept[split].append(Example(message, answer, ident))
+                report["failed_checks"][fact] = report["failed_checks"].get(fact, 0) + 1
+            if wrong:
+                report["dropped"] += 1
+                continue
+            seen.add(DatasetBuilder.same_text(message))
+            split = "train" if row["send"] <= train_sends else "test"
+            kept[split].append(Example(message, answer, ident))
         report["kept"] = sum(len(examples) for examples in kept.values())
         report["missing"] = len(self.answers) - report["lines"]
         return kept, report

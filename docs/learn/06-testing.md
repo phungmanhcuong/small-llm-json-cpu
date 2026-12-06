@@ -33,8 +33,11 @@ the same place, and the next token of every row is written at the same position:
 | short message | pad | pad | Turn | this | ... | here |
 | long message | Turn | this | request | into | ... | here |
 
-A mask stops real tokens from looking at the padding, and the positions count only real tokens. A test
-checks that a batch with padding writes exactly what each message writes alone.
+A mask stops real tokens from looking at the padding. The positions count only real tokens, starting at 0
+on the first real token. That matters because of the rotary positions ([lesson 4](04-the-model.md)): each
+token is turned by an angle set by its position, so counting the padding would turn every token by the wrong
+angle and change the answer. A test checks that a batch with padding writes exactly what each message writes
+alone.
 
 ## The untrained model gets help
 

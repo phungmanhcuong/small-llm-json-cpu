@@ -27,11 +27,14 @@ flowchart LR
     I["tokens"] --> A["layers 1 to 30<br>(as in dense)"] --> B["layers 16 to 30 again:<br>the same weights,<br>each pass with a gate"] --> O["scores"]
 ```
 
-Each extra pass changes the hidden states by:
+Each extra pass works like this:
 
 ```text
-new = old + gate × (what the layer makes of old − old)
+change = (what the layer makes of old) − old
+new    = old + gate × change
 ```
+
+When the gate is 0, the change drops out and `new` is exactly `old`.
 
 - **Each gate is one learned number, and it starts at 0.** At the start the extra passes change nothing,
   so the looped model gives exactly the dense model's answers. Training then decides how much each extra
@@ -79,11 +82,37 @@ flowchart LR
   picks, the output is the dense model's. This is "sparse upcycling" [5].
 - **The router starts random,** so different tokens go to different experts, and the copies drift apart
   as they train.
-- **A load-balancing loss** keeps the experts evenly used [6].
+- **A load-balancing loss** keeps the experts evenly used [6]. Without it, the router could send most tokens
+  to the same two experts and leave the others untrained. So training adds a small extra loss, 0.01 times a
+  number that grows when the experts get unequal shares of the tokens.
+- **At the start the router learns nothing yet.** The experts are still identical copies, so whichever two
+  it picks, the output is the same, and its choice cannot change the loss. Its choices start to matter once
+  the experts drift apart.
 - **Padding is skipped.** In a batch, shorter messages are filled with padding at the end. Padding goes to
   no expert, and does not count in the balance loss.
 - **Size and speed:** 253,988,928<!--speed_c1/moe/weights--> weights, and every token runs 2 experts in 15
   layers, so each step takes longer.
+
+### Routing one token, with small numbers
+
+The router gives each of the 4 experts a score. Softmax turns the scores into shares that add up to 1, the
+two biggest shares are kept, and they are scaled to add up to 1 again:
+
+```python
+>>> import torch
+>>> scores = torch.tensor([2.0, 1.0, 0.5, 3.0])   # the router's scores for experts 0, 1, 2 and 3
+>>> shares = torch.softmax(scores, dim=0)
+>>> shares.round(decimals=2)
+tensor([0.2300, 0.0900, 0.0500, 0.6300])
+>>> top, chosen = shares.topk(2)
+>>> chosen   # the two experts this token goes to
+tensor([3, 0])
+>>> (top / top.sum()).round(decimals=2)   # their weights, adding up to 1
+tensor([0.7300, 0.2700])
+```
+
+The output is 0.73 × (expert 3's output) + 0.27 × (expert 0's output). While the experts are identical copies,
+that is exactly the dense model's output, because 0.73 + 0.27 = 1.
 
 ## Speed on the training server
 

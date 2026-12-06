@@ -24,14 +24,14 @@ The commands assume you followed "Train it yourself" in the [README](../../READM
 
 Each one changes one setting. Keep everything else the same, so the difference has one cause.
 
-| # | Change | Command (add `--data data --minutes 9`) | Guess first | Look at |
+| # | Change | Command (add `--minutes 9`) | Guess first | Look at |
 |---|---|---|---|---|
-| 5 | half the learning rate | `train.py --lr 1e-4 --out m_lr` | does the loss fall slower? | `run.json` losses |
-| 6 | train only the top 6 of 30 layers | `train.py --train-layers 6 --out m_top6` | faster steps? fewer right? | seconds per step, scores |
-| 7 | no Gemini messages vs with them | `train.py --out m_a` and `train.py --extra gemini/gemini_train.jsonl --out m_b` | which does better on `gemini_test`? | the three test scores |
+| 5 | half the learning rate | `train.py --data data --lr 1e-4 --out m_lr` | does the loss fall slower? | `run.json` losses |
+| 6 | train only the top 6 of 30 layers | `train.py --data data --train-layers 6 --out m_top6` | faster steps? fewer right? | seconds per step, scores |
+| 7 | no Gemini messages vs with them | `train.py --data data --out m_a` and `train.py --data data --extra gemini/gemini_train.jsonl --out m_b` | which does better on `gemini_test`? | the three test scores |
 | 8 | made-up place names | `make_data.py data_v2 --train-only --varied-places 0.5 --avoid data/test_same.jsonl data/test_new.jsonl gemini/gemini_test.jsonl`, then `train.py --data data_v2 --out m_v2` | better on `test_new`? | the place field's score |
-| 9 | the looped kind, starting at layer 20 | `train.py --arch loop --loop-start 20 --schedule time --out m_loop20` | faster than the default looped model? | seconds per step |
-| 10 | 8 experts instead of 4 | `train.py --arch moe --experts 8 --schedule time --out m_moe8` | more weights: better, or slower? | weights, scores |
+| 9 | the looped kind, repeating only layers 21 to 30 (the code counts from 0, so that is start 20) | `train.py --data data --arch loop --loop-start 20 --schedule time --out m_loop20` | faster than the default looped model? | seconds per step |
+| 10 | 8 experts instead of 4 | `train.py --data data --arch moe --experts 8 --schedule time --out m_moe8` | more weights: better, or slower? | weights, scores |
 
 After each run, test it:
 

@@ -30,16 +30,24 @@ class SafetensorsFile:
 
     def header(self):
         with open(self.path, "rb") as stream:
-            size = struct.unpack("<Q", stream.read(8))[0]
-            return json.loads(stream.read(size))
+            return self.read_header(stream)
+
+    def read_header(self, stream):
+        """The 8-byte length, then the JSON header; both checked against the file's real size."""
+        file_size = self.path.stat().st_size
+        start = stream.read(8)
+        size = struct.unpack("<Q", start)[0] if len(start) == 8 else None
+        raw = stream.read(size) if size is not None and size <= file_size - 8 else b""
+        if size is None or len(raw) != size:
+            raise ValueError(f"{self.path}: not a complete safetensors file")
+        return json.loads(raw)
 
     def read(self):
         """Every tensor of the file. They share one block of memory with the whole file, so keeping any one of them
         keeps the whole file in memory (models copy the numbers into their own weights, which is fine)."""
         with open(self.path, "rb") as stream:
-            size = struct.unpack("<Q", stream.read(8))[0]
-            header = json.loads(stream.read(size))
-            data = bytearray(self.path.stat().st_size - 8 - size)
+            header = self.read_header(stream)
+            data = bytearray(self.path.stat().st_size - stream.tell())
             if stream.readinto(data) != len(data):
                 raise ValueError(f"{self.path}: the file is shorter than expected")
         tensors = {}

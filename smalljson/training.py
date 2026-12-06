@@ -82,7 +82,13 @@ class Batcher:
         prompt and the padding NOT_SCORED. real is True where a token is not padding.
 
         The model needs no padding mask here: the padding comes after the text, and a token only looks at the
-        tokens before it. Only the MoE kind uses `real`, to send no padding to its experts."""
+        tokens before it. Only the MoE kind uses `real`, to send no padding to its experts.
+
+        One short row, with the prompt ...JSON:<|im_start|>assistant and the answer {"action"...}<|im_end|>:
+            ids     ... assistant \n  {"  action  ...  }   <|im_end|>  <|im_end|>
+            labels  ... -100      -100 {"  action  ...  }   <|im_end|>  -100
+        The first <|im_end|> ends the answer and is scored; the second one is padding and is not. In the loss,
+        the hidden state at each position predicts the label one position to the right."""
         rows = []
         for example in batch:
             prompt = self.tokenizer.encode(self.format.prompt(example.message))
@@ -111,15 +117,16 @@ class Trainer:
         self.optimizer = torch.optim.AdamW(self.weights, lr=settings.lr, betas=(0.9, 0.95), weight_decay=0.0)
 
     def trainable_weights(self):
-        """Every weight, or only the top `train_layers` layers and the final norm."""
+        """Every weight (train_layers 0), or only the top `train_layers` layers and the final norm."""
         layers, model = self.settings.train_layers, self.model
-        if layers <= 0 or layers >= len(model.model.layers):
-            return [w for w in model.parameters() if w.requires_grad]
+        if layers < 0:
+            raise ValueError("train_layers must be 0 (every weight) or more")
         for weight in model.parameters():
-            weight.requires_grad = False
-        for part in [*model.model.layers[-layers:], model.model.norm]:
-            for weight in part.parameters():
-                weight.requires_grad = True
+            weight.requires_grad = layers == 0
+        if layers:
+            for part in [*model.model.layers[-layers:], model.model.norm]:
+                for weight in part.parameters():
+                    weight.requires_grad = True
         return [w for w in model.parameters() if w.requires_grad]
 
     def answer_loss(self, ids, labels, real):

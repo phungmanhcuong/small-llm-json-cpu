@@ -39,7 +39,9 @@ class Phrasebook:
         return "in the morning" if hour < 12 else ("in the afternoon" if hour < 17 else "in the evening")
 
     def time_phrases(self, hour, minute):
-        """Every way a message may say the 24-hour time hour:minute ("17:30" -> "half past 5 in the evening")."""
+        """Every way a message may say the 24-hour time hour:minute ("17:30" -> "half past 5 in the evening").
+        AnswerSampler.QUARTER_TO_HOURS (data.py) follows the same "never quarter to 12" rule, and the Gemini
+        checker's time_forms (gemini.py) starts from this list and adds more ways people write times."""
         h12 = hour % 12 or 12
         ampm = "am" if hour < 12 else "pm"
         out = [f"{hour:02d}:{minute:02d}"]

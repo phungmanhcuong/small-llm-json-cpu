@@ -7,7 +7,7 @@ import torch
 
 from smalljson.data import DatasetBuilder
 from smalljson.kinds import Dense, ExpertFeedForward, Looped, MixtureOfExperts
-from smalljson.model import LanguageModel, ModelConfig
+from smalljson.model import FeedForward, LanguageModel, ModelConfig
 from smalljson.prompt import PromptFormat
 from smalljson.tokenizer import ByteLevelBPETokenizer
 from smalljson.training import NOT_SCORED, Batcher, ClockSchedule, StepSchedule, Trainer, TrainingSettings
@@ -154,5 +154,46 @@ def test_the_moe_padding_mask_is_cleared_even_after_an_error(monkeypatch):
 
 def test_the_balance_loss_is_computed_only_while_training():
     model = small_model(MixtureOfExperts()).eval()
+    model(a_batch()[0])
+    assert MixtureOfExperts().extra_loss(model) == 0
+
+
+def test_a_top_1_router_learns_from_the_answers():
+    """Gemini review, round 2: with one expert per token, top / top.sum() is always 1, so the router got no
+    gradient from the answers: about 6e-7 here, against about 20 now."""
+    torch.manual_seed(0)
+    part = ExpertFeedForward(FeedForward(16, 32), experts=4, topk=1)
+    part(torch.randn(20, 16, generator=torch.Generator().manual_seed(1))).pow(2).sum().backward()
+    assert part.router.weight.grad.norm() > 1e-3
+
+
+def test_train_layers_counts_from_the_top_and_zero_trains_everything():
+    """Gemini review, round 2: 30 of 30 layers unfroze the embeddings, and 0 did not undo an earlier freeze."""
+    model = small_model()
+    Trainer(model, Dense(), TOKENIZER, TrainingSettings(train_layers=99))
+    assert not model.model.embed_tokens.weight.requires_grad and model.model.layers[0].mlp.up_proj.weight.requires_grad
+    trainer = Trainer(model, Dense(), TOKENIZER, TrainingSettings(train_layers=0))
+    assert len(trainer.weights) == len(list(model.parameters()))
+
+
+def test_impossible_kind_settings_are_refused():
+    """Gemini review, round 2: a negative start, a single loop, or more experts per token than experts."""
+    for kind in (Looped(start=-2), Looped(loops=1)):
+        with pytest.raises(ValueError):
+            kind.apply(small_model())
+    for settings in ({"experts": 2, "topk": 4}, {"every": 0}, {"experts": 1}):
+        with pytest.raises(ValueError):
+            MixtureOfExperts(**settings)
+    with pytest.raises(ValueError):
+        MixtureOfExperts(every=9).apply(small_model())
+
+
+def test_an_old_balance_loss_is_cleared_by_the_next_forward_pass():
+    """Gemini review, round 2: after a training step, a test-mode pass left the old loss (and its graph) behind."""
+    model = small_model(MixtureOfExperts())
+    model.train()
+    model(a_batch()[0])
+    assert MixtureOfExperts().extra_loss(model) > 0
+    model.eval()
     model(a_batch()[0])
     assert MixtureOfExperts().extra_loss(model) == 0

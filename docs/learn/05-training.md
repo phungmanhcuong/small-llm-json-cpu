@@ -9,11 +9,11 @@ during a run, and how training stays under a time limit.
 ```mermaid
 flowchart TB
     B["8 examples:<br>message + right answer"] --> T["token numbers and labels:<br>answer tokens are scored,<br>prompt tokens are not"]
-    T --> M["model: scores for the next token<br>at every position"]
+    T --> M["model: numbers for every position;<br>scores for the next token only where<br>an answer token comes next"]
     M --> L["loss: how surprised the model was<br>by each right answer token, on average"]
-    L --> G["backward pass: for every weight,<br>the direction that makes the loss smaller<br>(the gradient)"]
+    L --> G["backward pass: for every weight,<br>how the loss changes when that weight changes<br>(the gradient)"]
     G --> C["clip: limit the size of the change"]
-    C --> U["AdamW: move every weight a little;<br>the learning rate sets how far"]
+    C --> U["AdamW: move every weight a little the other way,<br>so the loss falls; the learning rate sets how far"]
     U -->|next step| B
 ```
 
@@ -21,12 +21,18 @@ flowchart TB
 
 Each example is the prompt followed by the right answer. At every position, the model predicts the next
 token, but only the predictions inside the answer count. So the model learns to write answers, not to repeat
-messages. The labels mark the prompt and the padding as "not scored" (`NOT_SCORED`, the number -100).
+messages.
+
+The labels say what each position should predict. They copy the answer's token numbers, and mark the prompt
+and the padding with -100 (`NOT_SCORED`), the number PyTorch's loss function knows as "ignore this position".
+Each position predicts the token one place to its right: the last token of the prompt predicts the first token
+of the answer.
 
 ## The loss
 
 For each answer token, the model gives some probability to the right token. The loss of that token is
-minus the logarithm of that probability ("cross-entropy"), and the step's loss is the average:
+minus the natural logarithm of that probability (`ln`, base e; `math.log` in Python). This is called
+"cross-entropy". The step's loss is the average over the answer tokens:
 
 | Probability of the right token | Loss |
 |---|---|
@@ -104,7 +110,7 @@ step.
 |---|---|---|
 | batch | 8 examples | small enough for a CPU step of a few seconds |
 | peak learning rate | 0.0002 | a common size for fine-tuning a small model |
-| AdamW betas | 0.9, 0.95 | how much the optimizer smooths the gradients over steps |
+| AdamW betas | 0.9, 0.95 | AdamW keeps two running averages: 0.9 smooths the gradient's direction, 0.95 its size |
 | weight decay | 0 | short runs, so no need to pull weights toward zero |
 | gradient clipping | 1.0 | stops one odd batch from moving the weights too far |
 | numbers | 32-bit | the training server has no fast 16-bit math for training |
@@ -128,7 +134,19 @@ Look at the labels of one example: which tokens are scored?
 (44, 38)
 >>> tokenizer.decode(labels[0][scored].tolist())
 '{"action":"delivery","item":"pallet","quantity":3,"day":"Friday","time":"09:45","place":"Victoria Dock","urgent":false}<|im_end|>'
+>>> for position in range(41, 47):   # where the prompt ends and the answer starts
+...     print(position, repr(tokenizer.decode([ids[0, position].item()])), labels[0, position].item())
+41 'ass' -100
+42 'istant' -100
+43 '\n' -100
+44 '{"' 39428
+45 'action' 4667
+46 '":"' 25535
 ```
+
+Positions 41 to 43 end the prompt ("assistant" is two tokens here, then a newline), so they are not scored.
+From position 44 on, each label is the answer's own token number. In the loss, the model's numbers at position
+43 (the newline) are trained to predict the label at position 44: `{"`, the first token of the answer.
 
 The learning rate of a 60-step run, as a share of the peak:
 

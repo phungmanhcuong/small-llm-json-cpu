@@ -46,6 +46,8 @@ class ModelConfig:
             values["rope_theta"] = rope.get("rope_theta") or 10000.0
         if values.get("head_dim") is None:
             values["head_dim"] = values["hidden_size"] // values["num_attention_heads"]
+        if values.get("num_key_value_heads") is None:  # older Llama files: one key/value head per query head
+            values["num_key_value_heads"] = values["num_attention_heads"]
         known = {field.name for field in fields(cls)}
         return cls(**{key: value for key, value in values.items() if key in known})
 
@@ -98,8 +100,12 @@ class RotaryEmbedding(nn.Module):
 
 
 class KVCache:
-    """The keys and values of every token so far, one entry per layer pass ("slot"). With it, each new token of
-    an answer needs one short step through the model, not a run over the whole text again."""
+    """The keys and values of every token so far. With it, each new token of an answer needs one short step
+    through the model, not a run over the whole text again.
+
+    Each layer keeps its own entry, numbered by its "slot": in a normal model, slot i is layer i. (The looped
+    kind runs some layers a second time, and each extra run needs an entry of its own, so it uses slots 30 and
+    up.)"""
 
     def __init__(self):
         self.keys, self.values = {}, {}
@@ -134,10 +140,14 @@ class Attention(nn.Module):
         q, k = RotaryEmbedding.rotate(q, cos, sin), RotaryEmbedding.rotate(k, cos, sin)
         if cache is not None:
             k, v = cache.add(slot, k, v)
+        if mask is None and time > 1 and k.shape[2] > time:  # several new tokens after cached ones: each sees
+            mask = torch.ones(time, k.shape[2], dtype=torch.bool, device=q.device).tril(k.shape[2] - time)  # all
+            # the cached tokens and the new ones up to itself
         share = self.heads // self.kv_heads  # each key/value head serves this many query heads
         k, v = k.repeat_interleave(share, dim=1), v.repeat_interleave(share, dim=1)
-        # Without a mask, a token sees itself and the tokens before it ("causal"). Padding comes after the text
-        # in training, so it is never seen. Generation passes a mask that also hides the padding.
+        # Without a mask, a token sees itself and the tokens before it ("causal"). In training the padding comes
+        # after the text, so no real token ever looks at it (the padding positions are still computed, and the
+        # loss ignores them). Generation passes a mask that also hides its padding.
         out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=mask is None and time > 1)
         return self.o_proj(out.transpose(1, 2).reshape(batch, time, self.heads * self.head_dim))
 
@@ -196,23 +206,30 @@ class Backbone(nn.Module):
 
 class LeftPaddedBatch:
     """Prompts of different lengths, padded on the left so that every row ends at the same place, where the next
-    token goes. `real` marks the real tokens; `positions` count only real tokens, so padding does not move them."""
+    token goes. `real` marks the real tokens; `positions` count only real tokens, so padding does not move them
+    (the rotary angles then match those of the prompt alone)."""
 
-    def __init__(self, prompts, pad_id):
+    def __init__(self, prompts, pad_id, device=None):
+        if not prompts or not all(prompts):
+            raise ValueError("give at least one prompt, and at least one token in every prompt")
         width = max(map(len, prompts))
-        self.ids = torch.full((len(prompts), width), pad_id)
-        self.real = torch.zeros(len(prompts), width, dtype=torch.bool)
+        self.ids = torch.full((len(prompts), width), pad_id, dtype=torch.long, device=device)
+        self.real = torch.zeros(len(prompts), width, dtype=torch.bool, device=device)
         for row, prompt in enumerate(prompts):
-            self.ids[row, width - len(prompt):] = torch.tensor(prompt)
+            self.ids[row, width - len(prompt):] = torch.tensor(prompt, dtype=torch.long, device=device)
             self.real[row, width - len(prompt):] = True
         self.positions = (self.real.long().cumsum(-1) - 1).clamp(min=0)
 
     def first_mask(self):
-        """What each token may look at in the first step: the real tokens up to itself. A padding token looks only
-        at itself, because a row with nothing to look at would give NaN ("not a number") in the softmax."""
-        width = self.ids.shape[1]
-        causal = torch.ones(width, width, dtype=torch.bool).tril()
-        return ((causal & self.real[:, None, :]) | torch.eye(width, dtype=torch.bool))[:, None]
+        """What each token may look at in the first step: True means "may look". Shape (rows, 1, width, width):
+        for each row, one line per token. A token sees the real tokens up to itself. A padding token sees only
+        itself, because a line with nothing to look at would give NaN ("not a number") in the softmax.
+
+        One row "pad, A, B":  pad sees [pad]   A sees [A]   B sees [A, B]"""
+        width, device = self.ids.shape[1], self.ids.device
+        causal = torch.ones(width, width, dtype=torch.bool, device=device).tril()  # the past, and itself
+        itself = torch.eye(width, dtype=torch.bool, device=device)
+        return ((causal & self.real[:, None, :]) | itself)[:, None]
 
 
 class LanguageModel(nn.Module):
@@ -229,7 +246,7 @@ class LanguageModel(nn.Module):
     def hidden_states(self, ids, positions=None, mask=None, cache=None):
         """The last layer's numbers for every token. Training uses this, then scores only the answer tokens."""
         if positions is None:
-            positions = torch.arange(ids.shape[1]).expand(ids.shape[0], -1)
+            positions = torch.arange(ids.shape[1], device=ids.device).expand(ids.shape[0], -1)
         return self.model(ids, positions, mask, cache)
 
     def forward(self, ids):
@@ -239,10 +256,11 @@ class LanguageModel(nn.Module):
     def generate(self, prompts, *, end_id, pad_id, max_new_tokens=72):
         """Greedy writing: at each step take the token with the highest score. Works on a batch of prompts
         (lists of token numbers) at once. Returns the new tokens of each prompt, up to and including end_id."""
-        batch = LeftPaddedBatch(prompts, pad_id)
+        device = self.lm_head.weight.device
+        batch = LeftPaddedBatch(prompts, pad_id, device)
         real, positions = batch.real, batch.positions
         cache, written = KVCache(), [[] for _ in prompts]
-        done = torch.zeros(len(prompts), dtype=torch.bool)
+        done = torch.zeros(len(prompts), dtype=torch.bool, device=device)
         last = self.model(batch.ids, positions, batch.first_mask(), cache)[:, -1]
         for step in range(max_new_tokens):
             next_ids = self.lm_head(last).argmax(-1)
@@ -251,7 +269,7 @@ class LanguageModel(nn.Module):
             done |= next_ids == end_id
             if done.all() or step == max_new_tokens - 1:
                 break
-            real = torch.cat((real, torch.ones(len(prompts), 1, dtype=torch.bool)), dim=1)
+            real = torch.cat((real, torch.ones(len(prompts), 1, dtype=torch.bool, device=device)), dim=1)
             positions = positions[:, -1:] + 1
             last = self.model(next_ids[:, None], positions, real[:, None, None, :], cache)[:, -1]
         return written

@@ -114,7 +114,9 @@ class PieceSplitter:
         return end
 
     def space_end(self, text, i):
-        """Rule 5: a run of white space. If a word follows, the run's last space is left to go with that word."""
+        """Rule 5: a run of white space. If something else follows, the run's last white-space character is left
+        out of the run: a plain space then goes in front of the next word (rules 2-4), and any other one, such as
+        a newline, becomes a piece of its own."""
         end = i + 1
         while end < len(text) and self.kind(text[end]) == "S":
             end += 1
@@ -124,7 +126,8 @@ class PieceSplitter:
 
 
 class ByteLevelBPETokenizer:
-    """Turns text into token numbers and back, from a Hugging Face tokenizer.json file."""
+    """Turns text into token numbers and back, from a Hugging Face tokenizer.json file. Its special tokens (the
+    file's "added_tokens") are matched exactly, before any other step, and are never cut into pieces."""
 
     def __init__(self, vocab, merges, special_tokens, split_digits=True):
         self.vocab = vocab  # token text -> number
@@ -147,7 +150,8 @@ class ByteLevelBPETokenizer:
         steps = spec["pre_tokenizer"]
         steps = steps["pretokenizers"] if steps["type"] == "Sequence" else [steps]
         names = [step["type"] for step in steps]
-        if names not in (["ByteLevel"], ["Digits", "ByteLevel"]) or steps[-1].get("add_prefix_space"):
+        if names not in (["ByteLevel"], ["Digits", "ByteLevel"]) or steps[-1].get("add_prefix_space") or \
+                not steps[-1].get("use_regex", True):
             raise ValueError(f"{path}: unsupported pre-tokenizer steps {names}")
         if names[0] == "Digits" and not steps[0].get("individual_digits"):
             raise ValueError(f"{path}: the Digits step must split every digit")

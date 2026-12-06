@@ -187,3 +187,28 @@ def test_the_dense_backbone_has_no_loop_parts():
     """Gemini review, round 1: the loop belongs to the looped kind, not to every model."""
     assert not hasattr(tiny().model, "extra_passes")
     assert type(tiny(KINDS[1]).model).__name__ == "LoopedBackbone"
+
+
+def test_several_new_tokens_after_a_filled_cache():
+    """Gemini review, round 2: PyTorch's is_causal lines up a short query with the start of a longer cache, so
+    3 new tokens after 4 cached ones saw the wrong keys."""
+    model = tiny()
+    with torch.no_grad():
+        full = model.hidden_states(PROMPT[:1, :7])[:, 4:7]
+        cache = KVCache()
+        model.hidden_states(PROMPT[:1, :4], cache=cache)
+        chunk = model.hidden_states(PROMPT[:1, 4:7], torch.tensor([[4, 5, 6]]), cache=cache)
+    assert torch.allclose(full, chunk, atol=1e-5)
+
+
+def test_an_older_llama_config_has_one_key_value_head_per_query_head(tmp_path):
+    """Gemini review, round 2: without num_key_value_heads in config.json, SmolLM2's 3 was used."""
+    sizes = {"vocab_size": 96, "hidden_size": 32, "intermediate_size": 64, "num_hidden_layers": 1,
+             "num_attention_heads": 4, "rope_theta": 10000.0}
+    (tmp_path / "config.json").write_text(json.dumps(sizes))
+    assert ModelConfig.from_file(tmp_path / "config.json").num_key_value_heads == 4
+
+
+def test_an_empty_prompt_is_refused():
+    with pytest.raises(ValueError):
+        tiny().generate([[5, 17], []], end_id=-1, pad_id=0, max_new_tokens=2)

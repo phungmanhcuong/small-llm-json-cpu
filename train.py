@@ -2,7 +2,7 @@
 """Fine-tune the small model on train.jsonl, on the CPU, and stop before the time limit.
 
     python3 train.py --data data --out model --steps 60 --minutes 9.5
-    python3 train.py --arch moe --schedule time --minutes 8.5 --out model_moe
+    python3 train.py --arch moe --schedule time --minutes 8.5 --out model_moe   # trains until the time is up
     python3 train.py --data data --speedtest 6       # time a few steps, save nothing
 
 Only the answer (the JSON) is scored, not the prompt (see smalljson/training.py). --model can also be a model
@@ -34,7 +34,9 @@ def main():
     cli.add_argument("--topk", type=int, default=2, help="moe: experts used per token")
     cli.add_argument("--moe-every", type=int, default=2, help="moe: every Nth layer gets experts")
     cli.add_argument("--balance", type=float, default=0.01, help="moe: weight of the load-balancing loss")
-    cli.add_argument("--steps", type=int, default=60, help="planned optimizer steps (sets the schedule)")
+    cli.add_argument("--steps", type=int, default=None,
+                     help="planned optimizer steps for --schedule steps (default 60); with --schedule time only an "
+                          "upper limit (default: none)")
     cli.add_argument("--minutes", type=float, default=9.5, help="hard limit for the training loop")
     cli.add_argument("--batch", type=int, default=8)
     cli.add_argument("--lr", type=float, default=2e-4)
@@ -49,6 +51,10 @@ def main():
     options = cli.parse_args()
     if options.train_layers and options.arch != "dense":
         cli.error("--train-layers works with --arch dense only")
+    if options.minutes <= 0 or options.batch < 1 or options.speedtest < 0 or (options.steps or 1) < 1:
+        cli.error("--minutes must be above 0, --batch and --steps at least 1, and --speedtest 0 or more")
+    if options.steps is None:  # the step schedule needs a plan; the clock schedule needs only the time limit
+        options.steps = 60 if options.schedule == "steps" else 1_000_000
 
     smalljson.use_threads(options.threads)
     loaded = time.monotonic()
@@ -62,6 +68,11 @@ def main():
         kind.convert(model, options.seed)
     elif kind.name != options.arch:
         cli.error(f"{options.model} is already a {kind.name} model: give --arch {kind.name} to train it further")
+    else:  # continue training: the folder's own settings count, and the record says so
+        print(f"continuing the {kind.name} model with its own settings {kind.settings()}", flush=True)
+        names = {"loops": "loops", "start": "loop_start", "experts": "experts", "topk": "topk", "every": "moe_every"}
+        for key, value in kind.settings().items():
+            setattr(options, names[key], value)
     trainer = Trainer(model, kind, tokenizer, TrainingSettings(
         steps=options.steps, minutes=options.minutes, batch=options.batch, lr=options.lr, warmup=options.warmup,
         schedule=options.schedule, balance=options.balance, train_layers=options.train_layers, seed=options.seed))

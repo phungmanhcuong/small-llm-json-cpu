@@ -42,6 +42,10 @@ class Checkpoint:
         weights = SafetensorsFile(self.folder / "model.safetensors").read()
         weights = {name: tensor.float() for name, tensor in self.upgrade(weights).items()}
         missing, unexpected = model.load_state_dict(weights, strict=False)
+        # With tied weights the output layer IS the embedding table (one tensor, two names), so the file stores it
+        # once, and loading the embedding table fills both.
+        if config.tie_word_embeddings:
+            assert model.lm_head.weight is model.model.embed_tokens.weight
         missing = set(missing) - ({"lm_head.weight"} if config.tie_word_embeddings else set())
         if missing or unexpected:
             raise ValueError(f"{self.folder}: the weights do not fit a {kind.name} model "

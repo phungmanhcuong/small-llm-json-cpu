@@ -67,3 +67,16 @@ def test_scoring_refuses_missing_outputs():
         SCORER.score([RIGHT, RIGHT], [text(RIGHT)])
     with pytest.raises(ValueError):
         SCORER.score([], [])
+
+
+def test_a_short_trial_run_keeps_its_own_file(tmp_path):
+    """Gemini review, round 2: --limit wrote predictions_<test>.jsonl, the name of the full test's answers."""
+    torch.manual_seed(0)
+    model = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=1,
+                                      num_attention_heads=4, num_key_value_heads=2, head_dim=8)).eval()
+    tokenizer = ByteLevelBPETokenizer.from_file(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json")
+    tests = tmp_path / "test_tiny.jsonl"
+    JsonlFile(tests).write(DatasetBuilder(4).make_files(train=4, train_only=True)["train"])
+    Evaluator(model, tokenizer, batch=2, max_new_tokens=2).test_file(tests, tmp_path, limit=2)
+    assert (tmp_path / "predictions_test_tiny_first2.jsonl").exists()
+    assert not (tmp_path / "predictions_test_tiny.jsonl").exists()

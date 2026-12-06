@@ -55,6 +55,27 @@ def test_a_model_of_another_kind_is_refused(lab):
     assert not (lab / "wrong").exists()
 
 
+def test_continuing_records_the_settings_really_used(lab):
+    """Gemini review, round 2: continuing a 4-expert model with --experts 8 trained 4 experts but recorded 8."""
+    if not (lab / "moe").exists():
+        test_train_a_new_kind_then_continue_it(lab)
+    done = run("train.py", "--data", lab / "data", "--model", lab / "moe", "--out", lab / "moe_more", "--arch", "moe",
+               "--experts", "8", "--steps", "1", "--batch", "4", "--threads", "2")
+    assert done.returncode == 0, done.stderr
+    assert json.loads((lab / "moe_more" / "run.json").read_text())["settings"]["experts"] == 4
+
+
+def test_the_clock_schedule_is_not_capped_at_60_steps_and_bad_values_are_refused(lab):
+    """Gemini review, round 2: without --steps, --schedule time stopped at 60 steps; --speedtest -1 crashed."""
+    done = run("train.py", "--data", lab / "data", "--model", lab / "base", "--out", lab / "clock", "--schedule",
+               "time", "--minutes", "0.02", "--batch", "4", "--threads", "2")
+    assert done.returncode == 0, done.stderr
+    record = json.loads((lab / "clock" / "run.json").read_text())
+    assert record["settings"]["steps"] > 60 and record["stop"].startswith("time limit")
+    refused = run("train.py", "--data", lab / "data", "--model", lab / "base", "--speedtest", "-1")
+    assert refused.returncode != 0 and "--speedtest" in refused.stderr
+
+
 def test_evaluate_writes_answers_and_scores(lab):
     done = run("evaluate.py", "--model", lab / "base", "--tests", lab / "data" / "test_same.jsonl", "--out",
                lab / "results", "--batch", "2", "--threads", "2")

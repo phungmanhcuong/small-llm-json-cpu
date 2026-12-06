@@ -50,9 +50,10 @@ def main():
 
     summary = {"model": options.model, "before": options.before}
     for test in options.tests:
-        result = summary[Path(test).stem] = evaluator.test_file(test, out, options.limit)
+        name = Evaluator.output_name(test, options.limit)
+        result = summary[name] = evaluator.test_file(test, out, options.limit)
         fields = "  ".join(f"{k} {v:.0%}" for k, v in result["fields"].items())
-        print(f"{Path(test).stem}: exact {result['exact']:.1%} of {result['rows']} | valid JSON "
+        print(f"{name}: exact {result['exact']:.1%} of {result['rows']} | valid JSON "
               f"{result['valid_json']:.0%} | {fields} | {result['seconds']} s", flush=True)
     name = "summary_before.json" if options.before else "summary.json"
     (out / name).write_text(json.dumps(summary, indent=1) + "\n")
