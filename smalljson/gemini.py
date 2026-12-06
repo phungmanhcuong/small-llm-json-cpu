@@ -74,7 +74,8 @@ The facts:
                 ident, answer = f"g{send}_{number:03d}", self.pick_answer()
                 answers.append({"id": ident, "send": send, "answer": answer.to_dict()})
                 lines.append(f"{ident}\t{json.dumps(answer.to_dict())}")
-            (out / "prompts" / f"{key}.md").write_text(self.HEAD.format(key=key) + "\n".join(lines) + "\n")
+            (out / "prompts" / f"{key}.md").write_text(self.HEAD.format(key=key) + "\n".join(lines) + "\n",
+                                                       encoding="utf-8")
             print(f"{account}:prompts/{key}.md")
         JsonlFile(out / "answers.jsonl").write_rows(answers)
 
@@ -100,7 +101,8 @@ SPLIT_VERBS = {  # a verb and its small word with words between: "send all 3 of 
 }
 URGENT_WORDS = ("urgent", "urgently", "asap", "as soon as possible", "right away", "immediately", "a.s.a.p")
 NEGATIONS = ("not", "no", "non", "never", "nothing", "isn't", "isnt", "aren't", "arent", "don't", "dont", "doesn't",
-             "doesnt", "didn't", "didnt", "won't", "wont")  # "not urgent" does not say urgent
+             "doesnt", "didn't", "didnt", "won't", "wont", "cannot", "can't", "cant", "couldn't", "couldnt",
+             "wouldn't", "wouldnt", "shouldn't", "shouldnt")  # "not urgent" does not say urgent
 NOT_NEGATING_AFTER = ("delay", "delays", "later", "time", "waiting",  # "no delay", "no later" are not negations,
                       "forget", "worry", "hesitate", "wait",  # nor are "don't forget" and "don't wait",
                       "rush", "hurry")  # nor "no rush - deliver ...": "no" is about the rush
@@ -116,14 +118,16 @@ URGENCY_ANSWERED_NO = re.compile(r"""
       (?! \s+ (?: later | delay | delays | time | waiting )\b )         # but "ASAP - no later than 5" is urgent
 """, re.VERBOSE)  # wider than ANSWERED_NO, which must leave "Delivery - not urgent" a delivery
 GREETING = re.compile(r"\bgood morning\b")  # a greeting, not the time of the delivery
+HOUR_WORDS = "|".join(Phrasebook.NUMBER_WORDS[1:13])  # "one" to "twelve": "half past three" is a time too
 TIME_WORDS = re.compile(r"""
       (?<![\w:]) \d{1,2} (?: :\d{2} )? \s* (?: (?:am|pm)(?![\w]) | a\.m\. | p\.m\. )   # 5 pm, 5:30am, 5 p.m.
     | (?<![\w:]) \d{1,2} (?: :\d{2} )? \s in \s the \s (?: morning | afternoon | evening )\b  # 9:00 in the evening
     | (?<![\w:]) \d{1,2}:\d{2} (?![\w:])                                               # 17:30, 9:15
-    | \b(?: quarter | half ) \s (?: past | to ) \s (?: \d{1,2} | noon | midday | midnight )\b  # quarter to noon
+    | \b(?: quarter | half ) \s (?: past | to ) \s (?: \d{1,2} | HOURS | noon | midday | midnight )\b  # half past 3
     | \b(?: noon | midday | midnight )\b
-    | \b\d{1,2} \s o'clock\b
-""", re.VERBOSE)  # the order matters: at each place the first rule that fits wins, so "9:00 in the evening" is one time
+    | \b(?: \d{1,2} | HOURS ) \s o'clock\b                                             # 5 o'clock, five o'clock
+""".replace("HOURS", HOUR_WORDS), re.VERBOSE)  # the order matters: at each place the first rule that fits wins, so
+# "9:00 in the evening" is one time
 NUMBER_START = r"(?<![\w:.\-])(?<!half )"  # a number stands alone: the 15 of "09:15", the 5 of "1.5" and the
 # "a dozen" of "half a dozen" are not quantities
 NUMBER_WORDS = Phrasebook.NUMBER_WORDS
@@ -211,11 +215,13 @@ class MessageChecker:
                     pattern = NUMBER_START + re.escape(phrase) + GAP + r"\s+" + noun + r"(?![\w])"
                     for match in re.finditer(pattern, text):
                         said |= {number, *self.number_before(text, match.start())}
-        for noun in (item, Phrasebook.PLURALS[item]):  # numbers that no answer has
+        for noun in (item, Phrasebook.PLURALS[item]):  # numbers the loop above does not see
             for match in re.finditer(NUMBER_START + ANY_NUMBER + GAP + r"\s+" + noun + r"(?![\w])", text):
                 value = self.number_value(match.group(1))
-                if value not in QUANTITIES:
+                if value not in QUANTITIES or (value == 1 and noun != item):  # "25 boxes"; the "one" of "twenty-one boxes"
                     said |= {value, *self.number_before(text, match.start())}
+            for match in re.finditer(NUMBER_START + ANY_NUMBER + r"\s+dozen" + GAP + r"\s+" + noun + r"(?![\w])", text):
+                said.add(12 * self.number_value(match.group(1)))  # "2 dozen boxes" is 24
         return said
 
     @classmethod
@@ -258,14 +264,16 @@ class MessageChecker:
 
     def days_said(self, message):
         """The days a message mentions. "sat" and "sun" are also ordinary words ("the boxes sat there"), so they
-        count only as "Sat", "SAT", "Sun" and "SUN", or after a word such as "on", "this" or "or"."""
+        count only as "Sat", "SAT", "Sun" and "SUN", after a word such as "on", "this" or "or", or in a list of
+        days ("mon/sat", "fri, sat")."""
         text, said = message.lower(), set()
         for day, words in self.day_words.items():
             for word in words:
                 if word in ("sat", "sun"):
                     found = re.search(as_whole_words(word.capitalize()), message) or \
                         re.search(as_whole_words(word.upper()), message) or \
-                        re.search(as_whole_words(r"(?:on|this|next|by|until|till|every|from|for|or)\s+" + word), text)
+                        re.search(as_whole_words(r"(?:on|this|next|by|until|till|every|from|for|or)\s+" + word), text) or \
+                        re.search(r"[/,&]\s*" + word + r"(?![\w])", text)
                 else:
                     found = self.has(text, word)
                 if found:
@@ -282,21 +290,27 @@ class MessageChecker:
         found = {action: [span for pattern in self.action_patterns(action) for span in self.plain_matches(text, pattern, 4)]
                  for action in ACTION_WORDS}
         if found["cancel"]:
-            others = [start for action, spans in found.items() if action != "cancel" for start, _ in spans]
-            return answer.action == "cancel" and all(self.named_by_cancel(text, start, found["cancel"])
-                                                     for start in others)
+            others = [span for action, spans in found.items() if action != "cancel" for span in spans]
+            return answer.action == "cancel" and all(self.named_by_cancel(text, span, found["cancel"])
+                                                     for span in others)
         found["delivery"] = [(a, b) for a, b in found["delivery"]
                              if not any(start <= a and b <= stop for start, stop in found["return"])]
         return [action for action, spans in found.items() if spans] == [answer.action]
 
     @staticmethod
-    def named_by_cancel(text, start, cancels):
-        """Whether the action word at `start` is what a cancel word just before it cancels: at most 3 words
-        between them, in the same part of the sentence, with no "and" or "then" ("cancel the pickup of",
-        "cancel the 9:30 delivery"). A clock time or "a.m." counts as one word."""
+    def named_by_cancel(text, span, cancels):
+        """Whether the action word at `span` is what a cancel word cancels: right after the cancel word, with at
+        most 3 words between ("cancel the pickup of", "cancel the 9:30 delivery"), or before a "cancelled", with
+        at most 12 words between ("the delivery of 3 boxes is cancelled"). Always in the same part of the
+        sentence, with no "and" or "then" between. A clock time or "a.m." counts as one word."""
         word = r"(?:\d{1,2}[:.]\d{2}|[ap]\.m\.|[^\s.,;:!?]+)"
-        between = r"(?:\s+(?!(?:and|then|or|but)(?![\w]))" + word + r"){0,3}\s+"
-        return any(re.fullmatch(between, text[end:start]) for _, end in cancels)
+
+        def close(gap, most):
+            return re.fullmatch(r"(?:\s+(?!(?:and|then|or|but)(?![\w]))" + word + r"){0," + str(most) + r"}\s+", gap)
+        start, end = span
+        return any(close(text[cancel_end:start], 3) or
+                   (text[cancel_start:cancel_end] in ("cancelled", "canceled") and close(text[end:cancel_start], 12))
+                   for cancel_start, cancel_end in cancels)
 
     @staticmethod
     def action_patterns(action):
@@ -358,7 +372,7 @@ class GeminiReplies:
         """(id, message) for every answer line in the replies. If an id appears twice, the first copy counts."""
         seen = set()
         for path in reply_paths:
-            for line in Path(path).read_text().splitlines():
+            for line in Path(path).read_text(encoding="utf-8").splitlines():
                 match = self.LINE.match(line)
                 if match and match.group(1) in self.answers and match.group(1) not in seen:
                     seen.add(match.group(1))

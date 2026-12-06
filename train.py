@@ -21,6 +21,26 @@ from smalljson.hub import BASE_MODEL, model_folder
 from smalljson.kinds import KINDS, ModelKind
 from smalljson.training import Trainer, TrainingSettings
 
+# The command-line option that holds each setting of a kind ("start" is --loop-start), for the run record.
+OPTION_NAMES = {"loops": "loops", "start": "loop_start", "experts": "experts", "topk": "topk", "every": "moe_every"}
+
+
+def model_and_kind(options, cli):
+    """Loads the starting model. A dense model becomes the kind that --arch names. A model folder that already
+    is a loop or moe model keeps its own kind and settings, whatever the options say."""
+    base = Checkpoint(model_folder(options.model))
+    model, kind = base.load()
+    if kind.name == "dense":  # start a new kind from the dense model
+        settings = {"loop": {"loops": options.loops, "start": options.loop_start},
+                    "moe": {"experts": options.experts, "topk": options.topk, "every": options.moe_every}}
+        kind = ModelKind.from_dict({"arch": options.arch, **settings.get(options.arch, {})})
+        kind.convert(model, options.seed)
+    elif kind.name != options.arch:
+        cli.error(f"{options.model} is already a {kind.name} model: give --arch {kind.name} to train it further")
+    else:
+        print(f"continuing the {kind.name} model with its own settings {kind.settings()}", flush=True)
+    return base, model, kind
+
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -61,21 +81,8 @@ def main():
 
     smalljson.use_threads(options.threads)
     loaded = time.monotonic()
-    base = Checkpoint(model_folder(options.model))
-    model, kind = base.load()
+    base, model, kind = model_and_kind(options, cli)
     tokenizer = base.tokenizer()
-    if kind.name == "dense":  # start a new kind from the dense model
-        settings = {"loop": {"loops": options.loops, "start": options.loop_start},
-                    "moe": {"experts": options.experts, "topk": options.topk, "every": options.moe_every}}
-        kind = ModelKind.from_dict({"arch": options.arch, **settings.get(options.arch, {})})
-        kind.convert(model, options.seed)
-    elif kind.name != options.arch:
-        cli.error(f"{options.model} is already a {kind.name} model: give --arch {kind.name} to train it further")
-    else:  # continue training: the folder's own settings count, and the record says so
-        print(f"continuing the {kind.name} model with its own settings {kind.settings()}", flush=True)
-        names = {"loops": "loops", "start": "loop_start", "experts": "experts", "topk": "topk", "every": "moe_every"}
-        for key, value in kind.settings().items():
-            setattr(options, names[key], value)
     trainer = Trainer(model, kind, tokenizer, TrainingSettings(
         steps=options.steps, minutes=options.minutes, batch=options.batch, lr=options.lr, warmup=options.warmup,
         schedule=options.schedule, balance_weight=options.balance, train_layers=options.train_layers, seed=options.seed))
@@ -96,7 +103,10 @@ def main():
         return
     out = Path(options.out)
     Checkpoint(out).save(model, kind, base.folder / "tokenizer.json")
-    run = {"model": options.model, **run, "settings": vars(options)}  # the command line, as in every saved run
+    # The record: the command line, as in every saved run, with the kind's own settings written over it, so a
+    # continued loop or moe model shows the settings it really has.
+    settings = {**vars(options), **{OPTION_NAMES[key]: value for key, value in kind.settings().items()}}
+    run = {"model": options.model, **run, "settings": settings}
     (out / "run.json").write_text(json.dumps(run, indent=1) + "\n")
     print(f"DONE {run['steps_done']} steps, {run['examples_seen']} examples in {run['training_seconds'] / 60:.2f} "
           f"min ({run['stop']}); saved to {out}", flush=True)

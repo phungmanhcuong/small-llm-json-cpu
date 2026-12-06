@@ -34,9 +34,11 @@ every number is written with the same ten digit tokens, and the tokenizer never 
 
 Each piece is turned into bytes (UTF-8), and each byte is written as one visible character. Why not keep the
 bytes as they are? Some bytes are invisible (the space, the newline, control codes), and the merge list of
-step 4 is stored as text. So each of the 256 possible byte values gets its own visible character. Bytes that are
-already visible letters, digits or signs stay themselves; the space byte is shown as `Ġ` and the newline byte
-as `Ċ`. An "é" is two bytes, so it becomes two characters:
+step 4 is stored as text, so every byte needs a character that can be printed. So each of the 256 possible
+byte values gets its own visible character. Bytes that are already visible letters, digits or signs stay
+themselves; the space byte is shown as `Ġ` and the newline byte
+as `Ċ`. An "é" is not one byte but two in UTF-8 (195 and 169), and each byte gets its own character
+(`Ã` and `©`):
 
 ```python
 >>> from smalljson.tokenizer import ByteAlphabet

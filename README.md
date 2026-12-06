@@ -233,8 +233,10 @@ its answers without any randomness. Every answer it gave is in `my_results/predi
 
 - One small model, one narrow task and mostly synthetic data. This teaches the method; it is not a product.
 - Each run was done once, so small differences can be chance.
-- Some choices (which data to use next, which models to publish) were made by looking at test scores, so the
-  best scores here are slightly too optimistic. A separate validation file would avoid that.
+- Some choices (which data to use next, which models to publish) were made by looking at test scores. Keeping
+  whatever does best on the test files slowly fits those choices to the test files' quirks, so the best scores
+  here are slightly too optimistic. A separate validation file, used like a practice exam for such choices,
+  would keep the test files for the final score only.
 
 ## Credits and license
 

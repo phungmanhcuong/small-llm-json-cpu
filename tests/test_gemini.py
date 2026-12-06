@@ -1,6 +1,8 @@
 """The checker must keep a message that says its answer and drop one that gets any fact wrong."""
 import hashlib
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 from smalljson.data import JsonlFile
@@ -316,3 +318,43 @@ def test_checker_cases_from_the_eighth_review():
     ]
     assert [bool(CHECKER.problems(message, a)) for message, a in unclear] == [True] * len(unclear)
     assert [CHECKER.problems(message, a) for message, a in clear] == [[]] * len(clear)
+
+
+def test_checker_cases_from_the_ninth_review():
+    """Round 9 of the Gemini review: each case got the wrong verdict before, except the last kept one, which
+    shows that the new negations leave "Can't wait" alone."""
+    def answer(action, quantity, time, urgent=False, day="Monday"):
+        return Answer(action, "box", quantity, day, time, "Pine Road", urgent)
+    unclear = [  # must be dropped
+        ("Deliver 5 boxes or twenty-one boxes to Pine Road on Monday at 9am.", answer("delivery", 5, "09:00")),
+        ("We cannot deliver 3 boxes to Pine Road on Monday at 9am.", answer("delivery", 3, "09:00")),
+        ("Deliver 3 boxes to Pine Road on Monday at 9am, we can't do urgent.", answer("delivery", 3, "09:00", True)),
+        ("Deliver 5 boxes or 2 dozen boxes to Pine Road on Monday at 9am.", answer("delivery", 5, "09:00")),
+        ("deliver 5 boxes to pine road mon/sat at 9am", answer("delivery", 5, "09:00")),
+        ("Deliver 5 boxes to Pine Road on Monday at 14:00 or half past three.", answer("delivery", 5, "14:00")),
+    ]
+    clear = [  # must be kept
+        ("The delivery of 5 boxes to Pine Road on Monday at 9am is cancelled.", answer("cancel", 5, "09:00")),
+        ("Deliver one dozen boxes to Pine Road on Monday at 9am.", answer("delivery", 12, "09:00")),
+        ("Can't wait: deliver 5 boxes to Pine Road on Monday at 9am, it's urgent.", answer("delivery", 5, "09:00", True)),
+    ]
+    assert [bool(CHECKER.problems(message, a)) for message, a in unclear] == [True] * len(unclear)
+    assert [CHECKER.problems(message, a) for message, a in clear] == [[]] * len(clear)
+
+
+def test_text_files_are_read_and_written_as_utf_8(tmp_path):
+    """Gemini review, round 9: the prompt files, the reply files and the score summary were read and written in
+    the computer's default text encoding, which on Windows is not UTF-8 (a reply with a dash could not be read).
+    Python can warn about every such place (-X warn_default_encoding); here a warning is an error."""
+    code = (f"from pathlib import Path\n"
+            f"from smalljson.evaluation import StrictScorer\n"
+            f"from smalljson.gemini import GeminiPromptBuilder, GeminiReplies\n"
+            f"out = Path({str(tmp_path)!r})\n"
+            f"GeminiPromptBuilder(per_send=1).write(out, sends=1)\n"
+            f"(out / 'reply.md').write_text('g1_001\\treply \\u2014 thanks\\n', encoding='utf-8')\n"
+            f"print(list(GeminiReplies(out / 'answers.jsonl').lines([out / 'reply.md'])))\n"
+            f"StrictScorer().rescore(out)\n")
+    done = subprocess.run([sys.executable, "-X", "warn_default_encoding", "-W", "error::EncodingWarning", "-c", code],
+                          capture_output=True, text=True, cwd=ROOT, check=False)
+    assert done.returncode == 0, done.stderr[-500:]
+    assert "g1_001" in done.stdout

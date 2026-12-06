@@ -71,6 +71,24 @@ answers. Use the Python that has PyTorch installed: after the README's quick sta
 `to_json()` writes the fields in a fixed order, with no spaces. That exact text is what the model learns to
 write.
 
+Why fine-tune at all? Here is one test message, with the answer the untrained model wrote (even with
+instructions and two worked examples in its prompt) and the answer after training. Both were saved in `runs/`:
+
+```python
+>>> from smalljson.data import JsonlFile
+>>> before = JsonlFile("runs/before/predictions_test_same.jsonl").rows()[1]
+>>> after = JsonlFile("runs/dense_c2/predictions_test_same.jsonl").rows()[1]
+>>> print(before["message"])
+Please drop off 17 pallets on Thursday at half past 4 in the afternoon to Fox Lane. Please do it as soon as possible. Thanks!
+>>> print(before["output"])   # untrained
+{"action":"drop off","item":"pallets","quantity":17,"day":"Thursday","time":"4:30","place":"Fox Lane","urgent":true}
+>>> print(after["output"])    # after 8.5 minutes of training
+{"action":"delivery","item":"pallet","quantity":17,"day":"Thursday","time":"16:30","place":"Fox Lane","urgent":true}
+```
+
+The untrained model already writes JSON, but in its own words: "drop off" is not one of the four actions,
+"pallets" is not the item's name, and "4:30" is not a 24-hour time. After training, every field is right.
+
 ## Check yourself
 
 1. A message says "drop off a dozen bags to Mill Lane on Fri at 5pm". Write its JSON.

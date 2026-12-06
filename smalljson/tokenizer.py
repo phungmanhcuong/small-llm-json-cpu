@@ -95,7 +95,11 @@ class PieceSplitter:
     def rule_pieces(self, text):
         pieces, i = [], 0
         while i < len(text):
-            end = self.contraction_end(text, i) or self.run_end(text, i) or self.space_end(text, i)
+            end = self.contraction_end(text, i)  # each rule returns where its piece ends, or None if it does not fit
+            if end is None:
+                end = self.run_end(text, i)
+            if end is None:
+                end = self.space_end(text, i)  # rule 5 always fits: the character at i is white space by now
             pieces.append(text[i:end])
             i = end
         return pieces

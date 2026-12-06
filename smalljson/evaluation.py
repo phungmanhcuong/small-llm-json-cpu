@@ -70,7 +70,7 @@ class StrictScorer:
             rows = JsonlFile(path).rows()
             summary[path.stem.removeprefix("predictions_")] = self.score([r["answer"] for r in rows],
                                                                          [r["output"] for r in rows])
-        (Path(folder) / "summary_strict.json").write_text(json.dumps(summary, indent=1) + "\n")
+        (Path(folder) / "summary_strict.json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
         return summary
 
 
@@ -107,6 +107,8 @@ class Evaluator:
             written = self.model.generate(batch, end_id=self.end_id, pad_id=self.end_id,
                                           max_new_tokens=self.max_new_tokens)
             assert len(written) == len(batch)  # one answer per prompt, so the answers line up with the messages
+            # generate() returns each row's tokens up to and including its end token, and nothing after it (no
+            # padding), so "the last token is the end token" means the model finished.
             outputs += [(self.format.answer_part(self.tokenizer.decode(ids)), bool(ids) and ids[-1] == self.end_id)
                         for ids in written]
         return outputs

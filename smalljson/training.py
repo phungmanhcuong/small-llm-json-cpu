@@ -58,7 +58,8 @@ class TimeSchedule:
     """Like StepSchedule, but the fall follows the clock: the rate falls with the time since training started and
     reaches 10% at the time limit. Right after warm-up it is a little below the peak (about 0.96 in these runs,
     where warm-up takes about 4% of the time). It gives several kinds of model the same training time without
-    guessing their speed. Steps count from 0, as in StepSchedule."""
+    guessing their speed. Warm-up still counts steps, not seconds: the length of a step is not known before it
+    runs, and this way every kind warms up over the same 5 steps. Steps count from 0, as in StepSchedule."""
 
     def __init__(self, limit_seconds, warmup):
         if limit_seconds <= 0:
@@ -94,7 +95,8 @@ class Batcher:
 
     def encode(self, batch):
         """Token numbers of prompt + answer, padded on the right. Labels copy the answer's numbers and mark the
-        prompt and the padding NOT_SCORED. real is True where a token is not padding.
+        prompt and the padding NOT_SCORED. real is True where a token is not padding: it covers the prompt too,
+        while the labels score only the answer.
 
         The model needs no padding mask here: the padding comes after the text, and a token only looks at the
         tokens before it. Only the MoE kind uses `real`, to send no padding to its experts.
@@ -194,7 +196,8 @@ class Trainer:
             ids, labels, real = next(batches)
             loss = self.train_step(ids, labels, real, settings.lr * scale)
             step_seconds = time.monotonic() - begin
-            # "loss" is the answer loss only, so it can be compared across the three kinds.
+            # "loss" is the answer loss only, so it can be compared across the three kinds. The log counts steps
+            # from 1; the schedules above count them from 0.
             log.append({"step": step + 1, "loss": round(loss, 4), "seconds": round(step_seconds, 2),
                         "tokens": int(real.sum()), "lr": settings.lr * scale})
             print(f"step {step + 1:4d}  loss {loss:.4f}  {step_seconds:5.2f} s  "

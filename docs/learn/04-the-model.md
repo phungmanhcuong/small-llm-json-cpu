@@ -37,9 +37,10 @@ flowchart TB
     P2 --> Y["hidden states out"]
 ```
 
-- **RMSNorm** rescales each token's 576 numbers so that their typical size is 1, then multiplies each of
-  them by its own learned weight (the norm's 576 weights in the table below). So no part gets huge or tiny
-  inputs.
+- **RMSNorm** divides each token's 576 numbers by their root mean square (the square root of the average of
+  their squares), so the numbers stay near 1 in size through all 30 layers. Then it multiplies each of the
+  576 by its own learned weight (the norm's 576 weights in the table below). Those weights do not undo the
+  first step: they let training make some of the 576 count more than others.
 - **The "+" is a residual connection.** Each part adds its result to what came in, instead of replacing it.
   Information can flow straight through many layers, which makes deep models trainable.
 - **Attention** is the only place where tokens share information.
@@ -286,10 +287,13 @@ torch.Size([1, 3, 32])
 [[10, 45, 58, 45, 43]]
 ```
 
-What do the 3 positions of `scores` mean? Position 0 holds the guess for the token after 5, position 1 for
-the token after 17, and position 2 for the token after 42, which is the next new token. Training uses every
-position ([lesson 5](05-training.md)). Writing only needs the last one, so `generate` reads the scores at
-`[:, -1]`. The check above shows it: the first token `generate` writes is the last position's best score.
+What do the 3 positions of `scores` mean? Each token may only look back, so position 0 has seen `[5]` and
+guesses the token after 5, position 1 has seen `[5, 17]` and guesses the token after 17, and position 2 has
+seen `[5, 17, 42]` and guesses the next new token. Training uses every position ([lesson 5](05-training.md)).
+Writing only needs the last one, so `generate` takes the last position's numbers (`[:, -1]`) and works out
+scores only for that position. The check above shows it: the first token `generate` writes is the last
+position's best score. (Why prompts of different lengths are padded on the left when they are written in one
+batch: [lesson 6](06-testing.md).)
 
 Check the weight table above with the real model's sizes:
 

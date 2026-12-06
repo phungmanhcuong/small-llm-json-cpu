@@ -30,9 +30,9 @@ class RunRecord:
     def __init__(self, folder):
         self.folder = Path(folder)
         self.name = self.folder.name
-        self.scores = json.loads((self.folder / "summary_strict.json").read_text())
+        self.scores = json.loads((self.folder / "summary_strict.json").read_text(encoding="utf-8"))
         run_file = self.folder / "run.json"
-        self.run = json.loads(run_file.read_text()) if run_file.exists() else None
+        self.run = json.loads(run_file.read_text(encoding="utf-8")) if run_file.exists() else None
 
     def kind(self):
         if self.run is None:
@@ -69,16 +69,16 @@ class GeneratedBlock:
         raise NotImplementedError
 
     def updated(self):
-        text = self.document.read_text()
+        text = self.document.read_text(encoding="utf-8")
         head, rest = text.split(self.START, 1)
         _, tail = rest.split(self.END, 1)
         return f"{head}{self.START}\n{self.markdown()}\n{self.END}{tail}"
 
     def is_current(self):
-        return self.updated() == self.document.read_text()
+        return self.updated() == self.document.read_text(encoding="utf-8")
 
     def write(self):
-        self.document.write_text(self.updated())
+        self.document.write_text(self.updated(), encoding="utf-8")
 
 
 class ResultsTable(GeneratedBlock):

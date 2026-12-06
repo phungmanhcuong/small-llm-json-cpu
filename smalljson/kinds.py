@@ -42,7 +42,8 @@ class ModelKind:
 
     def training_pass(self, model, ids, real):
         """The last layer's numbers for a training batch, and the kind's extra loss, which training adds to the
-        answer loss. real is True where a token is real, not padding; only the MoE kind needs it."""
+        answer loss. real is True where a token is real, not padding: the prompt as well as the answer (the
+        labels are what score only the answer). Only the MoE kind needs it."""
         return model.hidden_states(ids), torch.zeros(())
 
     def to_dict(self):
@@ -70,6 +71,8 @@ class GatedPass(nn.Module):
 
     def __init__(self, layer_index, slot):
         super().__init__()
+        # The pass keeps the layer's number and is handed the layer when it runs. If it kept the layer itself, the
+        # layer would become a second part of the model, and its weights would be saved twice, under two names.
         self.layer_index = layer_index  # which layer runs again
         self.slot = slot  # its own place in the key/value cache: the first pass of that layer uses another one
         self.gate = nn.Parameter(torch.zeros(()))
