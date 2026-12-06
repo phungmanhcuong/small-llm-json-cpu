@@ -91,7 +91,8 @@ class AdamW:
             m     = m + (1 - beta1) * (grad - m)
             v     = beta2 * v + (1 - beta2) * grad * grad
             data -= step_size * m / (sqrt(v) / root_correction + eps)
-        `scratch` and `move` hold the numbers in between, so no other arrays are made. (np.empty_like makes them
+        m + (1 - beta1) * (grad - m) is the same number as beta1 * m + (1 - beta1) * grad, worked out with one array
+        less. `scratch` and `move` hold the numbers in between, so no other arrays are made. (np.empty_like makes them
         arrays even for a single number, such as a loop gate; NumPy would otherwise hand back a plain number.)"""
         beta1, beta2 = self.betas
         if self.weight_decay:

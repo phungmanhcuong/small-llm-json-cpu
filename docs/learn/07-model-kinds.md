@@ -35,6 +35,9 @@ change = (what the layer makes of old) − old
 new    = old + gate × change
 ```
 
+Why subtract `old`? A layer already gives back `old` plus its own edit (the "+" of lesson 4). Subtracting
+`old` leaves just the edit. So a gate of 0 gives `old`, and a gate of 1 gives the layer's full output.
+
 When the gate is 0, the change drops out and `new` is exactly `old`. The gate can still learn: nudging it a
 little away from 0 moves `new` by that nudge times `change`. For example, with `old` = 10 and `change` = 4,
 moving the gate from 0 to 0.01 moves `new` from 10 to 10.04. So the loss does depend on the gate, its
@@ -109,7 +112,8 @@ flowchart LR
   router's scores toward the others.
 - **At the start the router's choice cannot change the answers.** The experts are still identical copies,
   so whichever two it picks, the output is the same. So at first only the small balance penalty moves the
-  router. Its choices start to matter for the answers once the experts drift apart.
+  router. The copies drift apart because each one learns only from the tokens sent to it: after the first
+  step they are no longer the same, and from then on the router's choices matter for the answers.
 - **Padding is skipped in training.** In a training batch, shorter messages are filled with padding at the
   end. That padding goes to no expert, and does not count in the balance loss. (When answers are written, the
   padding does go through the experts, but nothing reads what comes out.)
@@ -140,9 +144,10 @@ that is exactly the dense model's output, because 0.73 + 0.27 = 1.
 
 ### The balance penalty, with small numbers
 
-For each expert, take two numbers from one batch: its share of the choices (each token makes 2) and its
-average share from the router. Multiply them, add this up over the 4 experts, and multiply by 4. That is the
-penalty `ExpertFeedForward.route` computes:
+For each expert, take two numbers from one batch. `choices`: the part of all the picks that went to it (each
+token makes 2 picks). `router`: its probability from the router, on average over the tokens. Multiply them,
+add this up over the 4 experts, and multiply by 4, so that a perfectly even split comes out as 1 (4 × 4 ×
+0.25 × 0.25 = 1). That is the penalty `ExpertFeedForward.route` computes:
 
 ```python
 >>> def balance(choices, router):   # each argument: one share per expert, adding up to 1
@@ -158,11 +163,12 @@ penalty `ExpertFeedForward.route` computes:
 (When the counted choices and the router's shares disagree, the penalty can come out a little under 1.0. It
 is meant to grow when a few experts get most of the tokens, and it does.)
 
-Which 2 experts a token picks is a yes-or-no choice: a tiny change to the router's scores almost never
-changes it. So the counted choices have no gradient (their slope is 0), and training cannot learn from them
-directly. The router's shares change smoothly, so they do have a gradient. In the penalty, each expert's
-router share is multiplied by that expert's share of the choices, so the busiest experts count most, and
-lowering their router shares lowers the penalty. That sends later tokens to the others.
+Which 2 experts a token picks is a yes-or-no choice, like a staircase: a tiny change to the router's scores
+almost never changes it, and then it jumps. So the counted choices have no gradient (their slope is 0), and
+training cannot learn from them directly; in the penalty they are fixed numbers for the step. The router's
+probabilities change smoothly, so they do have a gradient. Each expert's router probability is multiplied by
+that expert's part of the choices, so the busiest experts count most, and lowering their probabilities lowers
+the penalty. That sends later tokens to the others.
 
 ## The three kinds side by side
 

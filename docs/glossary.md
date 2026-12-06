@@ -28,10 +28,10 @@ most is in brackets.
 | **greedy decoding** | Writing an answer by always taking the token with the highest score. No randomness. [6] |
 | **head** | One of the copies of attention that run side by side (9 query heads here). [4] |
 | **hidden state** | The list of numbers that stands for one token inside the model (576 here). [4] |
-| **label** | The right token at a position (the position before it is trained to predict it), or "not scored" (-100). [5] |
+| **label** | The right token at a position (the position before it is trained to predict it, because each position predicts the next token), or "not scored": -100, a number no token has (token numbers start at 0). [5] |
 | **layer** | One block of the model: attention, then the feed-forward part (30 layers here). [4] |
 | **learning rate** | How far each training step moves the weights. [5] |
-| **load-balancing loss** | An extra loss that keeps a mixture of experts from sending most tokens to one expert. [7] |
+| **load-balancing loss** | An extra loss that keeps a mixture of experts from sending most tokens to the same few experts (here, with 2 experts per token, the same two). [7] |
 | **logits** | Another word for the scores the model gives to every possible next token. [4] |
 | **looped model** | A model that runs some of its layers more than once. [7] |
 | **loss** | One number that says how wrong the model's predictions were. Training makes it smaller. [5] |

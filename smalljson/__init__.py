@@ -28,6 +28,9 @@ import argparse
 import os
 import sys
 
+# This file must not import NumPy, nor any module that does: the scripts import smalljson and call use_threads
+# before NumPy loads. tests/test_cli.py checks it.
+
 __version__ = "0.2.0"
 DEFAULT_THREADS = 8  # the scripts' --threads when it is not given: the training server has 8 cores
 

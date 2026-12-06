@@ -78,16 +78,17 @@ class Attention(Module):
         mask: True where a token may look (writing answers passes one that also hides the left padding). Without
         a mask, each token sees itself and every token before it, the cached ones too ("causal")."""
         batch, length, _ = x.shape
-        q = self.q_proj(x).reshape(batch, length, self.heads, self.head_dim).transpose(1, 2)  # (batch, 9, length, 64)
-        k = self.k_proj(x).reshape(batch, length, self.kv_heads, self.head_dim).transpose(1, 2)  # (batch, 3, ...)
-        v = self.v_proj(x).reshape(batch, length, self.kv_heads, self.head_dim).transpose(1, 2)  # (batch, 3, ...)
+        # Shapes (batch, heads, length, head_dim); in SmolLM2, 9 query heads and 3 key/value heads of 64 numbers
+        q = self.q_proj(x).reshape(batch, length, self.heads, self.head_dim).transpose(1, 2)
+        k = self.k_proj(x).reshape(batch, length, self.kv_heads, self.head_dim).transpose(1, 2)
+        v = self.v_proj(x).reshape(batch, length, self.kv_heads, self.head_dim).transpose(1, 2)
         # cos and sin are (batch, length, 64): the same angles for every head, so q (9 heads) and k (3) both use them
         q, k = RotaryEmbedding.rotate(q, cos, sin), RotaryEmbedding.rotate(k, cos, sin)
         if cache is not None:  # the keys and values of the earlier tokens, then these
             k, v = cache.add(k, v)
-        # 9 query heads but 3 key/value heads: attention puts the query heads in 3 groups of 3, one group per
-        # key/value head. Without a mask, each token sees itself and the tokens before it.
-        out = F.attention(q, k, v, mask)  # (batch, 9, length, 64)
+        # More query heads than key/value heads: attention (engine/functions.py) puts the query heads in groups,
+        # one group per key/value head. Without a mask, each token sees itself and the tokens before it.
+        out = F.attention(q, k, v, mask)  # (batch, heads, length, head_dim)
         return self.o_proj(out.transpose(1, 2).reshape(batch, length, self.heads * self.head_dim))  # (batch, ..., 576)
 
 

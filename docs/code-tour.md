@@ -93,8 +93,10 @@ classDiagram
 
 Every class in the drawing that holds weights is a `Module` ([`engine/layers.py`](../smalljson/engine/layers.py));
 the kinds (`ModelKind` and the three below it) and `KVCache` hold none, so they are plain classes. A `Module`
-finds its weights by looking through its own attributes, so `model.state_dict()` names each weight by its
-path, for example `model.layers.0.self_attn.q_proj.weight`: the same names as in Hugging Face's weight files.
+finds its weights by looking through its own attributes. `model.state_dict()` gives a dictionary from each
+weight's name to its numbers. The name is the path to the weight, for example
+`model.layers.0.self_attn.q_proj.weight`, where `0` is a place in the list of layers (the first layer): the same
+names as in Hugging Face's weight files.
 `convert(model, seed)` is `apply(model)` after setting the random seed, so the MoE router starts the same way
 in every run.
 

@@ -120,6 +120,10 @@ class Tensor:
             if self.data.size != 1:
                 raise ValueError("backward() needs a gradient unless the tensor is one number")
             grad = np.ones_like(self.data)
+        else:  # a Tensor or a plain number works too, as in PyTorch
+            grad = np.asarray(grad.data if isinstance(grad, Tensor) else grad, dtype=self.data.dtype)
+            if grad.shape != self.shape:
+                raise ValueError(f"the gradient has the shape {grad.shape}, but this tensor has {self.shape}")
         waiting = {id(self): grad}  # gradients that reached a tensor, not yet passed on
         # From the loss back toward the weights. In this order, every use of a tensor has passed its gradient into
         # `waiting` before the tensor passes the total on to its own parents.
@@ -142,6 +146,8 @@ class Tensor:
         """Every tensor that led here and needs a gradient, each one after all the tensors it was made from (an
         order of this kind is called a "topological order"). A loop, not recursion: a 30-layer model makes
         thousands of tensors."""
+        # Each tensor goes on the stack twice: (tensor, False) means "visit it: put its parents on the stack", and
+        # (tensor, True), met after all its parents, means "its parents are in `order`: add it now".
         order, seen, stack = [], set(), [(self, False)]
         while stack:
             node, finished = stack.pop()

@@ -79,9 +79,9 @@ def main():
     # Trainer checks these too; checking here as well stops a bad command before the slow model load.
     if options.train_layers and options.arch != "dense":
         cli.error("--train-layers works with --arch dense only")
-    if not (math.isfinite(options.minutes) and options.minutes > 0) or not options.lr > 0 or options.batch < 1 or \
-            options.speedtest < 0 or options.warmup < 0 or options.balance < 0 or \
-            (options.steps is not None and options.steps < 1):
+    finite = all(math.isfinite(number) for number in (options.minutes, options.lr, options.balance))
+    if not finite or options.minutes <= 0 or options.lr <= 0 or options.batch < 1 or options.speedtest < 0 or \
+            options.warmup < 0 or options.balance < 0 or (options.steps is not None and options.steps < 1):
         cli.error("--minutes (a real number) and --lr must be above 0, --batch and --steps at least 1, and "
                   "--speedtest, --warmup and --balance 0 or more")
     if options.steps is None:  # TrainingSettings decides: 60 steps for "steps", no limit for "time"

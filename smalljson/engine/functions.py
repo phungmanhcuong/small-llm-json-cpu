@@ -107,6 +107,8 @@ def attention(q, k, v, mask=None):
     `group` query heads in a row: query heads 0 to 2 use key/value head 0, and so on. So the queries are first
     put in groups, one per key/value head: (batch, key/value heads, group * new tokens, d). Each group then meets
     its keys in one matrix multiplication, and the keys and values are never copied for every query head.
+    `new` is smaller than `total` when writing an answer with the key/value cache: the new token's query meets
+    the keys of every token so far.
     mask: True where a token may look, the same for every head: (new tokens, all tokens) for every row alike, or
     (batch, 1, new tokens, all tokens), one per row. None means "causal": each token sees itself and every token
     before it.

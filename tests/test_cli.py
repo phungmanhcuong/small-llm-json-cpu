@@ -145,3 +145,11 @@ def test_the_downloaded_model_tested_with_and_without_before_keeps_both():
     assert evaluate.output_folder("HuggingFaceTB/SmolLM2-135M-Instruct", before=False) == Path("results_base")
     assert evaluate.output_folder(ROOT, before=False) == ROOT  # a model folder keeps its own answers
     assert evaluate.output_folder(ROOT, before=True, out="mine") == Path("mine")
+
+
+def test_importing_smalljson_does_not_import_numpy():
+    """The scripts set the number of threads after importing smalljson and before NumPy loads, so smalljson's
+    __init__.py must never import NumPy (Gemini review of the NumPy version, round 4)."""
+    check = subprocess.run([sys.executable, "-c", "import sys, smalljson; print('numpy' in sys.modules)"],
+                           capture_output=True, text=True, cwd=ROOT, check=False)
+    assert check.stdout.strip() == "False", check.stderr

@@ -137,9 +137,9 @@ class Trainer:
                              "MoE routers and experts of the lower layers")
         if settings.schedule not in ("steps", "time"):
             raise ValueError(f"unknown schedule {settings.schedule!r}: use \"steps\" or \"time\"")
-        if not (math.isfinite(settings.minutes) and settings.minutes > 0) or not settings.lr > 0 or \
-                settings.warmup < 0 or settings.balance_weight < 0 or settings.batch < 1 or \
-                (settings.steps is not None and settings.steps < 1):
+        finite = all(math.isfinite(number) for number in (settings.minutes, settings.lr, settings.balance_weight))
+        if not finite or settings.minutes <= 0 or settings.lr <= 0 or settings.warmup < 0 or \
+                settings.balance_weight < 0 or settings.batch < 1 or (settings.steps is not None and settings.steps < 1):
             raise ValueError("minutes (a real number) and lr must be above 0, warmup and balance_weight 0 or more, "
                              "batch and steps at least 1")
         self.model, self.kind, self.tokenizer, self.settings = model, kind, tokenizer, settings

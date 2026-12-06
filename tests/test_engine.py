@@ -312,3 +312,16 @@ def test_attention_refuses_a_row_that_sees_nothing():
     q = Tensor(np.ones((1, 1, 2, 2), dtype=np.float32))
     with pytest.raises(ValueError, match="at least"):
         F.attention(q, q, q, np.array([[False, False], [True, True]]))
+
+
+def test_backward_takes_a_tensor_or_a_plain_number_as_its_gradient():
+    """Gemini review of the NumPy version, round 4: backward(Tensor(...)) stored a broken object array as the
+    gradient, and backward(2.0) crashed. PyTorch accepts both. A gradient of the wrong shape is refused."""
+    x = Parameter(np.array([1.0, 2.0]))
+    (x * 3.0).backward(Tensor([1.0, 1.0]))
+    assert x.grad.dtype == np.float32 and x.grad.tolist() == [3.0, 3.0]
+    single = Parameter(np.array(1.0))
+    (single + 3.0).backward(2.0)
+    assert single.grad.item() == 2.0
+    with pytest.raises(ValueError, match="shape"):
+        (x * 3.0).backward(np.ones(3))

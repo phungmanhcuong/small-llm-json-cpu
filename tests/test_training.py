@@ -348,3 +348,11 @@ def test_impossible_training_numbers_are_refused():
             Trainer(small_model(), Dense(), TOKENIZER, settings)
     with pytest.raises(ValueError, match="speedtest"):
         Trainer(small_model(), Dense(), TOKENIZER, TrainingSettings(batch=4)).train(EXAMPLES, speedtest=-1)
+
+
+def test_endless_or_undefined_numbers_are_refused():
+    """Gemini review of the NumPy version, round 4: a learning rate of infinity, or a balance weight of NaN,
+    went through the checks and broke the weights."""
+    for settings in (TrainingSettings(lr=float("inf")), TrainingSettings(balance_weight=float("nan"))):
+        with pytest.raises(ValueError):
+            Trainer(small_model(), Dense(), TOKENIZER, settings)

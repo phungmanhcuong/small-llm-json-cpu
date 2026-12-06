@@ -20,7 +20,10 @@ def to_bfloat16(numbers):
     is 0 ("round half to even"), as PyTorch does. Rounding happens by adding 0x7FFF (plus 1 if the bit that stays
     last is 1) before cutting off the last 16 bits.
 
-    A 32-bit float is [1 sign bit | 8 exponent bits | 7 bits that stay | 16 bits cut off]. A tie, in hexadecimal: 0x3F80_8000 is exactly halfway between 0x3F80 and 0x3F81. The bit that stays last is 0,
+    A 32-bit float is [1 sign bit | 8 exponent bits | 7 bits that stay | 16 bits cut off]. Why adding 0x7FFF works:
+    if the 16 cut-off bits are below 0x8000 (less than half), nothing carries into the bits that stay: rounded
+    down. Above 0x8000 (more than half), it always carries: rounded up. Exactly 0x8000 (a tie) carries only when
+    the last bit that stays adds its 1: rounded to the even one. A tie, in hexadecimal: 0x3F80_8000 is exactly halfway between 0x3F80 and 0x3F81. The bit that stays last is 0,
     so nothing is added to carry: it rounds to 0x3F80, the even one. 0x3F81_8000 has a last kept bit of 1, so it
     rounds up, to 0x3F82. NaN needs its own line: a NaN such as 0x7F80_0001 would round to 0x7F80, infinity.
 

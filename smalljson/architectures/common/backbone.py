@@ -77,7 +77,8 @@ class Backbone(Module):
 
 class LeftPaddedBatch:
     """Prompts of different lengths, padded on the left so that every row ends at the same place, where the next
-    token goes. `real` marks the real tokens; `positions` count only real tokens, so padding does not move them
+    token goes. (Training pads on the right instead: the padding comes after the text, so the "look back" rule
+    already hides it. Here a mask hides it, and nothing ever reads what the padding positions put out.) `real` marks the real tokens; `positions` count only real tokens, so padding does not move them
     (the rotary angles then match those of the prompt alone). Two prompts, [7, 8, 9] and [5, 6], with pad 0:
 
         ids        [[7, 8, 9], [0, 5, 6]]
