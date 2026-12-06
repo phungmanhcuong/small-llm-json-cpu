@@ -22,6 +22,8 @@ JUnit is used only by the tests.
 
 | The three kinds of model, writing answers, model folders (`architectures/`, `checkpoint.py`) | `smalljson.architectures`, `smalljson.checkpoint` | Hugging Face's own scores (within 0.0001) and greedy answer on a tiny model; cache and padding give the same answers; loop and MoE start with the dense answers; save and load, 16-bit, version 0.1 folders |
 
+| Training and testing (`training.py`, `evaluation.py`) | `smalljson.training`, `smalljson.evaluation` | PyTorch's losses, gradients and weights after 2 steps, for all three kinds; Python's batches; every saved run in `runs/` scored again with the same results |
+
 Python's regular expressions read `\w`, `\s`, `\d` and `\b` as "any letter, space or digit of any language";
 Java's read them as plain English characters only. `smalljson.util.PyRegex` rewrites those four codes into
 explicit character lists, so the checker's patterns mean the same thing in both languages.
