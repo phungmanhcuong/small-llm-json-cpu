@@ -127,4 +127,13 @@ class TensorTest {
         x.mul(2f).backward(new float[] {1, 1});
         assertArrayEquals(new float[] {2, 2}, x.grad);
     }
+
+    @Test
+    void argmaxTakesTheFirstOfATieAndANanWinsAsInNumpy() {
+        float nan = Float.NaN;
+        float inf = Float.POSITIVE_INFINITY;
+        Tensor scores = new Tensor(new float[] {1, 3, 3, 2, nan, 5, nan, 0, 1, nan, 9, 9, -inf, -inf, -inf, -inf,
+                                                0, -1, 7, 7}, 5, 4);
+        assertArrayEquals(new int[] {1, 0, 1, 0, 2}, scores.argmax());  // what NumPy's argmax(axis=-1) gave
+    }
 }

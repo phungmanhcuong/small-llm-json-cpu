@@ -1,17 +1,17 @@
 package smalljson.layers;
 
-import java.util.SplittableRandom;
+import smalljson.math.random.SeededRandom;
 
 /**
  * Random starting weights, from one random number generator that a seed can reset (Python: engine/init.py).
  *
  * <p>The same seed gives the same "random" weights every time, so a run can be repeated exactly. The numbers differ
- * from the Python version's for the same seed: it uses NumPy's generator, this uses Java's (just as NumPy's numbers
- * differ from PyTorch's). In this project only the MoE router starts random; everything else is loaded from the
- * pretrained model.
+ * from the Python version's for the same seed: it uses NumPy's generator, this uses Java's, through
+ * {@link SeededRandom} (just as NumPy's numbers differ from PyTorch's). In this project only the MoE router starts
+ * random; everything else is loaded from the pretrained model.
  */
 public final class Init {
-    private static SplittableRandom generator = new SplittableRandom(0);
+    private static SeededRandom generator = new SeededRandom(0);
     private static boolean skipping;
 
     private Init() {
@@ -19,7 +19,7 @@ public final class Init {
 
     /** Restart the random numbers from {@code seed}. */
     public static synchronized void seed(long seed) {
-        generator = new SplittableRandom(seed);
+        generator = new SeededRandom(seed);
     }
 
     /**
@@ -46,23 +46,11 @@ public final class Init {
 
     /** {@code count} random 32-bit numbers, spread evenly between low and high. */
     public static synchronized float[] uniform(int count, double low, double high) {
-        float[] numbers = new float[count];
-        if (!skipping) {
-            for (int i = 0; i < count; i++) {
-                numbers[i] = (float) (low + (high - low) * generator.nextDouble());
-            }
-        }
-        return numbers;
+        return skipping ? new float[count] : generator.uniform(count, low, high);
     }
 
     /** {@code count} random 32-bit numbers from the bell curve with this mean and spread (standard deviation). */
     public static synchronized float[] normal(int count, double mean, double spread) {
-        float[] numbers = new float[count];
-        if (!skipping) {
-            for (int i = 0; i < count; i++) {
-                numbers[i] = (float) (mean + spread * generator.nextGaussian());
-            }
-        }
-        return numbers;
+        return skipping ? new float[count] : generator.normal(count, mean, spread);
     }
 }

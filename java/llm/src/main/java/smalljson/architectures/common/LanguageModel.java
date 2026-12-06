@@ -98,7 +98,7 @@ public final class LanguageModel extends Module {
             // The output layer runs only on the last position: 49,152 scores for that one, none for the prompt.
             Tensor last = lastPosition(hiddenStates(batch.ids, batch.positions, batch.firstMask(), cache));
             for (int step = 0; step < maxNewTokens; step++) {  // rows that are done keep stepping (the batch stays
-                int[] next = argmax(lmHead.forward(last));  // one block); their extra tokens are never kept
+                int[] next = lmHead.forward(last).argmax();  // one block); their extra tokens are never kept
                 boolean allDone = true;
                 for (int row = 0; row < done.length; row++) {
                     if (!done[row]) {
@@ -119,23 +119,5 @@ public final class LanguageModel extends Module {
             }
             return written;
         }
-    }
-
-    /** For each row of scores, the place of the highest one (the first, on a tie; a NaN wins, as in NumPy). */
-    static int[] argmax(Tensor scores) {
-        int width = scores.dim(-1);
-        int rows = scores.size() / width;
-        int[] best = new int[rows];
-        for (int r = 0; r < rows; r++) {
-            int at = 0;
-            for (int c = 1; c < width && !Float.isNaN(scores.data[r * width + at]); c++) {
-                float value = scores.data[r * width + c];
-                if (value > scores.data[r * width + at] || Float.isNaN(value)) {
-                    at = c;
-                }
-            }
-            best[r] = at;
-        }
-        return best;
     }
 }

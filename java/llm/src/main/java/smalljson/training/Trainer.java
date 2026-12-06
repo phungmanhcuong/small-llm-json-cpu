@@ -1,7 +1,5 @@
 package smalljson.training;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -17,6 +15,7 @@ import smalljson.layers.Functions;
 import smalljson.layers.Module;
 import smalljson.layers.Parameter;
 import smalljson.math.Tensor;
+import smalljson.math.numbers.Rounding;
 import smalljson.math.random.PythonRandom;
 import smalljson.task.Example;
 import smalljson.text.PythonFloat;
@@ -178,8 +177,8 @@ public final class Trainer {
                 // "loss" is the answer loss only, so it can be compared across the three kinds
                 Map<String, Object> row = new LinkedHashMap<>();
                 row.put("step", step + 1);
-                row.put("loss", round(loss, 4));
-                row.put("seconds", round(stepSeconds, 2));
+                row.put("loss", Rounding.round(loss, 4));
+                row.put("seconds", Rounding.round(stepSeconds, 2));
                 row.put("tokens", batch.tokens());
                 row.put("lr", settings.lr * scale);
                 log.add(row);
@@ -196,19 +195,11 @@ public final class Trainer {
         run.put("steps_done", log.size());
         run.put("steps_planned", planned);
         run.put("stop", stop);
-        run.put("training_seconds", round((System.nanoTime() - started) / 1e9, 1));
+        run.put("training_seconds", Rounding.round((System.nanoTime() - started) / 1e9, 1));
         run.put("examples_seen", log.size() * settings.batch);
         run.put("train_rows", examples.size());
         run.put("training_settings", settings.toMap());
         run.put("log", log);
         return run;
-    }
-
-    /** Python's round(value, digits): the nearest decimal with that many digits (a tie goes to the even one). */
-    public static double round(double value, int digits) {
-        if (!Double.isFinite(value)) {
-            return value;
-        }
-        return new BigDecimal(value).setScale(digits, RoundingMode.HALF_EVEN).doubleValue();
     }
 }

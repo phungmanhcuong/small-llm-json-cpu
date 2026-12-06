@@ -9,10 +9,10 @@ import java.util.Map;
 import smalljson.architectures.common.LanguageModel;
 import smalljson.data.JsonlFile;
 import smalljson.layers.Module;
+import smalljson.math.numbers.Rounding;
 import smalljson.task.Example;
 import smalljson.task.PromptFormat;
 import smalljson.tokenizer.ByteLevelBpeTokenizer;
-import smalljson.training.Trainer;
 
 /**
  * Makes a model answer test messages, many at a time, and keeps what it wrote (Python: Evaluator in evaluation.py).
@@ -141,7 +141,7 @@ public final class Evaluator {
             rows.add(row);
         }
         Map<String, Object> result = scorer.score(answers, texts);
-        result.put("seconds", Trainer.round((System.nanoTime() - started) / 1e9, 1));
+        result.put("seconds", Rounding.round((System.nanoTime() - started) / 1e9, 1));
         new JsonlFile(outFolder.resolve("predictions_" + outputName(path, limit) + ".jsonl")).writeRows(rows);
         return result;
     }

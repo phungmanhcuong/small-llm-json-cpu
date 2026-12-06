@@ -12,9 +12,9 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import smalljson.math.numbers.Rounding;
 import smalljson.text.Json;
 import smalljson.text.PythonFormat;
-import smalljson.training.Trainer;
 
 /**
  * The README results table and the training charts, built from the files in runs/, so they cannot drift from the
@@ -268,7 +268,7 @@ public final class Results {
             double peak = ((Number) ((Map<String, Object>) dense.run.get("settings")).get("lr")).doubleValue();
             List<Double> shares = new ArrayList<>();
             for (Map<String, Object> row : dense.log()) {
-                shares.add(Trainer.round(((Number) row.get("lr")).doubleValue() / peak, 3));
+                shares.add(Rounding.round(((Number) row.get("lr")).doubleValue() / peak, 3));
             }
             parts.add(chart("dense (dense_c2): learning rate as a share of its peak", "share of peak", shares, 1));
             return String.join("\n\n", parts);

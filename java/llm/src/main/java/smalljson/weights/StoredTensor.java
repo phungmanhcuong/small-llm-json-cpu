@@ -8,7 +8,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import smalljson.math.Tensor;
 import smalljson.math.numbers.BFloat16;
+import smalljson.math.numbers.Float16;
+import smalljson.math.numbers.Unsigned;
 
 /**
  * One tensor as a safetensors file stores it: its number type ("F32", "BF16", "I64", ...), its shape, and its
@@ -29,7 +32,7 @@ public final class StoredTensor {
         if (!SIZES.containsKey(dtype)) {
             throw new IllegalArgumentException("numbers of type " + dtype + " cannot be stored in a safetensors file");
         }
-        if ((long) count(shape) * SIZES.get(dtype) != bytes.length) {
+        if ((long) Tensor.count(shape) * SIZES.get(dtype) != bytes.length) {
             throw new IllegalArgumentException("the shape " + Arrays.toString(shape) + " does not fit the bytes");
         }
         this.dtype = dtype;
@@ -99,17 +102,8 @@ public final class StoredTensor {
         return bytes;
     }
 
-    /** How many numbers a shape holds; a shape () holds one. */
-    public static int count(int[] shape) {
-        long count = 1;
-        for (int size : shape) {
-            count *= size;
-        }
-        return Math.toIntExact(count);
-    }
-
     public int size() {
-        return count(shape);
+        return Tensor.count(shape);
     }
 
     /** The numbers as 32-bit floats, as NumPy's {@code np.asarray(values, dtype=np.float32)} gives them. */
@@ -125,13 +119,13 @@ public final class StoredTensor {
                     floats[i] = buffer.getFloat();
                     break;
                 case "F16":
-                    floats[i] = halfToFloat(buffer.getShort() & 0xFFFF);
+                    floats[i] = Float16.toFloat(buffer.getShort() & 0xFFFF);
                     break;
                 case "BF16":
                     floats[i] = BFloat16.toFloat(buffer.getShort());
                     break;
                 case "U64":
-                    floats[i] = unsigned(buffer.getLong()).floatValue();
+                    floats[i] = Unsigned.toBigInteger(buffer.getLong()).floatValue();
                     break;
                 default:
                     floats[i] = (float) wholeNumber(buffer);
@@ -156,7 +150,7 @@ public final class StoredTensor {
                     values.add((double) buffer.getFloat());
                     break;
                 case "F16":
-                    values.add((double) halfToFloat(buffer.getShort() & 0xFFFF));
+                    values.add((double) Float16.toFloat(buffer.getShort() & 0xFFFF));
                     break;
                 case "BF16":
                     values.add((double) BFloat16.toFloat(buffer.getShort()));
@@ -165,7 +159,7 @@ public final class StoredTensor {
                     values.add(buffer.get() != 0);
                     break;
                 case "U64": {
-                    BigInteger value = unsigned(buffer.getLong());
+                    BigInteger value = Unsigned.toBigInteger(buffer.getLong());
                     values.add(value.bitLength() < 64 ? (Object) value.longValue() : value);
                     break;
                 }
@@ -197,25 +191,5 @@ public final class StoredTensor {
             default:
                 throw new IllegalStateException(dtype);
         }
-    }
-
-    private static BigInteger unsigned(long bits) {
-        BigInteger value = BigInteger.valueOf(bits & Long.MAX_VALUE);
-        return bits < 0 ? value.setBit(63) : value;
-    }
-
-    /** A 16-bit IEEE float (F16) as a 32-bit float. Exact. */
-    static float halfToFloat(int half) {
-        int sign = half >>> 15;
-        int exponent = (half >>> 10) & 0x1F;
-        int fraction = half & 0x3FF;
-        if (exponent == 31) {  // infinity or NaN: keep the fraction bits, as NumPy does
-            return Float.intBitsToFloat((sign << 31) | 0x7F800000 | (fraction << 13));
-        }
-        if (exponent == 0) {  // zero or a number too small for the normal form: fraction x 2^-24
-            float value = fraction * 0x1p-24f;
-            return sign == 1 ? -value : value;
-        }
-        return Float.intBitsToFloat((sign << 31) | ((exponent + 112) << 23) | (fraction << 13));
     }
 }

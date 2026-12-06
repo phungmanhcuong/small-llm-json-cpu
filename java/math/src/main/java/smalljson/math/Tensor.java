@@ -494,6 +494,29 @@ public class Tensor {
         return sum(axis, keepDims).div((float) dim(axis));
     }
 
+    // ----- the biggest number
+
+    /**
+     * For each row (along the last axis), the place of the biggest number: the first one on a tie; a NaN wins, as in
+     * NumPy's argmax.
+     */
+    public int[] argmax() {
+        int width = dim(-1);
+        int rows = size() / width;
+        int[] best = new int[rows];
+        for (int r = 0; r < rows; r++) {
+            int at = 0;
+            for (int c = 1; c < width && !Float.isNaN(data[r * width + at]); c++) {
+                float value = data[r * width + c];
+                if (value > data[r * width + at] || Float.isNaN(value)) {
+                    at = c;
+                }
+            }
+            best[r] = at;
+        }
+        return best;
+    }
+
     @Override
     public String toString() {
         return "Tensor" + Arrays.toString(shape);
