@@ -1,0 +1,140 @@
+package smalljson.engine;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import smalljson.util.Threads;
+
+/**
+ * Moving the weights after a backward pass: the AdamW optimizer and gradient clipping, as PyTorch does them (Python:
+ * engine/optim.py).
+ *
+ * <p>AdamW keeps two running averages for each weight: of its gradient (momentum: steadier steps) and of its squared
+ * gradient (its typical size: a weight with jumpy gradients takes smaller steps). Each step:
+ *
+ * <pre>
+ *   m = beta1 * m + (1 - beta1) * grad
+ *   v = beta2 * v + (1 - beta2) * grad * grad
+ *   weight -= lr * (m / (1 - beta1^step)) / (sqrt(v / (1 - beta2^step)) + eps)
+ * </pre>
+ *
+ * The divisions by (1 - beta^step) correct the averages for starting at 0. weight_decay pulls every weight a little
+ * toward 0 before the step (0 in this project). The arithmetic is done in exactly the Python version's order, number
+ * by number, in 32-bit floats, so both give the same bits.
+ */
+public final class AdamW {
+    private static final int PIECE = 1 << 16;  // numbers per piece of work
+
+    private final List<Parameter> weights;
+    private final float[][] m;
+    private final float[][] v;
+    private final int[] steps;  // each weight's own count of steps, as in PyTorch
+    private final double beta1;
+    private final double beta2;
+    private final double eps;
+    private final double weightDecay;
+    private double lr;
+
+    public AdamW(List<Parameter> weights, double lr, double beta1, double beta2, double eps, double weightDecay) {
+        this.weights = new ArrayList<>(weights);
+        this.lr = lr;
+        this.beta1 = beta1;
+        this.beta2 = beta2;
+        this.eps = eps;
+        this.weightDecay = weightDecay;
+        m = new float[this.weights.size()][];
+        v = new float[this.weights.size()][];
+        for (int i = 0; i < m.length; i++) {
+            m[i] = new float[this.weights.get(i).data.length];
+            v[i] = new float[this.weights.get(i).data.length];
+        }
+        steps = new int[this.weights.size()];
+    }
+
+    public void setLr(double lr) {
+        this.lr = lr;
+    }
+
+    public int steps(int weight) {
+        return steps[weight];
+    }
+
+    /** Forget the gradients of the last step (they would otherwise add up). */
+    public void zeroGrad() {
+        for (Parameter weight : weights) {
+            weight.grad = null;
+        }
+    }
+
+    /**
+     * Moves every weight that has a gradient, piece by piece, on all cores. A weight without a gradient (an expert
+     * that got no tokens this time) skips the step, and so does its count of steps: as in PyTorch, its first real
+     * step then gets the corrections of a first step.
+     */
+    public void step() {
+        float decay = (float) (1 - lr * weightDecay);
+        float keep1 = (float) (1 - beta1);
+        float keep2 = (float) (1 - beta2);
+        float beta2f = (float) beta2;
+        float epsf = (float) eps;
+        for (int w = 0; w < weights.size(); w++) {
+            Parameter weight = weights.get(w);
+            if (weight.grad == null) {
+                continue;
+            }
+            steps[w]++;
+            float stepSize = (float) (lr / (1 - Math.pow(beta1, steps[w])));
+            float rootCorrection = (float) Math.sqrt(1 - Math.pow(beta2, steps[w]));  // sqrt(v / c) = sqrt(v) / sqrt(c)
+            float[] data = weight.data;
+            float[] grad = weight.grad;
+            float[] mw = m[w];
+            float[] vw = v[w];
+            Threads.parallelFor(data.length, PIECE, (start, end) -> {
+                for (int i = start; i < end; i++) {
+                    if (weightDecay != 0) {
+                        data[i] *= decay;
+                    }
+                    float scratch = (grad[i] - mw[i]) * keep1;  // m + (1 - beta1) * (grad - m), the first average
+                    mw[i] += scratch;
+                    scratch = grad[i] * keep2 * grad[i];  // the second average, of the squared gradient
+                    vw[i] = vw[i] * beta2f + scratch;
+                    float bottom = (float) Math.sqrt(vw[i]) / rootCorrection + epsf;
+                    data[i] -= mw[i] * stepSize / bottom;
+                }
+            });
+        }
+    }
+
+    /**
+     * Treats all the gradients together as one long list of numbers. If the list is longer than maxLength (its
+     * length is the square root of the sum of all the squares), every gradient is shrunk by the same factor, so the
+     * length becomes maxLength and the direction stays. Returns the length before shrinking. The squares are added up
+     * as 64-bit numbers, so that adding millions of them loses no precision.
+     */
+    public static double clipGradNorm(List<Parameter> weights, double maxLength) {
+        double squares = 0;
+        for (Parameter weight : weights) {
+            if (weight.grad != null) {
+                for (float g : weight.grad) {
+                    squares += (double) g * g;
+                }
+            }
+        }
+        double length = Math.sqrt(squares);
+        double factor = maxLength / (length + 1e-6);  // the 1e-6 avoids dividing by 0, as in PyTorch
+        if (factor < 1.0) {
+            float shrink = (float) factor;
+            for (Parameter weight : weights) {
+                if (weight.grad != null) {
+                    float[] grad = weight.grad;
+                    Threads.parallelFor(grad.length, PIECE, (start, end) -> {
+                        for (int i = start; i < end; i++) {
+                            grad[i] *= shrink;
+                        }
+                    });
+                }
+            }
+        }
+        return length;
+    }
+}

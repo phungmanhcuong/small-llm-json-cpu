@@ -18,6 +18,8 @@ JUnit is used only by the tests.
 
 | Weight files, 16-bit numbers, the downloader (`weights.py`, `engine/bfloat16.py`, `hub.py`) | `smalljson.weights`, `smalljson.hub` | a file with every number type written by Python: Java reads it and writes the same bytes; PyTorch's 16-bit rounding; the format checks |
 
+| The engine: tensors, gradients, the model operations, AdamW (`engine/`) | `smalljson.engine` | each of 27 operations gives the Python engine's output and gradients on the same inputs; AdamW gives exactly the same bits |
+
 Python's regular expressions read `\w`, `\s`, `\d` and `\b` as "any letter, space or digit of any language";
 Java's read them as plain English characters only. `smalljson.util.PyRegex` rewrites those four codes into
 explicit character lists, so the checker's patterns mean the same thing in both languages.
