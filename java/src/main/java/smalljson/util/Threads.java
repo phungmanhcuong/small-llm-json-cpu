@@ -41,13 +41,18 @@ public final class Threads {
 
     /**
      * Runs body on pieces of 0..n, several at once, and returns when every piece is done. A piece has at least
-     * {@code smallest} numbers, so tiny loops run here, in one go, without the cost of handing out work.
+     * {@code smallest} numbers, so tiny loops run here, in one go, without the cost of handing out work. There are up
+     * to 4 pieces per thread: a thread that finishes early takes another piece, so one slow core (another program
+     * may be using it) does not hold everyone up.
      */
     public static void parallelFor(int n, int smallest, Range body) {
         int pieces;
         ForkJoinPool workers;
         synchronized (Threads.class) {
-            pieces = Math.min(count, Math.max(1, n / Math.max(1, smallest)));
+            pieces = Math.min(4 * count, Math.max(1, n / Math.max(1, smallest)));
+            if (count == 1) {
+                pieces = 1;
+            }
             workers = pool;
         }
         Thread current = Thread.currentThread();

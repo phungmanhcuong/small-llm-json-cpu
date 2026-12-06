@@ -31,27 +31,38 @@ final class VectorMatMul {
     private VectorMatMul() {
     }
 
-    /** C (m x n) = A (m x k) . B (k x n); on all threads when {@code parallel}. */
+    /**
+     * C (m x n) = A (m x k) . B (k x n); on all threads when {@code parallel}. All of B is packed first, then each
+     * thread takes some rows of C and goes through every pass of the shared length k for them: the threads never wait
+     * for each other between passes.
+     */
     static float[] multiply(float[] a, float[] b, int m, int k, int n, boolean parallel) {
         float[] c = new float[m * n];
         int panels = (n + PANEL - 1) / PANEL;
         int blocks = (m + ROWS - 1) / ROWS;
-        for (int k0 = 0; k0 < k; k0 += DEPTH) {
-            int depth = Math.min(DEPTH, k - k0);
-            float[] packed = pack(b, n, k0, depth, panels);
-            int start = k0;
-            Threads.Range work = (first, last) -> {
-                float[] scratch = new float[ROWS * PANEL];
-                for (int block = first; block < last; block++) {
-                    rows(a, packed, c, k, n, start, depth, panels, block * ROWS, Math.min(m, block * ROWS + ROWS),
-                         scratch);
-                }
-            };
-            if (parallel) {
-                Threads.parallelFor(blocks, 1, work);
-            } else {
-                work.run(0, blocks);
+        int passes = (k + DEPTH - 1) / DEPTH;
+        float[][] packed = new float[passes][];
+        Threads.Range packing = (first, last) -> {
+            for (int pass = first; pass < last; pass++) {
+                packed[pass] = pack(b, n, pass * DEPTH, Math.min(DEPTH, k - pass * DEPTH), panels);
             }
+        };
+        Threads.Range work = (first, last) -> {
+            float[] scratch = new float[ROWS * PANEL];
+            for (int pass = 0; pass < passes; pass++) {  // the passes in order: each number of C adds up k in order
+                int k0 = pass * DEPTH;
+                for (int block = first; block < last; block++) {
+                    rows(a, packed[pass], c, k, n, k0, Math.min(DEPTH, k - k0), panels, block * ROWS,
+                         Math.min(m, block * ROWS + ROWS), scratch);
+                }
+            }
+        };
+        if (parallel) {
+            Threads.parallelFor(passes, 1, packing);
+            Threads.parallelFor(blocks, 1, work);
+        } else {
+            packing.run(0, passes);
+            work.run(0, blocks);
         }
         return c;
     }
