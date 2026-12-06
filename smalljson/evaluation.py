@@ -1,0 +1,92 @@
+"""Testing a model: does it turn each test message into exactly the right JSON?
+
+    StrictScorer  marks answers: a message counts as right only if the whole JSON matches
+    Evaluator     makes the model answer every test message, then scores and saves the answers
+"""
+import json
+import time
+from pathlib import Path
+
+from .data import JsonlFile
+from .prompt import PromptFormat
+from .task import FIELDS
+
+
+class StrictScorer:
+    """Right means: exactly one JSON object, the same 7 fields, and each value equal in value and in type."""
+
+    def __init__(self, prompt_format=None):
+        self.format = prompt_format or PromptFormat()
+
+    def parse(self, text):
+        """The answer must be one JSON object and nothing else: extra words around it make it invalid."""
+        try:
+            value = json.loads(self.format.answer_part(text))
+        except json.JSONDecodeError:
+            return None
+        return value if isinstance(value, dict) else None
+
+    @staticmethod
+    def same(got, right):
+        """Equal value and equal type: in Python 1 == True, but 1 is not a right answer for true."""
+        return type(got) is type(right) and got == right
+
+    def score(self, answers, outputs):
+        """answers: the right answers as dicts. outputs: what the model wrote, one text per answer."""
+        exact, valid, fields = 0, 0, dict.fromkeys(FIELDS, 0)
+        for answer, output in zip(answers, outputs):
+            got = self.parse(output)
+            valid += got is not None
+            got = got or {}
+            exact += set(got) == set(answer) and all(self.same(got[k], v) for k, v in answer.items())
+            for name in FIELDS:
+                fields[name] += name in got and self.same(got[name], answer[name])
+        n = len(answers)
+        return {"rows": n, "exact": exact / n, "valid_json": valid / n, "fields": {k: v / n for k, v in fields.items()}}
+
+    def rescore(self, folder):
+        """Score the saved answers of a folder again (no model needed) and write summary_strict.json."""
+        summary = {"rescored_from": str(folder)}
+        for path in sorted(Path(folder).glob("predictions_*.jsonl")):
+            rows = JsonlFile(path).rows()
+            summary[path.stem.removeprefix("predictions_")] = self.score([r["answer"] for r in rows],
+                                                                         [r["output"] for r in rows])
+        (Path(folder) / "summary_strict.json").write_text(json.dumps(summary, indent=1) + "\n")
+        return summary
+
+
+class Evaluator:
+    """Makes a model answer test messages, many at a time, and keeps what it wrote."""
+
+    def __init__(self, model, tokenizer, batch=32, max_new_tokens=72, shots=(), prompt_format=None):
+        self.model, self.tokenizer = model, tokenizer
+        self.batch, self.max_new_tokens = batch, max_new_tokens
+        self.shots = list(shots)  # worked examples, for the untrained model only
+        self.format = prompt_format or PromptFormat()
+        self.scorer = StrictScorer(self.format)
+        self.end_id = tokenizer.token_id(self.format.END)
+
+    def prompt(self, message):
+        return self.format.prompt_with_examples(message, self.shots) if self.shots else self.format.prompt(message)
+
+    def answers(self, messages):
+        """What the model writes for each message (the text before its end token)."""
+        prompts = [self.tokenizer.encode(self.prompt(message)) for message in messages]
+        outputs = []
+        for start in range(0, len(prompts), self.batch):
+            written = self.model.generate(prompts[start:start + self.batch], self.end_id, self.end_id,
+                                          self.max_new_tokens)
+            outputs += [self.format.answer_part(self.tokenizer.decode(ids)) for ids in written]
+        return outputs
+
+    def test_file(self, path, out_folder, limit=0):
+        """Answers every message of a test file, saves predictions_<name>.jsonl, and returns the scores."""
+        examples = JsonlFile(path).examples()[:limit or None]
+        started = time.monotonic()
+        outputs = self.answers([e.message for e in examples])
+        result = self.scorer.score([e.answer.to_dict() for e in examples], outputs)
+        result["seconds"] = round(time.monotonic() - started, 1)
+        JsonlFile(Path(out_folder) / f"predictions_{Path(path).stem}.jsonl").write_rows(
+            {"message": e.message, "answer": e.answer.to_dict(), "output": output}
+            for e, output in zip(examples, outputs))
+        return result

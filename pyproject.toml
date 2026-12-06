@@ -3,6 +3,7 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+filterwarnings = ["ignore:Failed to initialize NumPy"]  # see smalljson/__init__.py
 
 [tool.ruff]
 line-length = 120

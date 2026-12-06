@@ -3,19 +3,27 @@ on: [push, pull_request]
 jobs:
   tests:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:  # the oldest setup the project supports, and the newest
+          - python: "3.10"
+            torch: "torch==2.4.1"
+          - python: "3.12"
+            torch: "torch"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Install the test tools, and PyTorch for the model tests (CPU build)
+          python-version: ${{ matrix.python }}
+      - name: Install PyTorch, the only dependency (CPU build), and the two test tools
         run: |
+          pip install "${{ matrix.torch }}" --index-url https://download.pytorch.org/whl/cpu
           pip install pytest ruff
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install transformers safetensors
+      - name: List what got installed
+        run: pip list
       - name: Lint
-        run: ruff check --line-length 120 .
-      - name: Tests (the model tests use a tiny random model, no download)
+        run: ruff check .
+      - name: Tests (no download needed; a tiny model and the tokenizer file are in tests/fixtures)
         run: python -m pytest -q
       - name: Build the data and show its size
         run: python make_data.py data && wc -l data/*.jsonl

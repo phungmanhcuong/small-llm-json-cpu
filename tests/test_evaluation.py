@@ -1,0 +1,60 @@
+"""Scoring must be strict, and must give the published scores again from the saved answers."""
+import json
+import shutil
+from pathlib import Path
+
+import torch
+
+from smalljson.data import DatasetBuilder, JsonlFile
+from smalljson.evaluation import Evaluator, StrictScorer
+from smalljson.model import LanguageModel, ModelConfig
+from smalljson.tokenizer import ByteLevelBPETokenizer
+
+ROOT = Path(__file__).resolve().parent.parent
+RIGHT = {"action": "pickup", "item": "box", "quantity": 3, "day": "Monday", "time": "17:30", "place": "Mill Lane",
+         "urgent": True}
+SCORER = StrictScorer()
+
+
+def text(answer):
+    return json.dumps(answer, separators=(",", ":"))
+
+
+def test_only_the_whole_answer_counts():
+    outputs = [text(RIGHT),  # right
+               text({**RIGHT, "urgent": 1}),  # 1 is not true
+               "Sure! " + text(RIGHT),  # extra words: not valid JSON
+               text({k: v for k, v in RIGHT.items() if k != "day"}),  # a field missing
+               text(RIGHT) + "<|im_end|>\nmore text"]  # the text after the end token is ignored
+    result = SCORER.score([RIGHT] * len(outputs), outputs)
+    assert result["exact"] == 2 / 5 and result["valid_json"] == 4 / 5
+    assert result["fields"]["urgent"] == 3 / 5 and result["fields"]["day"] == 3 / 5
+
+
+def test_saved_answers_give_the_published_scores_again(tmp_path):
+    """Every runs/*/summary_strict.json is rebuilt from its predictions_*.jsonl, with the same numbers."""
+    checked = 0
+    for folder in sorted(p for p in (ROOT / "runs").iterdir() if p.is_dir()):
+        copy = tmp_path / folder.name
+        copy.mkdir()
+        for predictions in folder.glob("predictions_*.jsonl"):
+            shutil.copy(predictions, copy)
+        published = json.loads((folder / "summary_strict.json").read_text())
+        again = SCORER.rescore(copy)
+        assert {k: v for k, v in again.items() if k != "rescored_from"} == \
+            {k: v for k, v in published.items() if k != "rescored_from"}, folder.name
+        checked += 1
+    assert checked >= 11
+
+
+def test_the_evaluator_answers_scores_and_saves(tmp_path):
+    torch.manual_seed(0)
+    model = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=2,
+                                      num_attention_heads=4, num_key_value_heads=2, head_dim=8)).eval()
+    tokenizer = ByteLevelBPETokenizer.from_file(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json")
+    tests = tmp_path / "test_tiny.jsonl"
+    JsonlFile(tests).write(DatasetBuilder(3).make_files(train=5, train_only=True)["train"])
+    result = Evaluator(model, tokenizer, batch=2, max_new_tokens=6).test_file(tests, tmp_path)
+    saved = JsonlFile(tmp_path / "predictions_test_tiny.jsonl").rows()
+    assert result["rows"] == 5 and len(saved) == 5 and result["exact"] == 0.0  # a random model gets nothing right
+    assert all(isinstance(row["output"], str) for row in saved)

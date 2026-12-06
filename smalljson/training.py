@@ -1,0 +1,163 @@
+"""Fine-tuning on a CPU within a time limit.
+
+    TrainingSettings  every number that steers a run
+    StepSchedule      the learning rate: warm up, then fall to 10% by the last planned step
+    ClockSchedule     the same, but the fall follows the clock: 10% at the time limit
+    Batcher           shuffled batches of examples as token numbers, with labels that score only the answer
+    Trainer           runs the steps, stops before the time limit, and keeps a log of every step
+"""
+import random
+import time
+from dataclasses import asdict, dataclass
+
+import torch
+from torch.nn import functional as F
+
+from .checkpoint import count_weights
+from .prompt import PromptFormat
+
+NOT_SCORED = -100  # the label of a token the loss ignores (the prompt and the padding)
+
+
+@dataclass
+class TrainingSettings:
+    steps: int = 60  # planned optimizer steps (sets the step schedule)
+    minutes: float = 9.5  # hard limit for the training loop
+    batch: int = 8  # examples per step
+    lr: float = 2e-4  # peak learning rate
+    warmup: int = 5  # steps to reach the peak
+    schedule: str = "steps"  # "steps" or "time" (see ClockSchedule)
+    balance: float = 0.01  # MoE only: weight of the load-balancing loss
+    train_layers: int = 0  # dense only: train only the top N layers (0 = all)
+    seed: int = 0
+
+
+class StepSchedule:
+    """Share of the full learning rate at each step: warm up to 1, then fall in a straight line to 0.1."""
+
+    def __init__(self, planned, warmup):
+        self.planned, self.warm = planned, max(1, warmup)
+
+    def scale(self, step, elapsed):
+        if step < self.warm:
+            return (step + 1) / self.warm
+        return 1 - 0.9 * (step - self.warm + 1) / max(1, self.planned - self.warm)
+
+
+class ClockSchedule:
+    """Like StepSchedule, but the fall follows the clock: full rate after warm-up, 10% at the time limit.
+    It gives several kinds of model the same training time without guessing their speed."""
+
+    def __init__(self, limit_seconds, warmup):
+        self.limit, self.warm = limit_seconds, max(1, warmup)
+
+    def scale(self, step, elapsed):
+        if step < self.warm:
+            return (step + 1) / self.warm
+        return max(0.1, 1 - 0.9 * elapsed / self.limit)
+
+
+class Batcher:
+    """Endless shuffled batches. Each pass over the data uses a new order; a last batch that is not full is
+    skipped."""
+
+    def __init__(self, examples, tokenizer, size, rng, prompt_format=None):
+        self.examples, self.tokenizer, self.size, self.rng = examples, tokenizer, size, rng
+        self.format = prompt_format or PromptFormat()
+        self.pad_id = tokenizer.token_id(self.format.END)
+
+    def __iter__(self):
+        order = list(range(len(self.examples)))
+        while True:
+            self.rng.shuffle(order)
+            for start in range(0, len(order) - self.size + 1, self.size):
+                yield self.encode([self.examples[i] for i in order[start:start + self.size]])
+
+    def encode(self, batch):
+        """Token numbers of prompt + answer, padded on the right. Labels copy the answer's numbers and mark the
+        prompt and the padding NOT_SCORED. real is True where a token is not padding."""
+        rows = []
+        for example in batch:
+            prompt = self.tokenizer.encode(self.format.prompt(example.message))
+            answer = self.tokenizer.encode(self.format.target(example.answer))
+            rows.append((prompt + answer, [NOT_SCORED] * len(prompt) + answer))
+        width = max(len(ids) for ids, _ in rows)
+        ids = torch.full((len(rows), width), self.pad_id)
+        labels = torch.full((len(rows), width), NOT_SCORED)
+        real = torch.zeros((len(rows), width), dtype=torch.bool)
+        for row, (sequence, label) in enumerate(rows):
+            ids[row, :len(sequence)] = torch.tensor(sequence)
+            labels[row, :len(label)] = torch.tensor(label)
+            real[row, :len(sequence)] = True
+        return ids, labels, real
+
+
+class Trainer:
+    """Turns the dense model into the chosen kind, then fine-tunes it. Only the answer is scored, not the
+    prompt: the model learns to write answers, not to repeat requests."""
+
+    def __init__(self, model, kind, tokenizer, settings):
+        self.model, self.kind, self.tokenizer, self.settings = model, kind, tokenizer, settings
+        torch.manual_seed(settings.seed)  # the MoE router starts random: the seed makes it the same every run
+        kind.apply(model)
+        self.weights = self.trainable_weights()
+        self.optimizer = torch.optim.AdamW(self.weights, lr=settings.lr, betas=(0.9, 0.95), weight_decay=0.0)
+
+    def trainable_weights(self):
+        """Every weight, or only the top `train_layers` layers and the final norm."""
+        layers, model = self.settings.train_layers, self.model
+        if layers <= 0 or layers >= len(model.model.layers):
+            return [w for w in model.parameters() if w.requires_grad]
+        for weight in model.parameters():
+            weight.requires_grad = False
+        for part in [*model.model.layers[-layers:], model.model.norm]:
+            for weight in part.parameters():
+                weight.requires_grad = True
+        return [w for w in model.parameters() if w.requires_grad]
+
+    def answer_loss(self, ids, labels, real):
+        """Cross-entropy on the answer tokens. The output layer runs only where a token is scored."""
+        self.kind.mark_real_tokens(self.model, real)  # the MoE kind skips the padding
+        hidden = self.model.hidden_states(ids)
+        self.kind.mark_real_tokens(self.model, None)
+        hidden, labels = hidden[:, :-1], labels[:, 1:]  # position t predicts token t + 1
+        scored = labels != NOT_SCORED
+        return F.cross_entropy(self.model.lm_head(hidden[scored]), labels[scored])
+
+    def train(self, examples, speedtest=0):
+        """Runs the steps and returns the run record (with the loss, time and learning rate of every step).
+        The clock starts at the first step; the loop stops before a step would end past the time limit."""
+        settings, model = self.settings, self.model
+        batches = iter(Batcher(examples, self.tokenizer, settings.batch, random.Random(settings.seed)))
+        planned, limit = speedtest or settings.steps, settings.minutes * 60
+        clock = settings.schedule == "time" and not speedtest
+        schedule = ClockSchedule(limit, settings.warmup) if clock else StepSchedule(planned, settings.warmup)
+        model.train()
+        log, started, step_seconds, stop = [], time.monotonic(), 0.0, "planned steps done"
+        for step in range(planned):
+            elapsed = time.monotonic() - started
+            if not speedtest and elapsed + step_seconds > limit:
+                stop = f"time limit: the next step would end after {settings.minutes} minutes"
+                break
+            scale = schedule.scale(step, elapsed)
+            for group in self.optimizer.param_groups:
+                group["lr"] = settings.lr * scale
+            begin = time.monotonic()
+            ids, labels, real = next(batches)
+            answer = self.answer_loss(ids, labels, real)
+            loss = answer + settings.balance * self.kind.extra_loss(model)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(self.weights, 1.0)
+            self.optimizer.step()
+            self.optimizer.zero_grad(set_to_none=True)
+            step_seconds = time.monotonic() - begin
+            # "loss" is the answer loss only, so it can be compared across the three kinds.
+            log.append({"step": step + 1, "loss": round(answer.item(), 4), "seconds": round(step_seconds, 2),
+                        "tokens": int(real.sum()), "lr": settings.lr * scale})
+            print(f"step {step + 1:4d}  loss {answer.item():.4f}  {step_seconds:5.2f} s  "
+                  f"elapsed {time.monotonic() - started:6.1f} s", flush=True)
+        model.eval()
+        return {"arch": self.kind.to_dict(), "weights": f"{count_weights(model):,} weights", "steps_done": len(log),
+                "steps_planned": settings.steps, "stop": stop, "training_seconds": round(time.monotonic() - started, 1),
+                "examples_seen": len(log) * settings.batch, "train_rows": len(examples), "settings": asdict(settings),
+                "log": log}

@@ -160,24 +160,30 @@ class ByteLevelBPETokenizer:
     def bpe(self, piece):
         """Steps 3 and 4 for one piece. Returns its tokens, as text."""
         if piece not in self.cache:
-            parts = list(self.alphabet.to_chars(piece.encode("utf-8")))  # step 3
-            while len(parts) > 1:  # step 4: join the best pair everywhere it appears, then look again
-                ranks = [self.ranks.get(pair, len(self.ranks)) for pair in pairwise(parts)]
-                best = min(ranks)
-                if best == len(self.ranks):
-                    break
-                first, second = parts[ranks.index(best)], parts[ranks.index(best) + 1]
-                joined, i = [], 0
-                while i < len(parts):
-                    if i + 1 < len(parts) and parts[i] == first and parts[i + 1] == second:
-                        joined.append(first + second)
-                        i += 2
-                    else:
-                        joined.append(parts[i])
-                        i += 1
-                parts = joined
-            self.cache[piece] = parts
+            self.cache[piece] = self.merge_steps(piece)[-1]
         return self.cache[piece]
+
+    def merge_steps(self, piece):
+        """Every stage of step 4 for one piece, from single byte characters to the final tokens."""
+        parts = list(self.alphabet.to_chars(piece.encode("utf-8")))  # step 3
+        stages = [parts]
+        while len(parts) > 1:  # step 4: join the best pair everywhere it appears, then look again
+            ranks = [self.ranks.get(pair, len(self.ranks)) for pair in pairwise(parts)]
+            best = min(ranks)
+            if best == len(self.ranks):
+                break
+            first, second = parts[ranks.index(best)], parts[ranks.index(best) + 1]
+            joined, i = [], 0
+            while i < len(parts):
+                if i + 1 < len(parts) and parts[i] == first and parts[i + 1] == second:
+                    joined.append(first + second)
+                    i += 2
+                else:
+                    joined.append(parts[i])
+                    i += 1
+            parts = joined
+            stages.append(parts)
+        return stages
 
     def decode(self, ids):
         data = b"".join(self.alphabet.to_bytes(self.token_of[number]) for number in ids)

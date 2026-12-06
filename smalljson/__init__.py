@@ -20,4 +20,18 @@ The package is split by idea, one class per job. A short map:
 docs/code-tour.md draws how these fit together.
 """
 
+import warnings
+
 __version__ = "0.2.0"
+
+# PyTorch prints "Failed to initialize NumPy" when NumPy is not installed. This project never uses NumPy
+# (dependencies.txt lists PyTorch only), so that warning is only noise. The scripts import smalljson before
+# PyTorch loads, so this filter is in place in time.
+warnings.filterwarnings("ignore", message="Failed to initialize NumPy")
+
+
+def use_threads(count):
+    """How many CPU cores PyTorch may use."""
+    import torch
+
+    torch.set_num_threads(count)

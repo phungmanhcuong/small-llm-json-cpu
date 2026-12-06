@@ -1,79 +1,125 @@
-"""Training details found in review rounds 2 and 3, each checked on a tiny random model."""
+"""Training details, checked on a small random model with the real tokenizer (no download needed)."""
+import random
+from pathlib import Path
+
 import pytest
+import torch
 
-torch = pytest.importorskip("torch")
-transformers = pytest.importorskip("transformers")
+from smalljson.data import DatasetBuilder
+from smalljson.kinds import Dense, ExpertFeedForward, Looped, MixtureOfExperts
+from smalljson.model import LanguageModel, ModelConfig
+from smalljson.prompt import PromptFormat
+from smalljson.tokenizer import ByteLevelBPETokenizer
+from smalljson.training import NOT_SCORED, Batcher, ClockSchedule, StepSchedule, Trainer, TrainingSettings
 
-import architectures as A
-import train
+TOKENIZER = ByteLevelBPETokenizer.from_file(Path(__file__).resolve().parent / "fixtures" / "smollm2_tokenizer.json")
+EXAMPLES = DatasetBuilder(1).make_files(train=24, train_only=True)["train"]
 
 
-def tiny():
+def small_model(kind=None):
     torch.manual_seed(0)
-    config = transformers.LlamaConfig(vocab_size=96, hidden_size=32, intermediate_size=64, num_hidden_layers=4,
-                                      num_attention_heads=4, num_key_value_heads=2, max_position_embeddings=64,
-                                      tie_word_embeddings=True, pad_token_id=0)
-    return transformers.LlamaForCausalLM(config)
+    model = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=4,
+                                      num_attention_heads=4, num_key_value_heads=2, head_dim=8))
+    if kind:
+        kind.apply(model)
+    return model
 
 
-def batch():
-    ids = torch.randint(3, 96, (2, 10), generator=torch.Generator().manual_seed(3))
-    mask = torch.ones_like(ids)
-    mask[1, 6:] = 0  # the second row is shorter: 4 padding positions
-    target = ids.clone()
-    target[:, :4] = -100
-    target[mask == 0] = -100
-    return ids, target, mask
+def a_batch(size=3):
+    return Batcher(EXAMPLES, TOKENIZER, size, random.Random(0)).encode(EXAMPLES[:size])
 
 
-def test_a_training_step_builds_no_generation_cache(monkeypatch):
-    built = []
-    real = transformers.models.llama.modeling_llama.DynamicCache
+def test_labels_score_only_the_answer():
+    ids, labels, real = a_batch()
+    for row, example in enumerate(EXAMPLES[:3]):
+        scored = labels[row][labels[row] != NOT_SCORED].tolist()
+        assert TOKENIZER.decode(scored) == example.answer.to_json() + PromptFormat.END
+        length = int(real[row].sum())
+        prompt = len(TOKENIZER.encode(PromptFormat().prompt(example.message)))
+        assert (labels[row, :prompt] == NOT_SCORED).all() and (labels[row, length:] == NOT_SCORED).all()
+        assert (ids[row, length:] == TOKENIZER.token_id(PromptFormat.END)).all()  # padding after the text
 
-    class Counting(real):
-        def __init__(self, *args, **kwargs):
-            built.append(1)
-            super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr(transformers.models.llama.modeling_llama, "DynamicCache", Counting)
-    model = tiny().train()
-    train.answer_loss(model, *batch())
-    assert built == []
+def test_padding_after_the_text_changes_nothing():
+    """Why training needs no padding mask: padding comes after the text, and a token never sees later tokens."""
+    model = small_model()
+    ids, _, real = a_batch()
+    with torch.no_grad():
+        together = model.hidden_states(ids)
+        for row in range(ids.shape[0]):
+            length = int(real[row].sum())
+            alone = model.hidden_states(ids[row:row + 1, :length])
+            assert torch.allclose(together[row, :length], alone[0], atol=1e-5)
+
+
+def test_answer_loss_is_cross_entropy_on_the_answer_tokens():
+    model = small_model()
+    ids, labels, real = a_batch()
+    trainer = Trainer(model, Dense(), TOKENIZER, TrainingSettings())
+    with torch.no_grad():
+        logits = model(ids)[:, :-1]
+        expected = torch.nn.functional.cross_entropy(logits.reshape(-1, logits.shape[-1]), labels[:, 1:].reshape(-1),
+                                                     ignore_index=NOT_SCORED)
+        assert torch.allclose(trainer.answer_loss(ids, labels, real), expected, atol=1e-5)
 
 
 def test_moe_skips_padding_and_balances_on_real_tokens_only():
-    model = A.transform(tiny(), {"arch": "moe", **A.DEFAULTS["moe"]}).train()
-    _, _, mask = batch()
-    real = mask.bool()  # 16 real tokens, 4 padding
-    moe = next(m for m in model.modules() if isinstance(m, A.MoEFeedForward))
+    model = small_model(MixtureOfExperts())
+    part = next(m for m in model.modules() if isinstance(m, ExpertFeedForward))
+    real = torch.ones(2, 10, dtype=torch.bool)
+    real[1, 6:] = False  # the second row is shorter: 4 padding positions
     rows = []
-    for expert in moe.experts:
+    for expert in part.experts:
         expert.register_forward_hook(lambda module, args, out: rows.append(args[0].shape[0]))
     x = torch.randn(2, 10, 32)
-    full = moe(x)
+    full = part(x)
     rows.clear()
-    moe.token_mask = real.reshape(-1)
-    masked = moe(x)
+    part.real = real.reshape(-1)
+    masked = part(x)
     assert torch.allclose(masked[real], full[real], atol=1e-6)  # real tokens get the same answer
-    assert sum(rows) == moe.topk * int(real.sum())  # the experts ran on real tokens only
-    with_mask = moe.aux
-    moe.token_mask = None
-    moe(x[real].reshape(1, -1, 32))
-    assert torch.isclose(with_mask, moe.aux)  # the balance loss counts the real tokens alone
+    assert sum(rows) == part.topk * int(real.sum())  # the experts ran on real tokens only
+    with_mask = part.balance
+    part.real = None
+    part(x[real].reshape(1, -1, 32))
+    assert torch.isclose(with_mask, part.balance)  # the balance loss counts the real tokens alone
 
 
 def test_learning_rate_schedule():
-    scales = [train.lr_scale(step, 60, 5) for step in range(60)]
+    scales = [StepSchedule(60, 5).scale(step, 0.0) for step in range(60)]
     assert scales[:5] == [0.2, 0.4, 0.6, 0.8, 1.0]
     assert scales[5] < 1.0  # the peak is not repeated
     assert abs(scales[-1] - 0.1) < 1e-9  # ends at exactly 10%
-    assert train.lr_scale(0, 10, 0) == 1.0  # no warm-up: no division by zero
+    assert StepSchedule(10, 0).scale(0, 0.0) == 1.0  # no warm-up: no division by zero
 
 
 def test_time_schedule_falls_with_the_clock():
-    limit = 600.0
-    assert [train.lr_scale_time(s, 0.0, limit, 5) for s in range(5)] == [0.2, 0.4, 0.6, 0.8, 1.0]  # warm-up as before
-    assert train.lr_scale_time(5, 0.0, limit, 5) == 1.0
-    assert abs(train.lr_scale_time(50, 300.0, limit, 5) - 0.55) < 1e-9  # halfway through the time: 55%
-    assert abs(train.lr_scale_time(99, limit, limit, 5) - 0.1) < 1e-9  # 10% at the limit
-    assert train.lr_scale_time(99, 2 * limit, limit, 5) == 0.1  # never below 10%
+    clock = ClockSchedule(600.0, 5)
+    assert [clock.scale(s, 0.0) for s in range(5)] == [0.2, 0.4, 0.6, 0.8, 1.0]  # warm-up as before
+    assert clock.scale(5, 0.0) == 1.0
+    assert abs(clock.scale(50, 300.0) - 0.55) < 1e-9  # halfway through the time: 55%
+    assert abs(clock.scale(99, 600.0) - 0.1) < 1e-9  # 10% at the limit
+    assert clock.scale(99, 1200.0) == 0.1  # never below 10%
+
+
+@pytest.mark.parametrize("kind", [Dense(), Looped(), MixtureOfExperts()], ids=lambda k: k.name)
+def test_a_short_run_learns(kind):
+    model = small_model()
+    trainer = Trainer(model, kind, TOKENIZER, TrainingSettings(steps=8, batch=4, lr=3e-3, warmup=1))
+    run = trainer.train(EXAMPLES)
+    losses = [row["loss"] for row in run["log"]]
+    assert run["steps_done"] == 8 and run["examples_seen"] == 32 and run["arch"]["arch"] == kind.name
+    assert losses[-1] < losses[0]
+    assert not model.training  # back in test mode after training
+
+
+def test_the_time_limit_stops_training():
+    trainer = Trainer(small_model(), Dense(), TOKENIZER, TrainingSettings(steps=50, batch=4, minutes=1e-5))
+    run = trainer.train(EXAMPLES)
+    assert run["steps_done"] == 1 and run["stop"].startswith("time limit")
+
+
+def test_train_only_the_top_layers():
+    model = small_model()
+    trainer = Trainer(model, Dense(), TOKENIZER, TrainingSettings(train_layers=2))
+    top = {id(w) for part in [*model.model.layers[-2:], model.model.norm] for w in part.parameters()}
+    assert {id(w) for w in trainer.weights} == top

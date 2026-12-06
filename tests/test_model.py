@@ -128,7 +128,7 @@ def test_16_bit_export_loses_only_the_rounding(tmp_path, kind):
     """The release stores weights at 16 bits (bfloat16) to halve the download. Loading turns them back into
     32-bit numbers, which must equal the original weights rounded to 16 bits: the file loses nothing else."""
     model = as_if_trained(tiny(kind))
-    Checkpoint(tmp_path).save(model, ModelKind.from_dict(kind), dtype=torch.bfloat16)
+    Checkpoint(tmp_path).save(model, ModelKind.from_dict(kind), half=True)
     loaded, _ = Checkpoint(tmp_path).load()
     assert next(loaded.parameters()).dtype == torch.float32
     with torch.no_grad():

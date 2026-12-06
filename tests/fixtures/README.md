@@ -10,4 +10,7 @@ same results as the code and libraries it replaced.
 | `tiny_llama/` | A tiny random Llama model (4 layers, 32 numbers wide, 96 tokens), with the logits and the greedy answer that Hugging Face transformers computes for it. | `recorders/record_tiny_llama.py` |
 | `checker_verdicts.json` | The old Gemini checker's verdict on all 600 Gemini messages: with their own answer, and with another message's answer. | `recorders/record_checker_verdicts.py` (run at commit `3d857d9`) |
 
+`recorders/fuzz_tokenizer.py` compared our tokenizer with both Hugging Face versions on 20,000 random messy
+texts (spaces of many kinds, digits from several alphabets, accents, emoji, special tokens): 0 differences.
+
 The recorders need the `transformers` library. The project itself does not, and the tests never run the recorders.

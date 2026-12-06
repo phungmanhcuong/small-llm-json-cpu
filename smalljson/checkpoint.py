@@ -48,12 +48,13 @@ class Checkpoint:
                              f"(missing {sorted(missing)[:3]}, unexpected {sorted(unexpected)[:3]})")
         return model.eval(), kind
 
-    def save(self, model, kind, tokenizer_file=None, dtype=torch.float32):
-        """dtype=torch.bfloat16 halves the file (the release models are stored this way). tokenizer_file is
-        copied into the folder, unless it is None or already there."""
+    def save(self, model, kind, tokenizer_file=None, half=False):
+        """half=True stores 16-bit weights (bfloat16), which halves the file: the release models are stored this
+        way. tokenizer_file is copied into the folder, unless it is None or already there."""
         self.folder.mkdir(parents=True, exist_ok=True)
         model.config.save(self.folder / "config.json")
         tied = model.config.tie_word_embeddings
+        dtype = torch.bfloat16 if half else torch.float32
         weights = {name: tensor.detach().to(dtype) for name, tensor in model.state_dict().items()
                    if not (tied and name == "lm_head.weight")}  # the tied output layer is the embedding table
         SafetensorsFile(self.folder / "model.safetensors").write(weights)
