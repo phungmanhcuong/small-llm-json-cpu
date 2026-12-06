@@ -19,6 +19,8 @@ The package is split by idea, one class per job. A short map:
     training.py     Trainer                  fine-tuning within a time limit
     evaluation.py   Evaluator, StrictScorer  testing a model
     results.py      ResultsTable             the README results table
+    __init__.py     use_threads,             how many CPU cores NumPy may use: set on the scripts' first lines,
+                    threads_option           before anything imports NumPy
 
 docs/code-tour.md draws how these fit together. NumPy is the only library used.
 """

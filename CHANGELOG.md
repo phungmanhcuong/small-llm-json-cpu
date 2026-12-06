@@ -5,8 +5,8 @@
 The same project, rebuilt for learning: readable classes, one folder per kind of model, NumPy as the only
 library, and lessons with diagrams.
 
-- **No PyTorch.** [`dependencies.txt`](dependencies.txt) lists only NumPy, so a fresh install has 2 packages
-  (NumPy and pip): 10 with PyTorch, 40 in version 0.1. What PyTorch did is written in
+- **No PyTorch.** [`dependencies.txt`](dependencies.txt) lists only NumPy, so a fresh install needs only 2
+  packages (NumPy and pip), down from 10 with PyTorch and 40 in version 0.1. What PyTorch did is written in
   [`smalljson/engine/`](smalljson/engine/): numbers that remember how they were made (so `backward()` can find
   every gradient), the model's operations with their gradient formulas, weight tables, AdamW, gradient
   clipping, and 16-bit weights.

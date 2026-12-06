@@ -97,14 +97,14 @@ class AdamW:
         if self.weight_decay:
             data *= np.float32(1 - self.lr * self.weight_decay)
         scratch, move = np.empty_like(m), np.empty_like(m)
-        np.subtract(grad, m, out=scratch)
+        np.subtract(grad, m, out=scratch)  # the first average, m
         scratch *= np.float32(1 - beta1)
         m += scratch
-        np.multiply(grad, np.float32(1 - beta2), out=scratch)
+        np.multiply(grad, np.float32(1 - beta2), out=scratch)  # the second average, v, of the squared gradient
         scratch *= grad
         v *= np.float32(beta2)
         v += scratch
-        np.sqrt(v, out=scratch)
+        np.sqrt(v, out=scratch)  # the step
         scratch /= np.float32(root_correction)
         scratch += np.float32(self.eps)  # scratch now holds the bottom of the fraction
         np.multiply(m, np.float32(step_size), out=move)

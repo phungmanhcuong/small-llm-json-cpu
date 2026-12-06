@@ -134,7 +134,9 @@ def attention(q, k, v, mask=None):
         mask = np.tri(new, total, total - new, dtype=bool)  # each new token sees every earlier token, and itself
     elif np.ndim(mask) not in (2, 4):  # a (batch, new, total) mask would line up its rows with the heads instead
         raise ValueError("the mask must be (new tokens, all tokens) or (batch, 1, new tokens, all tokens)")
-    scores = np.where(np.concatenate([mask] * group, axis=-2), scores, -np.inf)  # the same mask for each head
+    # The rows of each group are head 1's tokens, then head 2's, then head 3's; so the mask, one row per token,
+    # is repeated once per head of the group.
+    scores = np.where(np.concatenate([mask] * group, axis=-2), scores, -np.inf)
     p = np.exp(scores - scores.max(-1, keepdims=True))
     p /= p.sum(-1, keepdims=True)
 

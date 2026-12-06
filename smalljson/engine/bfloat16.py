@@ -20,6 +20,10 @@ def to_bfloat16(numbers):
     is 0 ("round half to even"), as PyTorch does. Rounding happens by adding 0x7FFF (plus 1 if the bit that stays
     last is 1) before cutting off the last 16 bits.
 
+    A tie, in hexadecimal: 0x3F80_8000 is exactly halfway between 0x3F80 and 0x3F81. The bit that stays last is 0,
+    so nothing is added to carry: it rounds to 0x3F80, the even one. 0x3F81_8000 has a last kept bit of 1, so it
+    rounds up, to 0x3F82. NaN needs its own line: a NaN such as 0x7F80_0001 would round to 0x7F80, infinity.
+
     The constants are NumPy uint64 numbers, not plain Python ones: NumPy 1 turns a single uint64 number plus a
     Python number into a float, and then the bit shifts fail."""
     numbers = np.asarray(numbers, dtype=np.float32, order="C")  # one block of memory; a single number stays one

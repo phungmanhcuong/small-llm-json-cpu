@@ -22,7 +22,7 @@ most is in brackets.
 | **feed-forward part** | The part of a layer that works on each token alone: widen, gate, narrow. [4] |
 | **fine-tuning** | Training an already trained model a little more, on examples of one job. [1] |
 | **fixture** | A file that tests compare against, recorded once from a trusted source. See `tests/fixtures/`. |
-| **gate** | In the looped model, one learned number per extra pass that sets how much that pass counts. It starts at 0. [7] |
+| **gate** | A number that sets how much of something passes through. In the looped model, one learned number per extra pass sets how much that pass counts; it starts at 0 [7]. In SwiGLU, one widened list dims the other, number by number [4]. |
 | **gradient** | For each weight, the direction and size of the change that would make the loss grow fastest. Training moves the other way. [5] |
 | **gradient check** | Testing a gradient formula by measuring: nudge one input a tiny bit up and down, and see how much the result changes per unit of nudge. The two must agree. [5] |
 | **greedy decoding** | Writing an answer by always taking the token with the highest score. No randomness. [6] |

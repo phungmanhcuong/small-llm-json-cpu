@@ -38,7 +38,8 @@ new    = old + gate × change
 When the gate is 0, the change drops out and `new` is exactly `old`. The gate can still learn: nudging it a
 little away from 0 moves `new` by that nudge times `change`. For example, with `old` = 10 and `change` = 4,
 moving the gate from 0 to 0.01 moves `new` from 10 to 10.04. So the loss does depend on the gate, its
-gradient is not 0, and training can move it.
+gradient is not 0, and training can move it. The gate's value is 0, but its slope is not: `new` = 10 + 4 × gate
+is 10 when the gate is 0, and grows by 4 for every 1 the gate grows.
 
 - **Each gate is one learned number, and it starts at 0.** At the start the extra passes change nothing,
   so the looped model gives exactly the dense model's answers. Training then decides how much each extra
@@ -103,13 +104,15 @@ flowchart LR
 - **A load-balancing loss** keeps the experts evenly used [6]. Without it, the router could send most tokens
   to the same two experts and leave the others untrained. So training lowers the sum of two losses: the
   answer loss, plus 0.01 times a balance penalty that grows when the experts get unequal shares of the tokens
-  (worked out with small numbers below). When one expert gets too many tokens, the penalty's gradient
-  pushes the router's scores toward the others.
+  (worked out with small numbers below). Each of the 15 expert layers works out its own penalty, and their
+  average is the one that counts. When one expert gets too many tokens, the penalty's gradient pushes the
+  router's scores toward the others.
 - **At the start the router's choice cannot change the answers.** The experts are still identical copies,
   so whichever two it picks, the output is the same. So at first only the small balance penalty moves the
   router. Its choices start to matter for the answers once the experts drift apart.
-- **Padding is skipped.** In a batch, shorter messages are filled with padding at the end. Padding goes to
-  no expert, and does not count in the balance loss.
+- **Padding is skipped in training.** In a training batch, shorter messages are filled with padding at the
+  end. That padding goes to no expert, and does not count in the balance loss. (When answers are written, the
+  padding does go through the experts, but nothing reads what comes out.)
 - **Size and speed:** 253,988,928<!--speed_c1/moe/weights--> weights, and every token runs 2 experts in 15
   layers, so each step takes longer.
 
@@ -155,10 +158,24 @@ penalty `ExpertFeedForward.route` computes:
 (When the counted choices and the router's shares disagree, the penalty can come out a little under 1.0. It
 is meant to grow when a few experts get most of the tokens, and it does.)
 
-Which 2 experts a token picks can only jump from one choice to another, so a tiny change to the router's
-scores almost never changes it: the counted choices have no gradient. The router's shares change smoothly,
-so they do. In the penalty, each share is multiplied by its expert's number of choices, so the busiest
-experts count most, and lowering their shares lowers the penalty. That sends later tokens to the others.
+Which 2 experts a token picks is a yes-or-no choice: a tiny change to the router's scores almost never
+changes it. So the counted choices have no gradient (their slope is 0), and training cannot learn from them
+directly. The router's shares change smoothly, so they do have a gradient. In the penalty, each expert's
+router share is multiplied by that expert's share of the choices, so the busiest experts count most, and
+lowering their router shares lowers the penalty. That sends later tokens to the others.
+
+## The three kinds side by side
+
+| | Dense | Looped | Mixture of experts |
+|---|---|---|---|
+| Weights in all | 134,515,008<!--speed_c1/dense/weights--> | 134,515,023<!--loop_v2/weights--> | 253,988,928<!--speed_c1/moe/weights--> |
+| Weights each token uses | all of them | all of them | about 174 million: the dense model's, plus a second expert and a router in 15 layers |
+| Layer passes per token | 30 | 45 | 30 |
+| Entries in the key/value cache | 30 | 45 | 30 |
+| Extra loss in training | none | none | 0.01 × the average balance penalty of the 15 expert layers |
+
+The mixture of experts holds the most weights but uses only part of them for each token. The looped model
+holds almost no new weights but does the most work for each token.
 
 ## Speed on the training server
 
@@ -182,7 +199,8 @@ Seconds per training step of 8 messages: the 6-step speed test before comparison
 
 ## Try it
 
-Turn the tiny model from [lesson 4](04-the-model.md) into each kind and count the weights:
+Turn the tiny model from [lesson 4](04-the-model.md) into each kind and count the weights. The text counts
+layers from 1; Python counts from 0, so index 2 is the third layer:
 
 ```python
 >>> from smalljson.checkpoint import Checkpoint, count_weights
@@ -191,13 +209,13 @@ Turn the tiny model from [lesson 4](04-the-model.md) into each kind and count th
 >>> count_weights(dense)
 40224
 >>> looped, _ = Checkpoint("tests/fixtures/tiny_llama").load()
->>> Looped().apply(looped)   # 4 layers, then the top 2 again
->>> [(extra.layer_index, extra.cache_entry) for extra in looped.model.extra_passes]   # (layer, cache entry)
+>>> Looped().apply(looped)   # 4 layers (index 0 to 3), then the top 2 (index 2 and 3) again
+>>> [(extra.layer_index, extra.cache_entry) for extra in looped.model.extra_passes]   # (layer index, cache entry)
 [(2, 4), (3, 5)]
 >>> count_weights(looped)   # one gate number per extra pass
 40226
 >>> moe, _ = Checkpoint("tests/fixtures/tiny_llama").load()
->>> MixtureOfExperts().apply(moe)   # layers 2 and 4 get 4 experts each
+>>> MixtureOfExperts().apply(moe)   # layers 2 and 4 (index 1 and 3) get 4 experts each
 >>> count_weights(moe)
 77344
 ```

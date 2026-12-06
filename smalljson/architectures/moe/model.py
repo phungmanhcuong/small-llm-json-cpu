@@ -43,7 +43,7 @@ class ExpertFeedForward(Module):
             if self.real.size != flat.shape[0]:
                 raise ValueError("the real-token mask does not fit this batch (was it cleared after training?)")
             rows = np.flatnonzero(self.real)  # padding goes to no expert, and stays 0: nothing reads it
-            out = F.index_add(np.zeros(flat.shape, dtype=flat.dtype), rows, self.route(flat[rows]))
+            out = F.index_add(Tensor(np.zeros(flat.shape, dtype=flat.dtype)), rows, self.route(flat[rows]))
             return out.reshape(x.shape)
         return self.route(flat).reshape(x.shape)
 
@@ -108,7 +108,10 @@ class MixtureOfExperts(ModelKind):
     def training_pass(self, model, ids, real):
         """Before the pass, each expert part gets the real-token mask, so no padding goes to an expert. The mask
         goes to the parts directly, not through forward(): that way the Backbone and Block code stays the same for
-        all three kinds. After the pass, the extra loss is the mean load-balancing loss of the parts."""
+        all three kinds. After the pass, the extra loss is the mean load-balancing loss of the parts.
+
+        In order: set each part's `real`; run the model, where each part reads `real` and keeps its own balance
+        loss; read those losses; clear `real` and the losses (also after an error)."""
         parts = self.expert_parts(model)
         for part in parts:
             part.real = np.asarray(real).reshape(-1).astype(bool)

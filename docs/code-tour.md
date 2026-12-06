@@ -66,6 +66,7 @@ classDiagram
     }
     class ModelKind {
         +apply(model)
+        +convert(model, seed)
         +training_pass(model, ids, real)
     }
     LanguageModel *-- Backbone
@@ -90,9 +91,12 @@ classDiagram
 - A line with a hollow triangle means "is a kind of": `Looped` is a kind of `ModelKind`.
 - A dotted arrow means "uses" or "changes".
 
-Every class in the drawing is a `Module` ([`engine/layers.py`](../smalljson/engine/layers.py)). A `Module` finds
-its weights by looking through its own attributes, so `model.state_dict()` names each weight by its path, for
-example `model.layers.0.self_attn.q_proj.weight`: the same names as in Hugging Face's weight files.
+Every class in the drawing that holds weights is a `Module` ([`engine/layers.py`](../smalljson/engine/layers.py));
+the kinds (`ModelKind` and the three below it) and `KVCache` hold none, so they are plain classes. A `Module`
+finds its weights by looking through its own attributes, so `model.state_dict()` names each weight by its
+path, for example `model.layers.0.self_attn.q_proj.weight`: the same names as in Hugging Face's weight files.
+`convert(model, seed)` is `apply(model)` after setting the random seed, so the MoE router starts the same way
+in every run.
 
 A kind changes a loaded dense model in place. `Looped.apply` swaps `model.model` for a `LoopedBackbone` that
 takes over the same layers, and `MixtureOfExperts.apply` swaps 15 `mlp` parts for `ExpertFeedForward` parts
@@ -120,6 +124,19 @@ sequenceDiagram
     end
     T-->>S: the run record: loss, time and learning rate of every step
     S->>C: save(model, kind) into the --out folder
+```
+
+One training step, with the shapes of the numbers. The 8 examples are padded to the longest one, about 90
+tokens; each answer has about 38 tokens, so about 300 positions are scored:
+
+```mermaid
+flowchart LR
+    T["8 examples<br>as text"] --> I["token numbers<br>(8, 90)"]
+    I --> H["hidden states<br>(8, 90, 576)"]
+    H --> S["scores, only where an<br>answer token comes next<br>(about 300, 49,152)"]
+    S --> L["the loss:<br>one number"]
+    L --> G["a gradient for<br>each of the 135<br>million weights"]
+    G --> A["AdamW moves<br>every weight"]
 ```
 
 ## How `evaluate.py` uses the classes

@@ -54,6 +54,10 @@ class LoopedBackbone(Backbone):
 
 
 class Looped(ModelKind):
+    """All layers once, then the top layers again. start=None means "the top half": apply() works it out for the
+    model it changes (15 for 30 layers) and keeps it in self.start, so that to_dict() saves the real number in
+    arch.json. The same kind object can then be applied to a model of another depth: it works the half out again."""
+
     name = "loop"
 
     def __init__(self, loops=2, start=None):

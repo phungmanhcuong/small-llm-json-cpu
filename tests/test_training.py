@@ -326,3 +326,14 @@ def test_the_moe_losses_are_cleared_after_an_error_midway():
     with pytest.raises(ZeroDivisionError):
         MixtureOfExperts().training_pass(model, ids, real)
     assert all(part.balance_loss is None and part.real is None for part in parts)
+
+
+def test_training_ends_in_test_mode_even_after_an_error(monkeypatch):
+    """Gemini review of the NumPy version, round 2: when a step failed, the model stayed in training mode, where
+    its MoE layers keep making balance losses."""
+    model = small_model(MixtureOfExperts())
+    trainer = Trainer(model, MixtureOfExperts(), TOKENIZER, TrainingSettings(steps=3, batch=4))
+    monkeypatch.setattr(trainer, "train_step", lambda *args: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        trainer.train(EXAMPLES)
+    assert not model.training

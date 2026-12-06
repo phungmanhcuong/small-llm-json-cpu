@@ -103,7 +103,8 @@ class Tensor:
     def backward(self, grad=None):
         """Sends gradients from this tensor (usually a loss: one number) back to every tensor it came from.
         Each tensor that requires a gradient and was not made by an operation (a weight) collects its gradient
-        in .grad, added to any gradient already there."""
+        in .grad, added to any gradient already there. The tensors in between pass their gradient on and keep
+        none, as in PyTorch."""
         if not self.requires_grad:
             raise RuntimeError("backward() needs a tensor that leads back to weights; this one was made without "
                                "gradients (inside no_grad(), by detach(), or from plain numbers only)")
@@ -205,6 +206,8 @@ class Tensor:
         goes back to the elements that were picked; an element picked twice gets both gradients."""
         if isinstance(index, Tensor):
             index = index.data
+        elif isinstance(index, tuple):  # a Tensor inside, as in x[rows, 0]
+            index = tuple(part.data if isinstance(part, Tensor) else part for part in index)
 
         def pass_back(g):
             full = np.zeros_like(self.data)

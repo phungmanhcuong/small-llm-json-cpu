@@ -80,10 +80,13 @@ class Attention(Module):
         q = self.q_proj(x).reshape(batch, length, self.heads, self.head_dim).transpose(1, 2)  # (batch, 9, length, 64)
         k = self.k_proj(x).reshape(batch, length, self.kv_heads, self.head_dim).transpose(1, 2)  # (batch, 3, ...)
         v = self.v_proj(x).reshape(batch, length, self.kv_heads, self.head_dim).transpose(1, 2)  # (batch, 3, ...)
+        # cos and sin are (batch, length, 64): the same angles for every head, so q (9 heads) and k (3) both use them
         q, k = RotaryEmbedding.rotate(q, cos, sin), RotaryEmbedding.rotate(k, cos, sin)
         if cache is not None:  # the keys and values of the earlier tokens, then these
             k, v = cache.add(k, v)
-        out = F.attention(q, k, v, mask)  # (batch, 9, length, 64); each key/value head serves 3 query heads
+        # 9 query heads but 3 key/value heads: attention puts the query heads in 3 groups of 3, one group per
+        # key/value head. Without a mask, each token sees itself and the tokens before it.
+        out = F.attention(q, k, v, mask)  # (batch, 9, length, 64)
         return self.o_proj(out.transpose(1, 2).reshape(batch, length, self.heads * self.head_dim))  # (batch, ..., 576)
 
 

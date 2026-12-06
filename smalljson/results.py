@@ -21,6 +21,9 @@ NOTES = {
     "dense_c2": "comparison 2 (fixed code): dense",
     "loop_v2": "comparison 2 (fixed code): gated looped design",
     "moe_c2": "comparison 2 (fixed code): mixture of experts",
+    "dense_c3": "comparison 3 (NumPy, no PyTorch): dense",
+    "loop_c3": "comparison 3 (NumPy, no PyTorch): gated looped design",
+    "moe_c3": "comparison 3 (NumPy, no PyTorch): mixture of experts",
 }
 
 

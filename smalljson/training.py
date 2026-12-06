@@ -157,7 +157,10 @@ class Trainer:
     def losses(self, ids, labels, real):
         """The answer loss (cross-entropy on the answer tokens) and the kind's extra loss, for one batch. The
         output layer runs only where a token is scored: that saves working out 49,152 scores for every prompt and
-        padding token, which the loss would ignore."""
+        padding token, which the loss would ignore.
+
+        The shift: hidden[:, :-1] pairs each position with labels[:, 1:], the label one place to its right. So the
+        last token of the prompt is the one that predicts the first token of the answer."""
         hidden, extra = self.kind.training_pass(self.model, ids, real)
         hidden, labels = hidden[:, :-1], labels[:, 1:]  # position t predicts token t + 1
         scored = labels != NOT_SCORED
@@ -187,23 +190,25 @@ class Trainer:
         model.train()
         log, started, step_seconds = [], time.monotonic(), 0.0
         stop = "speed test done" if speedtest else "planned steps done"
-        for step in range(planned):
-            elapsed = time.monotonic() - started
-            if not speedtest and elapsed + step_seconds > limit:
-                stop = f"time limit: the next step would end after {settings.minutes} minutes"
-                break
-            scale = schedule.scale(step, elapsed)
-            begin = time.monotonic()
-            ids, labels, real = next(batches)
-            loss = self.train_step(ids, labels, real, settings.lr * scale)
-            step_seconds = time.monotonic() - begin
-            # "loss" is the answer loss only, so it can be compared across the three kinds. The log counts steps
-            # from 1; the schedules above count them from 0.
-            log.append({"step": step + 1, "loss": round(loss, 4), "seconds": round(step_seconds, 2),
-                        "tokens": int(real.sum()), "lr": settings.lr * scale})
-            print(f"step {step + 1:4d}  loss {loss:.4f}  {step_seconds:5.2f} s  "
-                  f"elapsed {time.monotonic() - started:6.1f} s", flush=True)
-        model.eval()
+        try:
+            for step in range(planned):
+                elapsed = time.monotonic() - started
+                if not speedtest and elapsed + step_seconds > limit:
+                    stop = f"time limit: the next step would end after {settings.minutes} minutes"
+                    break
+                scale = schedule.scale(step, elapsed)
+                begin = time.monotonic()
+                ids, labels, real = next(batches)
+                loss = self.train_step(ids, labels, real, settings.lr * scale)
+                step_seconds = time.monotonic() - begin
+                # "loss" is the answer loss only, so it can be compared across the three kinds. The log counts
+                # steps from 1; the schedules above count them from 0.
+                log.append({"step": step + 1, "loss": round(loss, 4), "seconds": round(step_seconds, 2),
+                            "tokens": int(real.sum()), "lr": settings.lr * scale})
+                print(f"step {step + 1:4d}  loss {loss:.4f}  {step_seconds:5.2f} s  "
+                      f"elapsed {time.monotonic() - started:6.1f} s", flush=True)
+        finally:  # test mode again even after an error: in training mode, the MoE layers keep making balance losses
+            model.eval()
         return {"arch": self.kind.to_dict(), "weights": f"{count_weights(model):,} weights", "steps_done": len(log),
                 "steps_planned": planned, "stop": stop, "training_seconds": round(time.monotonic() - started, 1),
                 "examples_seen": len(log) * settings.batch, "train_rows": len(examples),

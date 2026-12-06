@@ -283,3 +283,13 @@ def test_attention_refuses_a_mask_of_another_shape():
     q, k = Tensor(numbers(2, 4, 3, 4)), Tensor(numbers(2, 2, 3, 4))
     with pytest.raises(ValueError, match="mask"):
         F.attention(q, k, k, np.ones((2, 3, 3), dtype=bool))
+
+
+def test_a_tensor_inside_a_tuple_index():
+    """Gemini review of the NumPy version, round 2: x[rows] worked with a Tensor of row numbers, but x[rows, 0]
+    raised an IndexError."""
+    x = Parameter(np.array([[1.0, 2.0], [3.0, 4.0]]))
+    picked = x[Tensor(np.array([0, 1])), 0]
+    assert picked.data.tolist() == [1.0, 3.0]
+    picked.sum().backward()
+    assert x.grad.tolist() == [[1.0, 0.0], [1.0, 0.0]]

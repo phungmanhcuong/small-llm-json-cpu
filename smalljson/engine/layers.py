@@ -71,8 +71,10 @@ class Module:
         return {name: weight.data for name, weight in self.named_weights()}
 
     def load_state_dict(self, weights):
-        """Copies the numbers of `weights` ({name: NumPy array}) into the model's own weight tables. Returns the
-        names the model has but `weights` lacks, and the names in `weights` that the model does not have."""
+        """Copies the numbers of `weights` ({name: NumPy array}) into the model's own weight tables. Returns two
+        lists: (missing, unexpected), the names the model has but `weights` lacks, and the names in `weights` that
+        the model does not have. It does not raise an error for them (like PyTorch's strict=False): the caller
+        decides. Checkpoint.load refuses weights that do not fit."""
         own = dict(self.named_weights())
         for name, numbers in weights.items():
             if name in own:

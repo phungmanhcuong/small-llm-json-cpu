@@ -149,7 +149,8 @@ class SafetensorsFile:
 
         Where does an array's last byte sit? A (3, 4) table of 4-byte numbers has "strides" (16, 4): the next row
         starts 16 bytes later, the next column 4 bytes later. Its last number is 2 * 16 + 3 * 4 = 44 bytes after
-        its first, so the table covers bytes 0 to 47."""
+        its first, so the table covers bytes 0 to 47. A reversed list of 3 such numbers, x[::-1], starts at its
+        last number (byte 8) and steps back 4 bytes at a time: it covers bytes 8 - 2 * 4 = 0 to 8 + 4 = 12."""
         # Every value is turned into an array first, and all are kept until the end. A value that is not an array
         # yet (a list, or a single number) becomes a new, temporary array; once freed, its memory could go to the
         # next one, at the same address, and the two would look shared.

@@ -41,6 +41,7 @@ class LanguageModel(Module):
             cache, written = KVCache(), [[] for _ in prompts]
             done = np.zeros(len(prompts), dtype=bool)
             last = self.hidden_states(batch.ids, batch.positions, batch.first_mask(), cache)[:, -1]
+            # The output layer runs only on the last position: 49,152 scores for that one, none for the prompt.
             for step in range(max_new_tokens):  # rows that are done keep stepping (the batch stays one block);
                 next_ids = self.lm_head(last).data.argmax(-1)  # their extra tokens are never kept
                 for row in np.flatnonzero(~done):
