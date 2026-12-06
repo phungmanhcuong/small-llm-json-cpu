@@ -164,11 +164,10 @@ class Attention(nn.Module):
         v = self.v_proj(x).view(batch, length, self.kv_heads, self.head_dim).transpose(1, 2)  # (batch, 3, length, 64)
         cos, sin = cos[:, None].to(q.dtype), sin[:, None].to(q.dtype)  # the same angles for every head
         q, k = RotaryEmbedding.rotate(q, cos, sin), RotaryEmbedding.rotate(k, cos, sin)
-        if cache is not None:
+        if cache is not None:  # the cache keeps the 3 key/value heads before they are copied below: 3 times less memory
             k, v = cache.add(slot, k, v)
-        if mask is None and length > 1 and k.shape[2] > length:  # several new tokens after cached ones: each sees
-            mask = torch.ones(length, k.shape[2], dtype=torch.bool, device=q.device).tril(k.shape[2] - length)  # all
-            # the cached tokens and the new ones up to itself
+        if mask is None and length > 1 and k.shape[2] > length:
+            mask = self.mask_after_cache(length, k.shape[2], q.device)
         share = self.heads // self.kv_heads  # each key/value head serves this many query heads
         k, v = k.repeat_interleave(share, dim=1), v.repeat_interleave(share, dim=1)
         # Without a mask, a token sees itself and the tokens before it ("causal"). In training the padding comes
@@ -178,6 +177,12 @@ class Attention(nn.Module):
         out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=mask is None and length > 1)
         # out: (batch, 9, length, 64) -> back to (batch, length, 576)
         return self.o_proj(out.transpose(1, 2).reshape(batch, length, self.heads * self.head_dim))
+
+    @staticmethod
+    def mask_after_cache(new, total, device):
+        """The mask for several new tokens that come after `total - new` cached ones: each new token may look at
+        every cached token, and at the new tokens up to itself. Shape (new, total); True means "may look"."""
+        return torch.ones(new, total, dtype=torch.bool, device=device).tril(total - new)
 
 
 class FeedForward(nn.Module):
@@ -263,9 +268,10 @@ class LeftPaddedBatch:
             A      False  True   False
             B      False  True   True"""
         width, device = self.ids.shape[1], self.ids.device
-        causal = torch.ones(width, width, dtype=torch.bool, device=device).tril()  # the past, and itself
-        itself = torch.eye(width, dtype=torch.bool, device=device)
-        return ((causal & self.real[:, None, :]) | itself)[:, None]
+        causal = torch.ones(width, width, dtype=torch.bool, device=device).tril()  # (width, width): the past and itself
+        to_real = causal & self.real[:, None, :]  # (rows, width, width): ... but only the real tokens of each row
+        itself = torch.eye(width, dtype=torch.bool, device=device)  # (width, width): every token may see itself
+        return (to_real | itself)[:, None]  # (rows, 1, width, width): the 1 is for the heads, which share the mask
 
     def next_step(self):
         """After one new token per row: it is real, and its position is one past the row's last position.

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .phrasing import Phrasebook
-from .task import ACTIONS, DAYS, ITEMS, Answer, Example
+from .task import ACTIONS, DAYS, HOURS, ITEMS, MINUTES, QUANTITIES, Answer, Example
 
 TRAIN_PLACES = (
     "North Gate", "Pine Road", "Harbour Street", "Mill Lane", "Station Square", "Lake View", "Oak Avenue",
@@ -75,7 +75,7 @@ class AnswerSampler:
     said as "quarter to ...". Both are 0 for the shipped files, which keeps their bytes unchanged.
     """
 
-    QUARTER_TO_HOURS = tuple(hour for hour in range(8, 20) if Phrasebook.quarter_to_is_clear(hour))  # all but 11
+    QUARTER_TO_HOURS = tuple(hour for hour in HOURS if Phrasebook.quarter_to_is_clear(hour))  # all but 11
     # Parts for made-up place names (training only). The first words never appear in NEW_PLACES; the street words
     # do, as in real addresses, and made_up_place() never returns a name that is in NEW_PLACES or TRAIN_PLACES.
     NAME_WORDS = ("Copper", "Falcon", "Meadow", "Thistle", "Beacon", "Harvest", "Silver", "Hazel", "Sparrow",
@@ -99,13 +99,13 @@ class AnswerSampler:
         in step 1, because a "quarter to" time must end in :45, so it decides the answer's time too."""
         action = rng.choice(ACTIONS)
         item = rng.choice(ITEMS)
-        quantity = rng.randint(1, 20)
+        quantity = rng.choice(QUANTITIES)
         day = rng.choice(DAYS)
         quarter_to = bool(self.quarter_to) and rng.random() < self.quarter_to
-        if quarter_to:  # "quarter to X" is 45 minutes past the hour before X, the slip run 1 made most
+        if quarter_to:  # "quarter to 5" is 16:45: one hour off was the first model's most common slip (lesson 8)
             hour, minute = rng.choice(self.QUARTER_TO_HOURS), 45
         else:
-            hour, minute = rng.randint(8, 19), rng.choice([0, 15, 30, 45])
+            hour, minute = rng.choice(HOURS), rng.choice(MINUTES)
         place = self.made_up_place(rng) if self.varied and rng.random() < self.varied else rng.choice(self.places)
         urgent = rng.random() < 0.3
         return SampledAnswer(Answer(action, item, quantity, day, f"{hour:02d}:{minute:02d}", place, urgent), quarter_to)
@@ -175,8 +175,11 @@ class DatasetBuilder:
         return message.lower().strip().rstrip(".!?")
 
     def build(self, count, sampler, writer):
-        examples = []
+        examples, tries = [], 0
         while len(examples) < count:
+            tries += 1
+            if tries > 100 * count + 1000:  # far more than needed: the sampler and writer cannot make enough new ones
+                raise ValueError(f"could not make {count} different messages (made {len(examples)})")
             answer, quarter_to = sampler.sample(self.rng)
             message = writer.write(self.rng, answer, quarter_to)
             key = self.same_text(message)

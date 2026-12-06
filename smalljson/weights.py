@@ -34,14 +34,19 @@ class SafetensorsFile:
             return self.read_header(stream)
 
     def read_header(self, stream):
-        """The 8-byte length, then the JSON header; both checked against the file's real size."""
+        """The 8-byte length, then the JSON header; both checked against the file's real size. The optional
+        "__metadata__" entry must map text to text, as the safetensors package requires."""
         file_size = self.path.stat().st_size
         start = stream.read(8)
         size = struct.unpack("<Q", start)[0] if len(start) == 8 else None
         raw = stream.read(size) if size is not None and size <= min(file_size - 8, 100_000_000) else b""
         if size is None or len(raw) != size or not raw.startswith(b"{"):  # "{": the header must be a JSON object
             raise ValueError(f"{self.path}: not a complete safetensors file")
-        return json.loads(raw)
+        header = json.loads(raw)
+        metadata = header.get("__metadata__", {})
+        if not isinstance(metadata, dict) or not all(isinstance(v, str) for kv in metadata.items() for v in kv):
+            raise ValueError(f"{self.path}: __metadata__ must map text to text")
+        return header
 
     def read(self):
         """Every tensor of the file. They share one block of memory with the whole file, so keeping any one of them
@@ -52,29 +57,31 @@ class SafetensorsFile:
             data = bytearray(self.path.stat().st_size - stream.tell())
             if stream.readinto(data) != len(data):
                 raise ValueError(f"{self.path}: the file is shorter than expected")
-        tensors, spans = {}, []
-        for name, info in header.items():
-            if name == "__metadata__":
-                continue
-            dtype, (begin, end) = DTYPES[info["dtype"]], info["data_offsets"]
-            item = torch.empty((), dtype=dtype).element_size()
+        places = {name: info for name, info in header.items() if name != "__metadata__"}
+        for name, info in places.items():  # 1. each tensor's place fits its number type and shape
+            begin, end = info["data_offsets"]
+            item = torch.empty((), dtype=DTYPES[info["dtype"]]).element_size()
             if min(info["shape"], default=0) < 0 or not 0 <= begin <= end <= len(data) or \
                     end - begin != math.prod(info["shape"]) * item:
                 raise ValueError(f"{self.path}: tensor {name} does not fit its place in the file")
-            spans.append((begin, end))
-            count = (end - begin) // item
-            if count == 0:
-                tensors[name] = torch.empty(info["shape"], dtype=dtype)
-            else:  # a view into `data`, not a copy: writing to the tensor would change `data`
-                tensors[name] = torch.frombuffer(data, dtype=dtype, count=count, offset=begin).reshape(info["shape"])
-        cursor = 0  # walk through the tensors in file order: each must start exactly where the last one ended
-        for begin, end in sorted(spans):
+        cursor = 0  # 2. in file order, each tensor starts exactly where the last one ended, and together they fill it
+        for begin, end in sorted(info["data_offsets"] for info in places.values()):
             if begin != cursor:
                 raise ValueError(f"{self.path}: the tensors overlap, leave gaps, or do not fill the file")
             cursor = end
         if cursor != len(data):
             raise ValueError(f"{self.path}: the tensors overlap, leave gaps, or do not fill the file")
-        return tensors
+        return {name: self.view(data, info) for name, info in places.items()}  # 3. only then, make the tensors
+
+    @staticmethod
+    def view(data, info):
+        """One tensor that reads its numbers straight from `data`: a view, not a copy, so writing to the tensor
+        would change `data`. An empty tensor gets its own (empty) memory."""
+        dtype, (begin, end) = DTYPES[info["dtype"]], info["data_offsets"]
+        count = (end - begin) // torch.empty((), dtype=dtype).element_size()
+        if count == 0:
+            return torch.empty(info["shape"], dtype=dtype)
+        return torch.frombuffer(data, dtype=dtype, count=count, offset=begin).reshape(info["shape"])
 
     def write(self, tensors, metadata=None):
         """Bigger number types first, so every tensor starts at a multiple of its own size (aligned reads). The file
@@ -102,31 +109,37 @@ class SafetensorsFile:
             with open(part, "wb") as out:
                 out.write(struct.pack("<Q", len(text)) + text)
                 for _, tensor in items:
-                    # The raw bytes are read straight from memory: data_ptr() is the address of the tensor's
-                    # first byte. So the tensor must be on the CPU and in one block (a slice or a transposed
-                    # tensor can be spread out; contiguous() makes one block). This needs no NumPy, which this
-                    # project does not use and which has no bfloat16 type anyway.
-                    tensor = tensor.detach().cpu().contiguous()
-                    out.write(ctypes.string_at(tensor.data_ptr(), tensor.numel() * tensor.element_size()))
+                    out.write(self.raw_bytes(tensor))
             part.replace(self.path)
         finally:
             part.unlink(missing_ok=True)
 
     @staticmethod
+    def raw_bytes(tensor):
+        """The tensor's numbers as bytes, read straight from memory: data_ptr() is the address of its first byte.
+        So the tensor must be on the CPU and in one block (a slice or a transposed tensor can be spread out;
+        contiguous() makes one block). This needs no NumPy, which this project does not use and which has no
+        bfloat16 type anyway."""
+        tensor = tensor.detach().cpu().contiguous()
+        return ctypes.string_at(tensor.data_ptr(), tensor.numel() * tensor.element_size())
+
+    @staticmethod
     def sharing_memory(tensors):
         """Two names whose tensors use some of the same memory, such as a tied weight saved under both of its
         names, or None. The safetensors package refuses to save those: the file would hold two copies, and
-        reading it back would give two separate tensors. Slices of one tensor that do not overlap are fine."""
-        spans = []  # (first byte, one past the last byte, name) of every tensor
+        reading it back would give two separate tensors. Like that package, this compares each tensor's span of
+        memory, from its first byte to its last: two halves of a table are fine, but slices that take turns,
+        such as x[::2] and x[1::2], count as sharing. Tensors on different devices never share memory."""
+        spans = []  # (device, first byte, one past the last byte, name) of every tensor
         for name, tensor in tensors.items():
             if tensor.numel():
                 reach = sum((size - 1) * step for size, step in zip(tensor.shape, tensor.stride()))
                 start = tensor.data_ptr()
-                spans.append((start, start + (reach + 1) * tensor.element_size(), name))
-        end, owner = None, None
-        for start, stop, name in sorted(spans):  # in memory order: overlap means starting before the last end
-            if end is not None and start < end:
+                spans.append((str(tensor.device), start, start + (reach + 1) * tensor.element_size(), name))
+        device, end, owner = None, None, None
+        for place, start, stop, name in sorted(spans):  # device by device, in memory order
+            if place == device and start < end:  # starts before the last span ended: they overlap
                 return owner, name
-            if end is None or stop > end:
-                end, owner = stop, name
+            if place != device or stop > end:
+                device, end, owner = place, stop, name
         return None

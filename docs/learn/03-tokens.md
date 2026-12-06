@@ -46,9 +46,10 @@ as `Ċ`. An "é" is two bytes, so it becomes two characters:
 ('Ã©', 'ĠĊ')
 ```
 
-That is why the tokenizer can handle any text, even emoji. One catch: SmolLM2's vocabulary lacks 21 of the
-256 byte characters: 6 rare control bytes, such as 0x04, and 15 bytes that ordinary text never uses. Hugging
-Face's tokenizer simply drops such a byte, and so does ours.
+That is why any text can be written with these characters, even emoji. One catch: the alphabet has all 256
+characters, but SmolLM2's vocabulary leaves 21 of them out. They are 6 rare control bytes (such as byte 4,
+written 0x04 in hexadecimal) and 15 byte values that ordinary text never uses. If such a byte ever shows
+up, Hugging Face's tokenizer simply drops it, and so does ours.
 
 ### Step 4: BPE merges
 
@@ -95,6 +96,21 @@ Turn this request into JSON: Pick up 3 boxes from North Gate tomorrow at 5 pm<|i
 <|im_start|>assistant
 {"action":"pickup","item":"box","quantity":3,"day":"tomorrow","time":"17:00","place":"North Gate","urgent":false}<|im_end|>
 ```
+
+To the model, all of it is one flat list of numbers. Here is the start of the answer turn, token by token:
+
+```python
+>>> from smalljson.tokenizer import ByteLevelBPETokenizer
+>>> tokenizer = ByteLevelBPETokenizer.from_file("tests/fixtures/smollm2_tokenizer.json")
+>>> ids = tokenizer.encode('<|im_start|>assistant\n{"action":"pickup","quantity":11}<|im_end|>')
+>>> ids
+[1, 520, 9531, 198, 39428, 4667, 25535, 18188, 1110, 14460, 38845, 1799, 33, 33, 109, 2]
+>>> [tokenizer.decode([number]) for number in ids]
+['<|im_start|>', 'ass', 'istant', '\n', '{"', 'action', '":"', 'pick', 'up', '","', 'quantity', '":', '1', '1', '}', '<|im_end|>']
+```
+
+Each special token is one number (1 and 2). The JSON signs are joined into tokens of their own, such as
+`{"` and `":"`. And 11 is two tokens, "1" and "1", because every digit is cut apart.
 
 Why special tokens, and not plain words like "User:"? A special token is one token that never appears in
 normal text, so the model cannot mix it up with a customer's words, and the end token gives the model a

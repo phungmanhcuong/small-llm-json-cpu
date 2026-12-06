@@ -154,6 +154,10 @@ and a key at position 4, and their match is the same as for positions 11 and 14.
 0.3368
 ```
 
+In the real model, each head's 64 numbers form 32 pairs. Llama pairs number i with number i + 32, not with
+its neighbour (`RotaryEmbedding` in the code). Each pair turns at its own speed: the fast pairs tell nearby
+tokens apart, and the slow pairs keep track of longer distances.
+
 ## What a weight table does
 
 Most of the model's weights sit in tables like `nn.Linear` in PyTorch. A table with 3 inputs and 2 outputs
@@ -167,6 +171,11 @@ holds 3 × 2 weights; each output is a weighted sum of all the inputs:
 >>> table(torch.tensor([1.0, 2.0, 3.0])).tolist()   # 1x1 + 0x2 + 2x3 = 7, and 0.5x1 + 0.5x2 + 0x3 = 1.5
 [7.0, 1.5]
 ```
+
+Three things in that code. `nn.Linear(3, 2)` keeps its weights as 2 rows of 3: one row per output.
+`torch.no_grad()` tells PyTorch that we are setting weights by hand, not training, so it need not get ready
+to compute gradients. And `copy_` writes into the table that is already there: in PyTorch, a name that ends
+in `_` changes its tensor in place. (`_ =` only hides the value that `copy_` returns.)
 
 So a table from 576 numbers to 1,536 numbers holds 576 × 1,536 weights, and the model learns all of them.
 
@@ -182,6 +191,11 @@ So a table from 576 numbers to 1,536 numbers holds 576 × 1,536 weights, and the
 | final norm | 576 | |
 | output layer | no extra weights | it reuses the embedding table ("tied" weights): a token's score is the dot product of the last 576 numbers with that token's row of the table |
 | **total** | **134,515,008**<!--speed_c1/dense/weights--> | |
+
+The output layer, in plain words: to score a token, take the dot product of the last hidden state (576
+numbers) with that token's row of the embedding table. A row that points the same way as the hidden state
+gets a high score, just as a key that matches a query does in attention. These scores are raw numbers,
+called logits: they can be negative or bigger than 1. Only softmax turns them into probabilities.
 
 ## The shapes of the numbers
 
@@ -199,6 +213,24 @@ own table of 7 × 64, and PyTorch runs all 9 heads at once.
 | inside the feed-forward part | (1, 7, 1536) | the widened numbers |
 | after the last layer | (1, 7, 576) | back to 576 numbers per token |
 | scores | (1, 7, 49152) | a score for every possible token, at every position |
+
+The keys and values have only 3 heads. Before the queries are compared with them, each key/value head is
+copied 3 times (`repeat_interleave` in `Attention`). So query heads 1 to 3 use key/value head 1, heads 4 to 6
+use head 2, and heads 7 to 9 use head 3. The 9 outputs, of 64 numbers each, are then put side by side
+(576 numbers) and go through one more table, `o_proj`:
+
+```mermaid
+flowchart LR
+    X["one token's<br>576 numbers"] --> Q["q_proj:<br>9 query heads of 64"]
+    X --> KV["k_proj and v_proj:<br>3 key heads and<br>3 value heads of 64"]
+    KV --> A["key/value head 1"] & B["key/value head 2"] & C["key/value head 3"]
+    Q --> Q1["query heads 1, 2, 3"] & Q2["query heads 4, 5, 6"] & Q3["query heads 7, 8, 9"]
+    A -->|"shared by"| Q1
+    B -->|"shared by"| Q2
+    C -->|"shared by"| Q3
+    Q1 & Q2 & Q3 --> J["9 outputs of 64,<br>side by side: 576"]
+    J --> O["o_proj:<br>576 numbers out"]
+```
 
 ## Writing an answer, one token at a time
 
@@ -245,11 +277,19 @@ end token. `pad_id` is the filler for prompts of different lengths, which this s
 >>> scores = model(torch.tensor([[5, 17, 42]]))
 >>> scores.shape   # 1 text, 3 positions, a score for each of the 96 tokens
 torch.Size([1, 3, 96])
+>>> next_token = scores[0, -1].argmax().item()   # the last position's highest score
+>>> model.generate([[5, 17, 42]], end_id=-1, pad_id=0, max_new_tokens=1) == [[next_token]]
+True
 >>> model.model.embed_tokens(torch.tensor([[5, 17, 42]])).shape   # 32 numbers per token in this tiny model
 torch.Size([1, 3, 32])
 >>> model.generate([[5, 17, 42, 9, 77, 3]], end_id=-1, pad_id=0, max_new_tokens=5)
 [[10, 45, 58, 45, 43]]
 ```
+
+What do the 3 positions of `scores` mean? Position 0 holds the guess for the token after 5, position 1 for
+the token after 17, and position 2 for the token after 42, which is the next new token. Training uses every
+position ([lesson 5](05-training.md)). Writing only needs the last one, so `generate` reads the scores at
+`[:, -1]`. The check above shows it: the first token `generate` writes is the last position's best score.
 
 Check the weight table above with the real model's sizes:
 

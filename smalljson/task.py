@@ -6,6 +6,9 @@ FIELDS = ("action", "item", "quantity", "day", "time", "place", "urgent")
 ACTIONS = ("pickup", "delivery", "return", "cancel")
 ITEMS = ("box", "envelope", "parcel", "bag", "pallet")
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "today", "tomorrow")
+HOURS = range(8, 20)  # an answer's time is 08:00 to 19:45 ...
+MINUTES = (0, 15, 30, 45)  # ... in steps of 15 minutes
+QUANTITIES = range(1, 21)  # 1 to 20 items
 
 
 @dataclass(frozen=True)

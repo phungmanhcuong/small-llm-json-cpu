@@ -100,20 +100,21 @@ class Batcher:
             ids     ... assistant \n  {"  action  ...  }   <|im_end|>  <|im_end|>
             labels  ... -100      -100 {"  action  ...  }   <|im_end|>  -100
         The first <|im_end|> ends the answer and is scored; the second one is padding and is not. In the loss,
-        the hidden state at each position predicts the label one position to the right."""
-        rows = []
+        the hidden state at each position predicts the label one position to the right (lesson 5 shows this
+        shift as a table)."""
+        rows = []  # (token numbers, labels) of each example, before padding
         for example in batch:
             prompt = self.tokenizer.encode(self.format.prompt(example.message))
             answer = self.tokenizer.encode(self.format.target(example.answer))
             rows.append((prompt + answer, [NOT_SCORED] * len(prompt) + answer))
-        width = max(len(ids) for ids, _ in rows)
+        width = max(len(row_ids) for row_ids, _ in rows)
         ids = torch.full((len(rows), width), self.pad_id)
         labels = torch.full((len(rows), width), NOT_SCORED)
         real = torch.zeros((len(rows), width), dtype=torch.bool)
-        for row, (sequence, label) in enumerate(rows):
-            ids[row, :len(sequence)] = torch.tensor(sequence)
-            labels[row, :len(label)] = torch.tensor(label)
-            real[row, :len(sequence)] = True
+        for row, (row_ids, row_labels) in enumerate(rows):
+            ids[row, :len(row_ids)] = torch.tensor(row_ids)
+            labels[row, :len(row_labels)] = torch.tensor(row_labels)
+            real[row, :len(row_ids)] = True
         return ids, labels, real
 
 

@@ -135,3 +135,11 @@ def test_settings_that_this_tokenizer_does_not_copy_are_refused(tmp_path):
         (tmp_path / "tokenizer.json").write_text(json.dumps(spec), encoding="utf-8")
         with pytest.raises(ValueError, match=key):
             ByteLevelBPETokenizer.from_file(tmp_path / "tokenizer.json")
+
+
+def test_the_saved_bpe_result_cannot_be_changed_by_accident(tokenizer):
+    """Gemini review, round 7: bpe() handed out its saved list itself, so changing that list changed every later
+    encode() of the same piece."""
+    with pytest.raises(AttributeError):
+        tokenizer.bpe(" boxes").append("x")
+    assert tokenizer.encode(" boxes") == [10155]

@@ -26,6 +26,8 @@ class ModelFiles:
         self.folder = Path(root) / f"SmolLM2-135M-Instruct-{REVISION[:7]}"
         self.base_url = (base_url or f"https://huggingface.co/{BASE_MODEL}/resolve/{REVISION}").rstrip("/")
         self.files = SHA256 if files is None else files
+        if any(name in ("", ".", "..") or Path(name).name != name for name in self.files):
+            raise ValueError("each file name must be a plain name, without folders, so it stays in the cache folder")
 
     def fetch(self):
         """Downloads every missing or damaged file, checks all of them, and returns the folder."""

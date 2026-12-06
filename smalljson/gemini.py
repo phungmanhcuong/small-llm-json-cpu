@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .data import NEW_PLACES, TRAIN_PLACES, DatasetBuilder, JsonlFile
 from .phrasing import Phrasebook
-from .task import ACTIONS, DAYS, ITEMS, Answer, Example
+from .task import ACTIONS, DAYS, HOURS, ITEMS, MINUTES, QUANTITIES, Answer, Example
 
 
 class GeminiPromptBuilder:
@@ -56,9 +56,9 @@ The facts:
 
     def pick_answer(self):
         rng = self.rng
-        hour, minute = rng.randint(8, 19), rng.choice([0, 15, 30, 45])
+        hour, minute = rng.choice(HOURS), rng.choice(MINUTES)
         action, item = rng.choice(ACTIONS), rng.choice(ITEMS)
-        quantity, day, place = rng.randint(1, 20), rng.choice(DAYS), rng.choice(TRAIN_PLACES)
+        quantity, day, place = rng.choice(QUANTITIES), rng.choice(DAYS), rng.choice(TRAIN_PLACES)
         return Answer(action, item, quantity, day, f"{hour:02d}:{minute:02d}", place, rng.random() < 0.3)
 
     def write(self, out, sends=6):
@@ -82,7 +82,7 @@ The facts:
 ACTION_WORDS = {  # words that show each action
     "cancel": ("cancel", "cancelled", "canceled", "cancelling", "canceling", "call off", "scrap", "no longer need"),
     "return": ("return", "returned", "returning", "returns", "send back", "send them back", "send it back",
-               "sent back", "take back", "bring back", "ship back"),
+               "sent back", "take back", "bring back", "ship back", "shipped back"),
     "pickup": ("pick up", "picked up", "picking up", "pick-up", "pickup", "pick them up", "pick it up", "collect",
                "collected", "collecting", "collection", "come get", "come and get", "grab", "fetch"),
     "delivery": ("deliver", "delivered", "delivering", "delivery", "drop off", "dropped off", "drop-off", "bring",
@@ -92,9 +92,10 @@ _WORDS_BETWEEN = r"(?:\s+(?!(?:and|then|or|but)(?![\w]))[^\s.,;:!?]+){1,8}?\s+" 
 # of the sentence: not across "and" or "then" ("bring 3 boxes to Pine Road and call me back" is no return)
 _NOT_A_PLACE = r"(?<!\bthe )(?<!\ba )(?<!\ban )(?<!\bour )(?<!\byour )(?<!\btheir )"  # "the back door" is a place
 SPLIT_VERBS = {  # a verb and its small word with words between: "send all 3 of these boxes back", "pick them up"
-    "return": r"(?:send|sent|take|bring|ship)" + _WORDS_BETWEEN + _NOT_A_PLACE + "back",
-    "pickup": r"(?:pick|picked)" + _WORDS_BETWEEN + "up",
-    "delivery": r"(?:drop|dropped)" + _WORDS_BETWEEN + "off",
+    "return": r"(?:send|sending|sent|take|taking|bring|bringing|ship|shipping|shipped)" + _WORDS_BETWEEN +
+              _NOT_A_PLACE + "back",
+    "pickup": r"(?:pick|picking|picked)" + _WORDS_BETWEEN + "up",
+    "delivery": r"(?:drop|dropping|dropped)" + _WORDS_BETWEEN + "off",
 }
 URGENT_WORDS = ("urgent", "urgently", "asap", "as soon as possible", "right away", "immediately", "a.s.a.p")
 NEGATIONS = ("not", "no", "non", "never", "nothing", "isn't", "isnt", "aren't", "arent", "don't", "dont", "doesn't",
@@ -104,24 +105,32 @@ NOT_NEGATING_AFTER = ("delay", "delays", "later", "time", "waiting",  # "no dela
                       "rush", "hurry")  # nor "no rush - deliver ...": "no" is about the rush
 CLAUSE_END = r"[.,;:!?/\u2013\u2014]|\s-\s"  # a part of the sentence ends here (a spaced dash too)
 ANSWERED_NO = re.compile(r"""
-      \s* \? \s* (?: no | not )\b                                        # "Urgent? No.", "Urgent? Not really."
+      \s* \? \s* (?: no | not )\b                                        # "Pickup? No.", "Urgent? Not really."
     | \s* [:\-\u2013\u2014] \s* (?: no | not | none | false ) \s* (?: [.,;!?] | $ )  # "Urgent: no." (nothing more)
 """, re.VERBOSE)
+URGENCY_ANSWERED_NO = re.compile(r"""
+      \s* \? \s* (?: no | not )\b                                        # "Urgent? No."
+    | \s* [:\-\u2013\u2014] \s* (?: no | not | none | false )\b          # "Urgent: no rush.", "urgent - not really"
+      (?! \s+ (?: later | delay | delays | time | waiting )\b )         # but "ASAP - no later than 5" is urgent
+""", re.VERBOSE)  # wider than ANSWERED_NO, which must leave "Delivery - not urgent" a delivery
 GREETING = re.compile(r"\bgood morning\b")  # a greeting, not the time of the delivery
 TIME_WORDS = re.compile(r"""
       (?<![\w:]) \d{1,2} (?: :\d{2} )? \s* (?: (?:am|pm)(?![\w]) | a\.m\. | p\.m\. )   # 5 pm, 5:30am, 5 p.m.
+    | (?<![\w:]) \d{1,2} (?: :\d{2} )? \s in \s the \s (?: morning | afternoon | evening )\b  # 9:00 in the evening
     | (?<![\w:]) \d{1,2}:\d{2} (?![\w:])                                               # 17:30, 9:15
     | \b(?: quarter | half ) \s (?: past | to ) \s (?: \d{1,2} | noon | midday | midnight )\b  # quarter to noon
     | \b(?: noon | midday | midnight )\b
     | \b\d{1,2} \s o'clock\b
-    | (?<![\w:]) \d{1,2} \s in \s the \s (?: morning | afternoon | evening )\b          # 3 in the afternoon
-""", re.VERBOSE)
+""", re.VERBOSE)  # the order matters: at each place the first rule that fits wins, so "9:00 in the evening" is one time
 NUMBER_START = r"(?<![\w:.\-])"  # a number stands alone: the 15 of "09:15" or "1.5" is not a quantity
 NUMBER_WORDS = Phrasebook.NUMBER_WORDS
-GAP = r"(?:\s+(?!\d|(?:" + "|".join((*NUMBER_WORDS, "dozen", "am", "pm", r"a\.m", r"p\.m", "o'clock")) + \
+BIG_NUMBERS = {"thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+               "hundred": 100}  # number words above twenty, which no answer has
+ANY_NUMBER = r"(\d+|" + "|".join((*NUMBER_WORDS, *BIG_NUMBERS)) + r")"
+GAP = r"(?:\s+(?!\d|(?:" + "|".join((*NUMBER_WORDS, *BIG_NUMBERS, "dozen", "am", "pm", r"a\.m", r"p\.m", "o'clock")) + \
     r")(?![\w]))[^\s.,;:!?]+){0,2}?"  # at most two words, which are not numbers, times or the end of a phrase
-NUMBER_BEFORE = re.compile(  # a number just before another one: "2 or 3 boxes", "2 to 3", "twenty two"
-    NUMBER_START + r"(\d+|" + "|".join(NUMBER_WORDS) + r")(?:\s+(?:or|to|and)\s+|\s*[-\u2013]\s*|\s+)$")
+NUMBER_BEFORE = re.compile(  # a number just before another one: "2 or 3 boxes", "2 to 3", "thirty five"
+    NUMBER_START + ANY_NUMBER + r"(?:\s+(?:or|to|and)\s+|\s*[-\u2013]\s*|\s+)$")
 
 
 class MessageChecker:
@@ -146,7 +155,7 @@ class MessageChecker:
         return re.search(r"(?<![\w])" + re.escape(phrase.lower()) + r"(?![\w])", text) is not None
 
     @staticmethod
-    def plain_matches(text, pattern, window):
+    def plain_matches(text, pattern, window, answered_no=ANSWERED_NO):
         """Where the pattern (a regular expression) appears with no negation ("not", "don't", ...) among the
         `window` words before it, in the same part of the sentence, and is not answered "no" right after it
         ("Urgent? No.", "Urgent: no."). "No" before "delay" and "don't" before "forget" are not negations."""
@@ -155,7 +164,7 @@ class MessageChecker:
             words = re.findall(r"[\w']+", re.split(CLAUSE_END, text[:match.start()])[-1])[-window:]
             following = [*words[1:], match.group(0).split()[0]]
             negated = any(word in NEGATIONS and after not in NOT_NEGATING_AFTER for word, after in zip(words, following))
-            if not negated and not ANSWERED_NO.match(text, match.end()):
+            if not negated and not answered_no.match(text, match.end()):
                 spans.append(match.span())
         return spans
 
@@ -180,22 +189,37 @@ class MessageChecker:
         return self.quantities_said(text, answer.item) == {answer.quantity}
 
     def quantities_said(self, text, item):
-        """Every number from 1 to 20 that stands right before the item word, and any number just before that
-        one: "2 or 3 boxes" and "twenty two boxes" each say two numbers, so the count is unclear."""
+        """Every number that stands right before the item word, and any number just before that one: "2 or 3
+        boxes" and "twenty two boxes" each say two numbers, so the count is unclear. The numbers 1 to 20 count in
+        every form of the phrasebook; bigger ones count too ("25 boxes", "thirty boxes"), so they are not missed."""
         said = set()
-        for number in range(1, 21):
+        for number in QUANTITIES:
             nouns = [item] if number == 1 else [item, self.book.PLURALS[item]]
             phrases = self.book.quantity_phrases(number) + (["an"] if number == 1 else [])
             for phrase in phrases:
                 for noun in nouns:
                     pattern = NUMBER_START + re.escape(phrase) + GAP + r"\s+" + noun + r"(?![\w])"
                     for match in re.finditer(pattern, text):
-                        said.add(number)
-                        before = NUMBER_BEFORE.search(text[:match.start()])
-                        if before:
-                            word = before.group(1)
-                            said.add(int(word) if word.isdigit() else NUMBER_WORDS.index(word))
+                        said |= {number, *self.number_before(text, match.start())}
+        for noun in (item, self.book.PLURALS[item]):  # numbers that no answer has
+            for match in re.finditer(NUMBER_START + ANY_NUMBER + GAP + r"\s+" + noun + r"(?![\w])", text):
+                value = self.number_value(match.group(1))
+                if value not in QUANTITIES:
+                    said |= {value, *self.number_before(text, match.start())}
         return said
+
+    @classmethod
+    def number_before(cls, text, start):
+        """The number just before position `start`, if there is one: in "2 or 3 boxes", the 2 before the 3."""
+        found = NUMBER_BEFORE.search(text[:start])
+        return {cls.number_value(found.group(1))} if found else set()
+
+    @staticmethod
+    def number_value(word):
+        """A number written in digits or as a word: "25" -> 25, "five" -> 5, "thirty" -> 30."""
+        if word.isdigit():
+            return int(word)
+        return NUMBER_WORDS.index(word) if word in NUMBER_WORDS else BIG_NUMBERS[word]
 
     def says_time(self, message, answer):
         """One of the time's forms appears, and no other time does ("at 2 pm or 4 pm" is unclear). A form with
@@ -205,7 +229,9 @@ class MessageChecker:
         is not about the time ("Good morning, at 12:00" is noon), but "Good evening, at 9:00" stays unclear."""
         text = GREETING.sub(" ", message.lower())
         forms = self.time_forms(answer.hour, answer.minute)
-        spans = [m.span() for form in forms for m in re.finditer(r"(?<![\w])" + re.escape(form) + r"(?![\w])", text)]
+        # A form counts as whole words, and not as part of a longer clock time: "09:15" is not in "14:09:15".
+        edges = r"(?<![\w])(?<!\d:)", r"(?![\w])(?!:\d)"
+        spans = [m.span() for form in forms for m in re.finditer(edges[0] + re.escape(form) + edges[1], text)]
         if not spans or any(not any(a <= m.start() and m.end() <= b for a, b in spans) for m in TIME_WORDS.finditer(text)):
             return False
         found = [form for form in forms if self.has(text, form)]
@@ -222,13 +248,15 @@ class MessageChecker:
 
     def days_said(self, message):
         """The days a message mentions. "sat" and "sun" are also ordinary words ("the boxes sat there"), so they
-        count only as "Sat" and "Sun", or after a word such as "on" or "this"."""
+        count only as "Sat", "SAT", "Sun" and "SUN", or after a word such as "on", "this" or "or"."""
         text, said = message.lower(), set()
         for day, words in self.day_words.items():
             for word in words:
                 if word in ("sat", "sun"):
                     found = re.search(r"(?<![\w])" + word.capitalize() + r"(?![\w])", message) or \
-                        re.search(r"(?<![\w])(?:on|this|next|by|until|till|every|from)\s+" + word + r"(?![\w])", text)
+                        re.search(r"(?<![\w])" + word.upper() + r"(?![\w])", message) or \
+                        re.search(r"(?<![\w])(?:on|this|next|by|until|till|every|from|for|or)\s+" + word + r"(?![\w])",
+                                  text)
                 else:
                     found = self.has(text, word)
                 if found:
@@ -237,17 +265,27 @@ class MessageChecker:
         return said
 
     def says_action(self, message, answer):
-        """Exactly one action is plainly named. A cancellation may name what it cancels ("cancel the pickup of"),
-        and a return may contain a delivery word ("send them back"); any other mix ("pick up and deliver") is
-        unclear. Negated words do not count ("do not cancel")."""
+        """Exactly one action is plainly named. A cancellation may name what it cancels, right after the cancel
+        word ("cancel the pickup of"), and a return may contain a delivery word ("send them back"); any other mix
+        is unclear ("pick up and deliver", "cancel the pickup and deliver 2 boxes"). Negated words do not count
+        ("do not cancel")."""
         text = message.lower()
         found = {action: [span for pattern in self.action_patterns(action) for span in self.plain_matches(text, pattern, 2)]
                  for action in ACTION_WORDS}
         if found["cancel"]:
-            return answer.action == "cancel"
+            others = [start for action, spans in found.items() if action != "cancel" for start, _ in spans]
+            return answer.action == "cancel" and all(self.named_by_cancel(text, start, found["cancel"])
+                                                     for start in others)
         found["delivery"] = [(a, b) for a, b in found["delivery"]
                              if not any(start <= a and b <= stop for start, stop in found["return"])]
         return [action for action, spans in found.items() if spans] == [answer.action]
+
+    @staticmethod
+    def named_by_cancel(text, start, cancels):
+        """Whether the action word at `start` is what a cancel word just before it cancels: at most 3 words
+        between them, in the same part of the sentence, with no "and" or "then" ("cancel the pickup of")."""
+        between = r"(?:\s+(?!(?:and|then|or|but)(?![\w]))[^\s.,;:!?]+){0,3}\s+"
+        return any(re.fullmatch(between, text[end:start]) for _, end in cancels)
 
     @staticmethod
     def action_patterns(action):
@@ -256,9 +294,9 @@ class MessageChecker:
 
     def says_urgency(self, message, answer):
         """An urgency word counts unless it is negated, up to 6 words before it ("not urgent", "not at all
-        urgent", "we do not need this delivered right away")."""
+        urgent", "we do not need this delivered right away"), or answered "no" after it ("Urgent: no rush")."""
         text = message.lower()
-        urgent = any(self.plain_matches(text, re.escape(word), 6) for word in URGENT_WORDS)
+        urgent = any(self.plain_matches(text, re.escape(word), 6, URGENCY_ANSWERED_NO) for word in URGENT_WORDS)
         return urgent == answer.urgent
 
     def time_forms(self, hour, minute):

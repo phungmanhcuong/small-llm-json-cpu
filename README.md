@@ -55,10 +55,10 @@ flowchart LR
 - **How to fix a weakness with data.** More varied training data raised that to 89.0%<!--r2/test_new-->
   (with Gemini's messages) and 92.5%<!--r3/test_new--> (with made-up place names).
 - **Three ways to build a model from the same layers:** dense (every layer runs once), looped (some layers
-  run twice) and mixture of experts (each word goes to 2 of 4 specialist copies). And why turning a trained
-  model into another kind must keep its answers at the start: a first looped design that did not scored
-  0.0%<!--loop_v1/test_same-->, and the fixed one 93.0%<!--loop_v2/test_new--> to
-  96.5%<!--loop_v2/test_same-->.
+  run twice) and mixture of experts (each word goes to 2 of 4 specialist copies). And why a reshaped model
+  must start out giving exactly the old model's answers: our first looped design did not, and it scored
+  0.0%<!--loop_v1/test_same-->. The fixed design adds its extra passes through a "gate" that starts at 0,
+  so at first they change nothing; it scored 93.0%<!--loop_v2/test_new--> to 96.5%<!--loop_v2/test_same-->.
 
 ## Learn it step by step
 

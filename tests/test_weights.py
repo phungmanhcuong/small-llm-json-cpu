@@ -159,7 +159,8 @@ def test_two_names_for_the_same_memory_are_refused(tmp_path):
     """Gemini review, round 6: a tied weight given under both of its names was written twice, without a word.
     The safetensors package refuses that. Slices that do not overlap, and the tensors read() gives, are fine."""
     table = torch.arange(12.0).reshape(3, 4)
-    clashes = [{"embed": table, "head": table}, {"all": table, "row": table[1]}, {"t": table.t(), "col": table[:, 2]}]
+    clashes = [{"embed": table, "head": table}, {"all": table, "row": table[1]}, {"t": table.t(), "col": table[:, 2]},
+               {"even": table[0, ::2], "odd": table[0, 1::2]}]  # slices that take turns: safetensors 0.8 refuses too
     for clash in clashes:
         with pytest.raises(ValueError, match="share memory"):
             SafetensorsFile(tmp_path / "clash.safetensors").write(clash)
@@ -167,3 +168,21 @@ def test_two_names_for_the_same_memory_are_refused(tmp_path):
     SafetensorsFile(tmp_path / "rows.safetensors").write({"first": table[0], "rest": table[1:]})
     SafetensorsFile(tmp_path / "copy.safetensors").write(SafetensorsFile(tmp_path / "rows.safetensors").read())
     assert SafetensorsFile(tmp_path / "copy.safetensors").read()["rest"].tolist() == table[1:].tolist()
+
+
+def test_metadata_that_is_not_text_to_text_is_refused_when_reading(tmp_path):
+    """Gemini review, round 7: a file whose __metadata__ held a number, or was not a JSON object at all, was read
+    without a word. The safetensors package refuses both."""
+    for metadata in ({"step": 100}, "oops"):
+        header = json.dumps({"__metadata__": metadata}).encode()
+        (tmp_path / "bad.safetensors").write_bytes(struct.pack("<Q", len(header)) + header)
+        with pytest.raises(ValueError, match="__metadata__"):
+            SafetensorsFile(tmp_path / "bad.safetensors").read()
+
+
+def test_file_names_with_folders_are_refused():
+    """Gemini review, round 7: "sub/config.json" crashed the download, and "../config.json" would have been
+    saved outside the cache folder."""
+    for name in ("sub/config.json", "../config.json", ".."):
+        with pytest.raises(ValueError, match="plain name"):
+            ModelFiles(cache="unused", files={name: "0" * 64})

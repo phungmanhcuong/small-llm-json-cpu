@@ -115,3 +115,14 @@ def test_quarter_to_12_is_never_used_at_either_end_of_the_day():
     # The checker still accepts "quarter to noon" and "quarter to 12 in the morning" for 11:45: those are clear.
     assert not any("quarter to" in form for form in MessageChecker().time_forms(23, 45))
     assert AnswerSampler.QUARTER_TO_HOURS == (8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19)
+
+
+def test_a_file_that_cannot_be_filled_stops_with_an_error():
+    """Gemini review, round 7: build() looped for ever when the sampler and the writer could not make enough
+    different messages."""
+    class SameMessage:  # a message writer that always writes the same message
+        @staticmethod
+        def write(rng, answer, quarter_to=False):
+            return "Pick up 3 boxes."
+    with pytest.raises(ValueError, match="different messages"):
+        DatasetBuilder(0).build(2, AnswerSampler(TRAIN_PLACES), SameMessage())

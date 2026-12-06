@@ -258,3 +258,30 @@ def test_checker_cases_from_the_sixth_review():
     ]
     assert [bool(CHECKER.problems(message, a)) for message, a in unclear] == [True] * len(unclear)
     assert [CHECKER.problems(message, a) for message, a in clear] == [[]] * len(clear)
+
+
+def test_checker_cases_from_the_seventh_review():
+    """Round 7 of the Gemini review: each case got the wrong verdict before, except the last two kept ones,
+    which show that the new rules leave similar right messages alone."""
+    def answer(action, quantity, time, urgent=False, day="today"):
+        return Answer(action, "box", quantity, day, time, "Pine Road", urgent)
+    unclear = [  # must be dropped
+        ("Please deliver thirty five boxes to Pine Road today at 14:00.", answer("delivery", 5, "14:00")),
+        ("Deliver 5 boxes or 25 boxes to Pine Road today at 14:00.", answer("delivery", 5, "14:00")),
+        ("Deliver 2 boxes to Pine Road today at 14:09:15.", answer("delivery", 2, "09:15")),
+        ("Deliver 2 boxes to Pine Road today at 9 am or 9:00 in the evening.", answer("delivery", 2, "09:00")),
+        ("Please have 3 boxes shipped back to Pine Road today at 14:00.", answer("delivery", 3, "14:00")),
+        ("Deliver 2 boxes to Pine Road today at 14:00. Urgent: no rush.", answer("delivery", 2, "14:00", True)),
+        ("Deliver 2 boxes to Pine Road on Friday or SAT at 10am.", answer("delivery", 2, "10:00", day="Friday")),
+        ("Cancel the pickup and deliver 2 boxes to Pine Road today at 14:00.", answer("cancel", 2, "14:00")),
+    ]
+    clear = [  # must be kept
+        ("Please have 3 boxes shipped back to Pine Road today at 14:00.", answer("return", 3, "14:00")),
+        ("We are picking 3 boxes up from Pine Road today at 14:00.", answer("pickup", 3, "14:00")),
+        ("Deliver 2 boxes to Pine Road today at 14:00. Urgent: no rush.", answer("delivery", 2, "14:00")),
+        ("SAT 10am: deliver 2 boxes to Pine Road.", answer("delivery", 2, "10:00", day="Saturday")),
+        ("Please cancel the pickup of 3 boxes at Pine Road today at 14:00.", answer("cancel", 3, "14:00")),
+        ("Deliver 2 boxes to Pine Road today at 9 in the morning.", answer("delivery", 2, "09:00")),
+    ]
+    assert [bool(CHECKER.problems(message, a)) for message, a in unclear] == [True] * len(unclear)
+    assert [CHECKER.problems(message, a) for message, a in clear] == [[]] * len(clear)

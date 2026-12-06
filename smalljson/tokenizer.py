@@ -66,6 +66,7 @@ class PieceSplitter:
         self.split_digits = split_digits
 
     def split(self, text):
+        """The pieces of a text, in order. With split_digits, every digit is cut out first ("12" -> "1", "2")."""
         chunks = self.digit_chunks(text) if self.split_digits else [text]
         return [piece for chunk in chunks for piece in self.rule_pieces(chunk)]
 
@@ -120,7 +121,8 @@ class PieceSplitter:
     def space_end(self, text, i):
         """Rule 5: a run of white space. If something else follows, the run's last white-space character is left
         out of the run: a plain space then goes in front of the next word (rules 2-4), and any other one, such as
-        a newline, becomes a piece of its own."""
+        a newline, becomes a piece of its own. For example, "a  \\n b" gives "a", "  \\n", " b": the run of two
+        spaces, a newline and a space keeps all but its last space, which goes in front of "b"."""
         end = i + 1
         while end < len(text) and self.kind(text[end]) == "S":
             end += 1
@@ -196,9 +198,10 @@ class ByteLevelBPETokenizer:
         return ids
 
     def bpe(self, piece):
-        """Steps 3 and 4 for one piece. Returns its tokens, as text."""
+        """Steps 3 and 4 for one piece. Returns its tokens, as text, in a tuple: the result is kept for the next
+        time, and a tuple cannot be changed by accident."""
         if piece not in self.cache:
-            self.cache[piece] = self.merge_steps(piece)[-1]
+            self.cache[piece] = tuple(self.merge_steps(piece)[-1])
         return self.cache[piece]
 
     def merge_steps(self, piece):

@@ -51,9 +51,10 @@ class StrictScorer:
             raise ValueError("nothing to score")
         exact, valid, fields = 0, 0, dict.fromkeys(FIELDS, 0)
         for answer, output in zip(answers, outputs, strict=True):  # strict: a missing output is an error
-            got = self.parse(output)
+            got = self.parse(output)  # None if the output is not exactly one JSON object
             valid += got is not None
-            got = got or {}
+            if got is None:
+                got = {}  # an invalid output gets no field right
             exact += set(got) == set(answer) and all(self.same(got[k], v) for k, v in answer.items())
             for name in FIELDS:
                 fields[name] += name in got and self.same(got[name], answer[name])
@@ -61,7 +62,9 @@ class StrictScorer:
         return {"rows": n, "exact": exact / n, "valid_json": valid / n, "fields": {k: v / n for k, v in fields.items()}}
 
     def rescore(self, folder):
-        """Score the saved answers of a folder again (no model needed) and write summary_strict.json."""
+        """Score the saved answers of a folder again (no model needed) and write summary_strict.json. Each file
+        gets its own entry, so a short trial run's file (predictions_test_new_first10.jsonl) is never mixed into
+        the whole test's score."""
         summary = {"rescored_from": str(folder)}
         for path in sorted(Path(folder).glob("predictions_*.jsonl")):
             rows = JsonlFile(path).rows()

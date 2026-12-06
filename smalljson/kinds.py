@@ -147,6 +147,9 @@ class ExpertFeedForward(nn.Module):
         self.train(feed_forward.training)  # the same mode (training or testing) as the part it replaces
 
     def forward(self, x):
+        """x: (batch, length, hidden size). In training, MixtureOfExperts.training_pass sets `real` first, so no
+        padding goes to an expert. Called any other way (for example model(ids) in training mode), every position
+        goes to the experts, padding too, and balance_loss stays set until the next forward pass."""
         flat = x.reshape(-1, x.shape[-1])
         self.balance_loss = None  # set again below, by a forward pass in training mode
         if self.real is not None:
@@ -172,7 +175,8 @@ class ExpertFeedForward(nn.Module):
             if rows.numel():  # each expert runs only on the tokens sent to it
                 weight = (weights * picked).sum(-1)[rows].unsqueeze(-1)  # (rows, 1): this expert's weight per token
                 out.index_add_(0, rows, expert(flat[rows]) * weight)
-        if self.training:  # load-balancing loss (Switch Transformer): smallest when the experts share the tokens equally
+        if self.training:  # load-balancing loss (Switch Transformer): 1.0 when the experts share the tokens equally,
+            # and at most experts / topk (2.0 here) when the router sends every token to the same experts
             share = F.one_hot(chosen, len(self.experts)).float().sum((0, 1)) / (flat.shape[0] * self.topk)  # (experts,)
             self.balance_loss = len(self.experts) * (share * probs.mean(0)).sum()
         return out
@@ -182,7 +186,8 @@ class ExpertFeedForward(nn.Module):
         to 1, so while the experts are identical copies, the mix is exactly the dense output."""
         if self.topk == 1:
             # top / top.sum() would be exactly 1 here, and a constant teaches the router nothing. top / top.detach()
-            # is exactly 1 too, but its gradient still tells the router whether the chosen expert helped.
+            # is exactly 1 too, but its gradient is 1 / top, not 0, so the router still learns whether the chosen
+            # expert helped.
             return top / top.detach()
         return top / top.sum(-1, keepdim=True)
 
