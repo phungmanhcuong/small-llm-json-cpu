@@ -1,5 +1,7 @@
 package smalljson.util;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -39,6 +41,59 @@ public final class PythonText {
             end--;
         }
         return text.substring(0, end);
+    }
+
+    /** Python's {@code text.split()}: the words between runs of space characters. */
+    public static List<String> split(String text) {
+        List<String> words = new ArrayList<>();
+        int i = 0;
+        while (i < text.length()) {
+            while (i < text.length() && isSpace(text.charAt(i))) {
+                i++;
+            }
+            int start = i;
+            while (i < text.length() && !isSpace(text.charAt(i))) {
+                i++;
+            }
+            if (i > start) {
+                words.add(text.substring(start, i));
+            }
+        }
+        return words;
+    }
+
+    /** Whether Python's {@code str.splitlines()} ends a line at this character. */
+    private static boolean endsLine(char c) {
+        return c == '\n' || c == '\r' || c == 0x0b || c == 0x0c || c == 0x1c || c == 0x1d || c == 0x1e || c == 0x85
+            || c == 0x2028 || c == 0x2029;
+    }
+
+    /** Python's {@code text.splitlines()}: the lines, without their line breaks ("\r\n" is one break). */
+    public static List<String> splitLines(String text) {
+        List<String> lines = new ArrayList<>();
+        int start = 0;
+        int i = 0;
+        while (i < text.length()) {
+            char c = text.charAt(i);
+            if (endsLine(c)) {
+                lines.add(text.substring(start, i));
+                i += (c == '\r' && i + 1 < text.length() && text.charAt(i + 1) == '\n') ? 2 : 1;
+                start = i;
+            } else {
+                i++;
+            }
+        }
+        if (start < text.length()) {
+            lines.add(text.substring(start));
+        }
+        return lines;
+    }
+
+    /** Python's {@code text[start:end]}: an empty text when end is not after start, never an error. */
+    public static String slice(String text, int start, int end) {
+        int from = Math.max(0, Math.min(start, text.length()));
+        int to = Math.max(0, Math.min(end, text.length()));
+        return to <= from ? "" : text.substring(from, to);
     }
 
     /** Python's {@code text.lower()}. */

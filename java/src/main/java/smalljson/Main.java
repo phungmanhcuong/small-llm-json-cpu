@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import smalljson.cli.Arguments;
+import smalljson.cli.GeminiData;
 import smalljson.cli.MakeData;
 
 /**
@@ -12,7 +13,8 @@ import smalljson.cli.MakeData;
  * options and the same defaults:
  *
  * <pre>
- *   java -jar java/target/smalljson.jar make-data [OUT] ...     (make_data.py)
+ *   java -jar java/target/smalljson.jar make-data [OUT] ...            (make_data.py)
+ *   java -jar java/target/smalljson.jar gemini-data prompts|check ...  (gemini_data.py)
  * </pre>
  */
 public final class Main {
@@ -20,7 +22,9 @@ public final class Main {
     }
 
     private static final List<Job> JOBS = List.of(
-        new Job("make-data", "write the practice data (make_data.py)", MakeData.USAGE, MakeData::run));
+        new Job("make-data", "write the practice data (make_data.py)", MakeData.USAGE, MakeData::run),
+        new Job("gemini-data", "write Gemini prompts, or check Gemini's replies (gemini_data.py)", GeminiData.USAGE,
+                GeminiData::run));
 
     private Main() {
     }

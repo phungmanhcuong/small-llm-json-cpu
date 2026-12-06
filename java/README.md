@@ -12,6 +12,11 @@ JUnit is used only by the tests.
 | Python's JSON text (`json.dumps`, `repr` of floats) | `smalljson.util.Json`, `PythonFloat` | texts recorded from Python, 900+ floats |
 | The answer, the prompt format (`task.py`, `prompt.py`) | `smalljson.task` | the exact prompt and answer text |
 | Making the practice data (`data.py`, `phrasing.py`, `make_data.py`) | `smalljson.data`, job `make-data` | the SHA-256 of all 4 shipped data files: same bytes as Python |
+| Gemini prompts and the message checker (`gemini.py`, `gemini_data.py`) | `smalljson.gemini`, job `gemini-data` | the prompts that were sent (SHA-256), and the Python checker's exact verdict on 4,268 messages |
+
+Python's regular expressions read `\w`, `\s`, `\d` and `\b` as "any letter, space or digit of any language";
+Java's read them as plain English characters only. `smalljson.util.PyRegex` rewrites those four codes into
+explicit character lists, so the checker's patterns mean the same thing in both languages.
 
 The reference files come from `tests/fixtures/recorders/record_java_fixtures.py` (Python standard library only).
 
