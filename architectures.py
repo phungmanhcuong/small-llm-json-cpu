@@ -50,9 +50,18 @@ class MoEFeedForward(nn.Module):
         nn.init.normal_(self.router.weight, std=0.02)  # random, so tokens spread over the experts
         self.topk = topk
         self.aux = None
+        self.token_mask = None  # set by the trainer: which positions are real tokens, not padding
 
     def forward(self, x):
         flat = x.reshape(-1, x.shape[-1])
+        real = self.token_mask
+        if real is not None and real.numel() == flat.shape[0]:
+            out = torch.zeros_like(flat)  # padding positions get no expert: nothing reads them
+            out[real] = self.route(flat[real])
+            return out.reshape(x.shape)
+        return self.route(flat).reshape(x.shape)
+
+    def route(self, flat):
         probs = F.softmax(self.router(flat).float(), dim=-1)
         top, chosen = probs.topk(self.topk, dim=-1)
         weights = (top / top.sum(-1, keepdim=True)).to(flat.dtype)  # the chosen experts' weights add up to 1
@@ -66,7 +75,7 @@ class MoEFeedForward(nn.Module):
         # Load-balancing loss (Switch Transformer): smallest when every expert gets an equal share.
         share = F.one_hot(chosen, len(self.experts)).float().sum((0, 1)) / (flat.shape[0] * self.topk)
         self.aux = len(self.experts) * (share * probs.mean(0)).sum()
-        return out.reshape(x.shape)
+        return out
 
 
 def transform(model, arch):
@@ -85,6 +94,13 @@ def transform(model, arch):
     elif kind != "dense":
         raise ValueError(f"unknown architecture {kind!r}")
     return model
+
+
+def mark_real_tokens(model, mask):
+    """Tell the MoE blocks which positions are real tokens (mask 1) for the next forward pass; None clears it."""
+    for module in model.modules():
+        if isinstance(module, MoEFeedForward):
+            module.token_mask = None if mask is None else mask.reshape(-1).bool()
 
 
 def balance_loss(model):

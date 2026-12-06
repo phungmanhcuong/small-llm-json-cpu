@@ -91,7 +91,7 @@ def main():
         tokenizer.pad_token = END
     model = load_model(options.model)
     end_id = tokenizer.convert_tokens_to_ids(END)
-    shots = read(options.train)[:2]
+    shots = read(options.train)[:2] if options.before else []  # only the untrained model gets worked examples
     out = Path(options.out or (options.model if Path(options.model).is_dir() else "results_before"))
     out.mkdir(parents=True, exist_ok=True)
 

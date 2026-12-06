@@ -18,7 +18,7 @@ import torch
 from torch.nn import functional as F
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from architectures import DEFAULTS, balance_loss, describe, save_model, transform
+from architectures import DEFAULTS, balance_loss, describe, mark_real_tokens, save_model, transform
 from common import END, MODEL, PROMPT, answer_text, read
 
 
@@ -51,10 +51,20 @@ def encode(tokenizer, batch):
 
 def answer_loss(model, ids, target, mask):
     """Cross-entropy on the answer tokens. The output layer runs only where a token is scored."""
-    hidden = model.model(input_ids=ids, attention_mask=mask).last_hidden_state
+    mark_real_tokens(model, mask)  # MoE blocks skip the padding
+    hidden = model.model(input_ids=ids, attention_mask=mask, use_cache=False).last_hidden_state  # no generation cache
+    mark_real_tokens(model, None)
     hidden, target = hidden[:, :-1], target[:, 1:]  # position t predicts token t + 1
     scored = target != -100
     return F.cross_entropy(model.lm_head(hidden[scored]), target[scored])
+
+
+def lr_scale(step, planned, warmup):
+    """Share of the full learning rate at this step: warm up to 1, then fall in a straight line to 0.1."""
+    warm = max(1, warmup)
+    if step < warm:
+        return (step + 1) / warm
+    return 1 - 0.9 * (step - warm + 1) / max(1, planned - warm)
 
 
 def choose_trainable(model, layers):
@@ -131,8 +141,7 @@ def main():
         if not options.speedtest and elapsed + step_seconds > limit:
             stop = f"time limit: the next step would end after {options.minutes} minutes"
             break
-        warm = max(1, options.warmup)  # warm up to the full rate, then fall in a straight line to 10% of it
-        scale = (step + 1) / warm if step < warm else 1 - 0.9 * (step - warm) / max(1, planned - warm)
+        scale = lr_scale(step, planned, options.warmup)
         for group in optimizer.param_groups:
             group["lr"] = options.lr * scale
         begin = time.monotonic()
