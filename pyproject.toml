@@ -7,3 +7,12 @@ filterwarnings = ["ignore:Failed to initialize NumPy"]  # see smalljson/__init__
 
 [tool.ruff]
 line-length = 120
+
+[tool.ruff.lint.isort]
+known-first-party = ["smalljson"]  # also smalljson.kinds, which the PyTorch recorder (run on an old commit) imports
+
+[tool.ruff.lint.per-file-ignores]
+# These two scripts set the number of threads before they import NumPy (smalljson.use_threads), so some
+# of their imports come after that line on purpose.
+"train.py" = ["E402"]
+"evaluate.py" = ["E402"]

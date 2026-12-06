@@ -105,6 +105,35 @@ def test_loss_and_expert_operations():
     gradient_check(lambda a, b: F.cat((a, b), axis=1), numbers(2, 3), numbers(2, 1))
 
 
+def test_32_bit_numbers_stay_32_bit():
+    """Every operation, given 32-bit numbers, gives 32-bit results and 32-bit gradients. NumPy 2 turns 32-bit
+    numbers times a 64-bit NumPy number into 64-bit numbers. That once happened in attention (1 / np.sqrt(d) is a
+    64-bit NumPy number), and from there on the whole model quietly ran in 64 bits, more slowly."""
+    def small(*shape):
+        return numbers(*shape).astype(np.float32)
+    angles = small(1, 3, 4)
+    cases = {
+        "linear": (F.linear, small(2, 3, 4), small(5, 4)),
+        "embedding": (lambda table: F.embedding(np.array([[0, 2]]), table), small(3, 4)),
+        "rms_norm": (lambda x, w: F.rms_norm(x, w, 1e-5), small(2, 5), small(5)),
+        "silu": (F.silu, small(3, 4)),
+        "softmax": (F.softmax, small(3, 4)),
+        "rotary": (lambda x: F.rotary(x, np.cos(angles), np.sin(angles)), small(1, 2, 3, 4)),
+        "attention": (F.attention, small(1, 4, 3, 4), small(1, 2, 3, 4), small(1, 2, 3, 4)),
+        "cross_entropy": (lambda logits: F.cross_entropy(logits, np.array([0, 5, 2, 2])), small(4, 6)),
+        "topk": (lambda x: F.topk(x, 2)[0], small(3, 5)),
+        "index_add": (lambda base, values: F.index_add(base, np.array([0, 2, 2]), values), small(5, 3), small(3, 3)),
+        "cat": (lambda a, b: F.cat((a, b), axis=1), small(2, 3), small(2, 1)),
+        "arithmetic": (lambda a, b: (a @ b).mean(axis=0) / 3.0 - a.sum() * 2.0, small(3, 4), small(4, 2)),
+    }
+    for name, (function, *inputs) in cases.items():
+        tensors = [Tensor(values, requires_grad=True) for values in inputs]
+        out = function(*tensors)
+        out.sum().backward()
+        assert out.dtype == np.float32, name
+        assert all(tensor.grad.dtype == np.float32 for tensor in tensors), name
+
+
 def test_a_tensor_used_twice_gets_both_gradients_and_detach_stops_them():
     x = Tensor(np.array([2.0, 3.0]), requires_grad=True)
     (x * x + x.detach() * 10.0).sum().backward()

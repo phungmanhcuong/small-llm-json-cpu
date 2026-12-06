@@ -1,11 +1,10 @@
-"""Reading and writing .safetensors weight files with plain Python and PyTorch (no safetensors package).
+"""Reading and writing .safetensors weight files with plain Python and NumPy (no safetensors package).
 
 The format is simple:
     8 bytes      the length of the header (a little-endian unsigned number)
     header       JSON: for every tensor its number type, shape, and where its bytes are
     data         all the tensors' bytes, one after another, with no gaps
 """
-import ctypes
 import json
 import math
 import struct
@@ -13,16 +12,19 @@ import sys
 import tempfile
 from pathlib import Path
 
-import torch
+import numpy as np
 
-DTYPES = {"F64": torch.float64, "F32": torch.float32, "F16": torch.float16, "BF16": torch.bfloat16,
-          "I64": torch.int64, "I32": torch.int32, "I16": torch.int16, "I8": torch.int8, "U8": torch.uint8,
-          "BOOL": torch.bool}
-NAMES = {dtype: name for name, dtype in DTYPES.items()}
+from .engine.bfloat16 import from_bfloat16, to_bfloat16
+
+# The number types of the format. "BF16" (bfloat16) has no NumPy type: its 16-bit patterns are read as whole
+# numbers (uint16) and turned into 32-bit floats exactly (engine/bfloat16.py).
+DTYPES = {"F64": np.float64, "F32": np.float32, "F16": np.float16, "BF16": np.uint16, "I64": np.int64,
+          "I32": np.int32, "I16": np.int16, "I8": np.int8, "U8": np.uint8, "BOOL": np.bool_}
+NAMES = {np.dtype(kind): name for name, kind in DTYPES.items() if name != "BF16"}
 
 
 class SafetensorsFile:
-    """One .safetensors file: read() gives {name: tensor}, write() stores such a dict."""
+    """One .safetensors file: read() gives {name: NumPy array}, write() stores such a dict."""
 
     def __init__(self, path):
         if sys.byteorder != "little":
@@ -51,45 +53,52 @@ class SafetensorsFile:
         return header
 
     def read(self):
-        """Every tensor of the file. They share one block of memory with the whole file, so keeping any one of them
-        keeps the whole file in memory (models copy the numbers into their own weights, which is fine). To change
-        a tensor in place, .clone() it first: writing to one view would change the shared block."""
+        """Every tensor of the file, as NumPy arrays. A bfloat16 tensor becomes a new 32-bit array. The others
+        share one block of memory with the whole file, so keeping any one of them keeps the whole file in memory
+        (models copy the numbers into their own weights, which is fine). To change one in place, copy it first:
+        writing to it would change the shared block (only its own part of it: the tensors never overlap)."""
         with open(self.path, "rb") as stream:
             header = self.read_header(stream)
-            # A bytearray, not bytes: it can be filled in place (readinto), and PyTorch only makes tensors without
-            # a warning from memory that may be written to.
+            # A bytearray, not bytes: it can be filled in place (readinto), and NumPy then makes writable arrays.
             data = bytearray(self.path.stat().st_size - stream.tell())
             if stream.readinto(data) != len(data):
                 raise ValueError(f"{self.path}: the file is shorter than expected")
         places = {name: info for name, info in header.items() if name != "__metadata__"}
-        for name, info in places.items():  # 1. each tensor's place fits its number type and shape
+        self.check_places(places, len(data))
+        return {name: self.array(data, info) for name, info in places.items()}
+
+    def check_places(self, places, size):
+        """1. Each tensor's place fits its number type and shape. 2. In file order, each tensor starts exactly
+        where the last one ended, and together they fill the data."""
+        for name, info in places.items():
             begin, end = info["data_offsets"]
-            item = torch.empty((), dtype=DTYPES[info["dtype"]]).element_size()
-            if min(info["shape"], default=0) < 0 or not 0 <= begin <= end <= len(data) or \
+            item = np.dtype(DTYPES[info["dtype"]]).itemsize
+            if min(info["shape"], default=0) < 0 or not 0 <= begin <= end <= size or \
                     end - begin != math.prod(info["shape"]) * item:
                 raise ValueError(f"{self.path}: tensor {name} does not fit its place in the file")
-        cursor = 0  # 2. in file order, each tensor starts exactly where the last one ended, and together they fill it
+        cursor = 0
         for begin, end in sorted(info["data_offsets"] for info in places.values()):
             if begin != cursor:
                 raise ValueError(f"{self.path}: the tensors overlap, leave gaps, or do not fill the file")
             cursor = end
-        if cursor != len(data):
+        if cursor != size:
             raise ValueError(f"{self.path}: the tensors overlap, leave gaps, or do not fill the file")
-        return {name: self.view(data, info) for name, info in places.items()}  # 3. only then, make the tensors
 
     @staticmethod
-    def view(data, info):
-        """One tensor that reads its numbers straight from `data`: a view, not a copy, so writing to the tensor
-        would change `data`. An empty tensor gets its own (empty) memory."""
-        dtype, (begin, end) = DTYPES[info["dtype"]], info["data_offsets"]
-        count = (end - begin) // torch.empty((), dtype=dtype).element_size()
-        if count == 0:
-            return torch.empty(info["shape"], dtype=dtype)
-        return torch.frombuffer(data, dtype=dtype, count=count, offset=begin).reshape(info["shape"])
+    def array(data, info):
+        """One tensor, read straight from `data` (a view, not a copy), or turned into 32-bit floats if bfloat16."""
+        kind = np.dtype(DTYPES[info["dtype"]])
+        begin, end = info["data_offsets"]
+        values = np.frombuffer(data, dtype=kind, count=(end - begin) // kind.itemsize, offset=begin)
+        values = values.reshape(info["shape"])
+        return from_bfloat16(values) if info["dtype"] == "BF16" else values
 
-    def write(self, tensors, metadata=None):
-        """Bigger number types first, so every tensor starts at a multiple of its own size (aligned reads). The file
-        is written under a temporary name and then renamed, so a failed write never leaves half a file.
+    def write(self, tensors, metadata=None, bfloat16=False):
+        """tensors: {name: NumPy array}. bfloat16=True stores every floating-point tensor in 16 bits (rounded to
+        the nearest), which halves the file: the release models are stored this way.
+
+        Bigger number types come first, so every tensor starts at a multiple of its own size (aligned reads). The
+        file is written under a temporary name and then renamed, so a failed write never leaves half a file.
         metadata: notes saved with the weights; the format allows only text, both as keys and as values."""
         metadata = {"format": "pt"} if metadata is None else metadata
         if "__metadata__" in tensors or not all(isinstance(v, str) for kv in metadata.items() for v in kv):
@@ -97,13 +106,19 @@ class SafetensorsFile:
         shared = self.sharing_memory(tensors)
         if shared:
             raise ValueError(f"{shared[0]} and {shared[1]} share memory (a tied weight?): save only one of them")
-        items = sorted(tensors.items(), key=lambda item: (-item[1].element_size(), item[0]))
+        stored = {}  # name: (format name, array of what goes into the file)
+        for name, values in tensors.items():
+            values = np.asarray(values)
+            if bfloat16 and np.issubdtype(values.dtype, np.floating):
+                stored[name] = ("BF16", to_bfloat16(values))
+            else:
+                stored[name] = (NAMES[values.dtype], np.asarray(values, order="C"))  # one block (not
+                # np.ascontiguousarray, which turns a single number, shape (), into a list, shape (1,))
+        items = sorted(stored.items(), key=lambda item: (-item[1][1].itemsize, item[0]))
         header, offset = {"__metadata__": metadata}, 0
-        for name, tensor in items:
-            size = tensor.numel() * tensor.element_size()
-            header[name] = {"dtype": NAMES[tensor.dtype], "shape": list(tensor.shape),
-                            "data_offsets": [offset, offset + size]}
-            offset += size
+        for name, (kind, values) in items:
+            header[name] = {"dtype": kind, "shape": list(values.shape), "data_offsets": [offset, offset + values.nbytes]}
+            offset += values.nbytes
         text = json.dumps(header, separators=(",", ":")).encode()
         text += b" " * (-len(text) % 8)  # pad the header, so the data starts at a multiple of 8
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -112,38 +127,36 @@ class SafetensorsFile:
         try:
             with open(part, "wb") as out:
                 out.write(struct.pack("<Q", len(text)) + text)
-                for _, tensor in items:
-                    out.write(self.raw_bytes(tensor))
+                for _, (_, values) in items:
+                    out.write(values.tobytes())
             part.replace(self.path)
         finally:
             part.unlink(missing_ok=True)
 
     @staticmethod
-    def raw_bytes(tensor):
-        """The tensor's numbers as bytes, read straight from memory: data_ptr() is the address of its first byte.
-        So the tensor must be on the CPU and in one block (a slice or a transposed tensor can be spread out;
-        contiguous() makes one block). This needs no NumPy, which this project does not use and which has no
-        bfloat16 type anyway."""
-        tensor = tensor.detach().cpu().contiguous()  # kept in this variable, so its memory stays valid while read
-        return ctypes.string_at(tensor.data_ptr(), tensor.numel() * tensor.element_size())
-
-    @staticmethod
     def sharing_memory(tensors):
-        """Two names whose tensors use some of the same memory, such as a tied weight saved under both of its
+        """Two names whose arrays use some of the same memory, such as a tied weight saved under both of its
         names, or None. The safetensors package refuses to save those: the file would hold two copies, and
-        reading it back would give two separate tensors. Like that package, this compares each tensor's span of
+        reading it back would give two separate tensors. Like that package, this compares each array's span of
         memory, from its first byte to its last: two halves of a table are fine, but slices that take turns,
-        such as x[::2] and x[1::2], count as sharing. Tensors on different devices never share memory."""
-        spans = []  # (device, first byte, one past the last byte, name) of every tensor
-        for name, tensor in tensors.items():
-            if tensor.numel():
-                reach = sum((size - 1) * step for size, step in zip(tensor.shape, tensor.stride()))
-                start = tensor.data_ptr()
-                spans.append((str(tensor.device), start, start + (reach + 1) * tensor.element_size(), name))
-        device, end, owner = None, None, None
-        for place, start, stop, name in sorted(spans):  # device by device, in memory order
-            if place == device and start < end:  # starts before the last span ended: they overlap
+        such as x[::2] and x[1::2], count as sharing.
+
+        Where does an array's last byte sit? A (3, 4) table of 4-byte numbers has "strides" (16, 4): the next row
+        starts 16 bytes later, the next column 4 bytes later. Its last number is 2 * 16 + 3 * 4 = 44 bytes after
+        its first, so the table covers bytes 0 to 47."""
+        spans = []  # (first byte, one past the last byte, name) of every array
+        for name, values in tensors.items():
+            values = np.asarray(values)
+            if values.size:
+                start = values.__array_interface__["data"][0]
+                steps = [(size - 1) * stride for size, stride in zip(values.shape, values.strides)]
+                low = start + sum(step for step in steps if step < 0)  # a reversed array runs backwards
+                high = start + sum(step for step in steps if step > 0) + values.itemsize
+                spans.append((low, high, name))
+        end, owner = None, None
+        for low, high, name in sorted(spans):  # in memory order
+            if end is not None and low < end:  # starts before the last span ended: they overlap
                 return owner, name
-            if place != device or stop > end:
-                device, end, owner = place, stop, name
+            if end is None or high > end:
+                end, owner = high, name
         return None

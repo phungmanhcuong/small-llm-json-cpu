@@ -13,6 +13,10 @@ import json
 from pathlib import Path
 
 import smalljson
+
+if __name__ == "__main__":  # first, before NumPy is imported: it reads the number of threads only then
+    smalljson.use_threads(smalljson.threads_option())
+
 from smalljson.checkpoint import Checkpoint
 from smalljson.data import JsonlFile
 from smalljson.evaluation import Evaluator, StrictScorer
@@ -28,7 +32,8 @@ def main():
     cli.add_argument("--train", default="data/train.jsonl", help="where the 2 examples for --before come from")
     cli.add_argument("--out", default=None, help="folder for predictions and the summary (default: the model)")
     cli.add_argument("--batch", type=int, default=32)
-    cli.add_argument("--threads", type=int, default=8)
+    cli.add_argument("--threads", type=int, default=8, help="CPU cores for the matrix math (set on the "
+                     "first lines, see smalljson.use_threads)")
     cli.add_argument("--limit", type=int, default=0, help="test only the first N rows of each file")
     options = cli.parse_args()
     if options.rescore:
@@ -40,7 +45,6 @@ def main():
     if not options.tests:
         cli.error("give --tests (or --rescore)")
 
-    smalljson.use_threads(options.threads)
     checkpoint = Checkpoint(model_folder(options.model))
     model, _ = checkpoint.load()
     shots = JsonlFile(options.train).examples()[:2] if options.before else []  # worked examples: untrained only

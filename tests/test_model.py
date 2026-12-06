@@ -2,17 +2,19 @@
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
-import torch
 
+from smalljson.architectures import GatedPass, LanguageModel, Looped, MixtureOfExperts, ModelConfig, ModelKind
+from smalljson.architectures.common import KVCache, RotaryEmbedding
 from smalljson.checkpoint import Checkpoint, count_weights
-from smalljson.kinds import GatedPass, Looped, MixtureOfExperts, ModelKind
-from smalljson.model import KVCache, LanguageModel, ModelConfig
+from smalljson.engine import manual_seed, no_grad
+from smalljson.engine.bfloat16 import from_bfloat16, to_bfloat16
 from smalljson.weights import SafetensorsFile
 
 TINY = Path(__file__).resolve().parent / "fixtures" / "tiny_llama"
-EXPECTED = json.loads((TINY / "expected.json").read_text())
-PROMPT = torch.randint(3, 96, (2, 12), generator=torch.Generator().manual_seed(1))
+EXPECTED = json.loads((TINY / "expected.json").read_text(encoding="utf-8"))
+PROMPT = np.random.default_rng(1).integers(3, 96, (2, 12))
 KINDS = [{"arch": "dense"}, {"arch": "loop", "loops": 2, "start": None},
          {"arch": "moe", "experts": 4, "topk": 2, "every": 2}]
 
@@ -20,31 +22,30 @@ KINDS = [{"arch": "dense"}, {"arch": "loop", "loops": 2, "start": None},
 def tiny(kind=None):
     model, _ = Checkpoint(TINY).load()
     if kind:
-        torch.manual_seed(0)  # the MoE router starts random
+        manual_seed(0)  # the MoE router starts random
         ModelKind.from_dict(kind).apply(model)
     return model
 
 
 def scores(model, ids=PROMPT):
-    with torch.no_grad():
-        return model(ids)
+    with no_grad():
+        return model(ids).data
 
 
 def as_if_trained(model):
     """Set every loop gate to 0.5, as training might: with gates at 0 the extra passes change nothing, so a test
     could not tell whether they work."""
-    with torch.no_grad():
-        for module in model.modules():
-            if isinstance(module, GatedPass):
-                module.gate.fill_(0.5)
+    for module in model.modules():
+        if isinstance(module, GatedPass):
+            module.gate.data[...] = 0.5
     return model
 
 
 def test_same_scores_as_hugging_face():
-    """The reference was recorded on an ARM Mac, where the difference is 0.0. Other CPUs round a little
-    differently: on CI's x86 CPU it was up to 1.3e-5. A real mistake is far bigger (see the next test)."""
-    got = scores(tiny(), torch.tensor(EXPECTED["input_ids"]))
-    assert (got - torch.tensor(EXPECTED["logits"])).abs().max() < 1e-4
+    """Recorded with Hugging Face's transformers (PyTorch). The NumPy engine rounds a little differently: about
+    1e-5 here. A real mistake is far bigger (see the next test)."""
+    got = scores(tiny(), np.array(EXPECTED["input_ids"]))
+    assert np.abs(got - np.array(EXPECTED["logits"])).max() < 1e-4
 
 
 def test_same_greedy_answer_as_hugging_face():
@@ -57,8 +58,8 @@ def test_the_check_can_fail():
     """Turning the rotary angles at other speeds must break the match: the score test has teeth."""
     model = tiny()
     model.model.rotary.theta *= 2
-    got = scores(model, torch.tensor(EXPECTED["input_ids"]))
-    assert (got - torch.tensor(EXPECTED["logits"])).abs().max() > 1e-3
+    got = scores(model, np.array(EXPECTED["input_ids"]))
+    assert np.abs(got - np.array(EXPECTED["logits"])).max() > 1e-3
 
 
 @pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
@@ -71,48 +72,56 @@ def test_a_batch_with_padding_writes_what_each_prompt_writes_alone(kind):
 
 @pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
 def test_same_scores_with_and_without_the_cache(kind):
-    # Each pass needs its own cache slot; sharing one mixes up the keys and values. Comparing generated tokens
+    # Each pass needs its own cache entry; sharing one mixes up the keys and values. Comparing generated tokens
     # missed that once (the tiny model's choices did not change). Comparing the scores themselves catches it.
     model = as_if_trained(tiny(kind))
-    with torch.no_grad():
-        full = model(PROMPT[:1])[0, -1]
+    with no_grad():
+        full = model(PROMPT[:1]).data[0, -1]
         cache = KVCache()
         model.hidden_states(PROMPT[:1, :-1], cache=cache)
-        last = model.hidden_states(PROMPT[:1, -1:], torch.tensor([[PROMPT.shape[1] - 1]]), cache=cache)
-        step = model.lm_head(last)[0, -1]
-    assert torch.allclose(full, step, atol=1e-5)
+        last = model.hidden_states(PROMPT[:1, -1:], np.array([[PROMPT.shape[1] - 1]]), cache=cache)
+        step = model.lm_head(last).data[0, -1]
+    assert np.allclose(full, step, atol=1e-5)
 
 
 def test_moe_starts_with_the_dense_answers():
     before = scores(tiny())
     moe = tiny(KINDS[2])
-    assert torch.allclose(scores(moe), before, atol=1e-5)
-    _, extra = MixtureOfExperts().training_pass(moe.train(), PROMPT, torch.ones(PROMPT.shape, dtype=torch.bool))
+    assert np.allclose(scores(moe), before, atol=1e-5)
+    _, extra = MixtureOfExperts().training_pass(moe.train(), PROMPT, np.ones(PROMPT.shape, dtype=bool))
     assert extra.item() > 0  # in training mode, the experts also give a load-balancing loss
 
 
 def test_moe_sends_only_real_tokens_to_the_experts():
     moe, kind = tiny(KINDS[2]), MixtureOfExperts()
-    real = torch.ones(PROMPT.shape, dtype=torch.bool)
+    real = np.ones(PROMPT.shape, dtype=bool)
     real[:, -4:] = False  # the last 4 positions of each row are padding
     part, rows = kind.expert_parts(moe)[0], []
     for expert in part.experts:  # count the token rows each expert really receives
-        expert.register_forward_hook(lambda module, args, out: rows.append(args[0].shape[0]))
-    with torch.no_grad():
+        expert.forward = noting_rows(expert.forward, rows)
+    with no_grad():
         kind.training_pass(moe, PROMPT, real)
     assert sum(rows) == 2 * int(real.sum())  # every real token goes to exactly 2 experts, padding to none
     assert part.real is None
+
+
+def noting_rows(forward, rows):
+    """An expert's forward that also adds the number of token rows it gets to `rows`."""
+    def forward_and_note(x):
+        rows.append(x.shape[0])
+        return forward(x)
+    return forward_and_note
 
 
 def test_loop_starts_with_the_dense_answers_and_runs_the_top_half_again():
     dense = tiny()
     before, weights = scores(dense), count_weights(dense)
     loop = tiny(KINDS[1])
-    assert torch.allclose(scores(loop), before, atol=1e-6)
+    assert np.allclose(scores(loop), before, atol=1e-6)
     passes = loop.model.extra_passes
-    assert [(p.layer_index, p.slot) for p in passes] == [(2, 4), (3, 5)]  # 4 layers, then the top 2 again
+    assert [(p.layer_index, p.cache_entry) for p in passes] == [(2, 4), (3, 5)]  # 4 layers, then the top 2 again
     assert count_weights(loop) == weights + 2  # only one gate number per extra pass
-    assert not torch.allclose(scores(as_if_trained(loop)), before, atol=1e-3)  # the extra passes do count
+    assert not np.allclose(scores(as_if_trained(loop)), before, atol=1e-3)  # the extra passes do count
 
 
 @pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
@@ -122,7 +131,7 @@ def test_save_and_load_keep_the_answers(tmp_path, kind):
     Checkpoint(tmp_path).save(model, ModelKind.from_dict(kind))
     loaded, loaded_kind = Checkpoint(tmp_path).load()
     assert loaded_kind.to_dict()["arch"] == kind["arch"]
-    assert torch.allclose(scores(loaded), before, atol=1e-6)
+    assert np.allclose(scores(loaded), before, atol=1e-6)
 
 
 @pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
@@ -132,16 +141,15 @@ def test_16_bit_export_loses_only_the_rounding(tmp_path, kind):
     model = as_if_trained(tiny(kind))
     Checkpoint(tmp_path).save(model, ModelKind.from_dict(kind), half=True)
     loaded, _ = Checkpoint(tmp_path).load()
-    assert next(loaded.parameters()).dtype == torch.float32
-    with torch.no_grad():
-        for weight in model.parameters():
-            weight.copy_(weight.to(torch.bfloat16).float())
-    assert torch.allclose(scores(loaded), scores(model), atol=1e-6)
+    assert loaded.parameters()[0].dtype == np.float32
+    for weight in model.parameters():
+        weight.data[...] = from_bfloat16(to_bfloat16(weight.data))
+    assert np.allclose(scores(loaded), scores(model), atol=1e-6)
 
 
 def test_load_refuses_weights_of_another_kind(tmp_path):
     Checkpoint(tmp_path).save(tiny(KINDS[2]), MixtureOfExperts())
-    (tmp_path / "arch.json").write_text('{"arch": "loop", "loops": 2}')
+    (tmp_path / "arch.json").write_text('{"arch": "loop", "loops": 2}', encoding="utf-8")
     with pytest.raises(ValueError, match="do not fit"):
         Checkpoint(tmp_path).load()
 
@@ -152,35 +160,24 @@ def test_reads_a_looped_model_saved_by_version_0_1(tmp_path):
     Checkpoint(tmp_path).save(model, Looped(start=2))
     new_names = SafetensorsFile(tmp_path / "model.safetensors").read()
     old_names = {}
-    for name, tensor in new_names.items():
+    for name, values in new_names.items():
         if name.startswith("model.extra_passes."):
-            old_names[f"model.layers.{4 + int(name.split('.')[2])}.gate"] = tensor
+            old_names[f"model.layers.{4 + int(name.split('.')[2])}.gate"] = values
         elif name.startswith("model.layers."):
             parts = name.split(".")
-            old_names[".".join(parts[:3] + ["layer"] + parts[3:])] = tensor
+            old_names[".".join(parts[:3] + ["layer"] + parts[3:])] = values
         else:
-            old_names[name] = tensor
+            old_names[name] = values
     SafetensorsFile(tmp_path / "model.safetensors").write(old_names)
     loaded, _ = Checkpoint(tmp_path).load()
-    assert torch.allclose(scores(loaded), scores(model), atol=1e-6)
-
-
-def test_a_16_bit_model_runs_and_agrees():
-    """Gemini review, round 1: in 16-bit, the rotary angles stayed 32-bit and attention refused the mix."""
-    model = tiny()
-    ids = torch.tensor(EXPECTED["input_ids"])
-    full = scores(model, ids)
-    half = scores(model.bfloat16(), ids).float()
-    assert torch.isfinite(half).all() and (half - full).abs().max() < 1.0
-    # 16-bit rounding can flip a near-tie in this random model (it did on CI's x86 CPU), so most, not all:
-    assert (half.argmax(-1) == full.argmax(-1)).float().mean() >= 0.75
+    assert np.allclose(scores(loaded), scores(model), atol=1e-6)
 
 
 def test_settings_missing_from_config_get_llama_defaults(tmp_path):
     """Gemini review, round 1: a config.json without rope_theta, or with "head_dim": null, gave None."""
     sizes = {"vocab_size": 96, "hidden_size": 32, "intermediate_size": 64, "num_hidden_layers": 1,
              "num_attention_heads": 4, "num_key_value_heads": 2, "head_dim": None}
-    (tmp_path / "config.json").write_text(json.dumps(sizes))
+    (tmp_path / "config.json").write_text(json.dumps(sizes), encoding="utf-8")
     config = ModelConfig.from_file(tmp_path / "config.json")
     assert config.rope_theta == 10000.0 and config.head_dim == 8
 
@@ -192,22 +189,22 @@ def test_the_dense_backbone_has_no_loop_parts():
 
 
 def test_several_new_tokens_after_a_filled_cache():
-    """Gemini review, round 2: PyTorch's is_causal lines up a short query with the start of a longer cache, so
-    3 new tokens after 4 cached ones saw the wrong keys."""
+    """Gemini review, round 2: 3 new tokens after 4 cached ones must see all 4, and the new ones up to
+    themselves."""
     model = tiny()
-    with torch.no_grad():
-        full = model.hidden_states(PROMPT[:1, :7])[:, 4:7]
+    with no_grad():
+        full = model.hidden_states(PROMPT[:1, :7]).data[:, 4:7]
         cache = KVCache()
         model.hidden_states(PROMPT[:1, :4], cache=cache)
-        chunk = model.hidden_states(PROMPT[:1, 4:7], torch.tensor([[4, 5, 6]]), cache=cache)
-    assert torch.allclose(full, chunk, atol=1e-5)
+        chunk = model.hidden_states(PROMPT[:1, 4:7], np.array([[4, 5, 6]]), cache=cache).data
+    assert np.allclose(full, chunk, atol=1e-5)
 
 
 def test_an_older_llama_config_has_one_key_value_head_per_query_head(tmp_path):
     """Gemini review, round 2: without num_key_value_heads in config.json, SmolLM2's 3 was used."""
     sizes = {"vocab_size": 96, "hidden_size": 32, "intermediate_size": 64, "num_hidden_layers": 1,
              "num_attention_heads": 4, "rope_theta": 10000.0}
-    (tmp_path / "config.json").write_text(json.dumps(sizes))
+    (tmp_path / "config.json").write_text(json.dumps(sizes), encoding="utf-8")
     assert ModelConfig.from_file(tmp_path / "config.json").num_key_value_heads == 4
 
 
@@ -216,25 +213,23 @@ def test_an_empty_prompt_is_refused():
         tiny().generate([[5, 17], []], end_id=-1, pad_id=0, max_new_tokens=2)
 
 
-def test_16_bit_rotary_angles_stay_exact():
-    """Gemini review, round 3: in a 16-bit model the turning speeds were rounded too, so at position 500 an angle
-    was about 40 degrees off."""
-    from smalljson.model import RotaryEmbedding
-    rotary = RotaryEmbedding(64, 100000.0).to(torch.bfloat16)
-    cos, _ = rotary(torch.tensor([[500]]))
-    speeds = 1.0 / (100000.0 ** (torch.arange(0, 64, 2).float() / 64))
-    assert torch.allclose(cos[0, 0, :32], torch.cos(500 * speeds), atol=1e-4)
+def test_rotary_angles_are_exact_at_later_positions():
+    """Gemini review, round 3: when the turning speeds were rounded (in a 16-bit model), an angle at position 500
+    was about 40 degrees off. They are always worked out in 32 bits."""
+    cos, _ = RotaryEmbedding(64, 100000.0)(np.array([[500]]))
+    speeds = 1.0 / (100000.0 ** (np.arange(0, 64, 2) / 64))
+    assert np.allclose(cos[0, 0, :32], np.cos(500 * speeds), atol=1e-4)
 
 
 def test_positions_continue_after_the_cache():
     """Gemini review, round 3: without positions, new tokens after a filled cache started again at position 0."""
     model = tiny()
-    with torch.no_grad():
-        full = model.hidden_states(PROMPT[:1, :6])[:, 4:6]
+    with no_grad():
+        full = model.hidden_states(PROMPT[:1, :6]).data[:, 4:6]
         cache = KVCache()
         model.hidden_states(PROMPT[:1, :4], cache=cache)
-        after = model.hidden_states(PROMPT[:1, 4:6], cache=cache)
-    assert torch.allclose(full, after, atol=1e-5)
+        after = model.hidden_states(PROMPT[:1, 4:6], cache=cache).data
+    assert np.allclose(full, after, atol=1e-5)
 
 
 def test_llama_defaults_and_a_plain_rope_scaling_entry(tmp_path):
@@ -242,14 +237,15 @@ def test_llama_defaults_and_a_plain_rope_scaling_entry(tmp_path):
     "rope_scaling" entry of the default type was refused."""
     sizes = {"vocab_size": 96, "hidden_size": 32, "intermediate_size": 64, "num_hidden_layers": 1,
              "num_attention_heads": 4, "rope_scaling": {"rope_type": "default"}}
-    (tmp_path / "config.json").write_text(json.dumps(sizes))
+    (tmp_path / "config.json").write_text(json.dumps(sizes), encoding="utf-8")
     config = ModelConfig.from_file(tmp_path / "config.json")
     assert config.tie_word_embeddings is False and config.rms_norm_eps == 1e-6
 
 
 def test_a_config_with_only_its_sizes_gets_llama_defaults(tmp_path):
     """Gemini review, round 4: missing sizes got SmolLM2's values, and "rope_type": null was refused."""
-    (tmp_path / "config.json").write_text(json.dumps({"rope_scaling": {"rope_type": None, "type": "default"}}))
+    (tmp_path / "config.json").write_text(json.dumps({"rope_scaling": {"rope_type": None, "type": "default"}}),
+                                          encoding="utf-8")
     config = ModelConfig.from_file(tmp_path / "config.json")
     assert (config.vocab_size, config.hidden_size, config.num_hidden_layers, config.head_dim) == (32000, 4096, 32, 128)
 
@@ -258,7 +254,8 @@ def test_a_config_of_another_model_family_is_refused(tmp_path):
     """Gemini review, round 8: a Qwen2 config was read as a Llama one. Qwen2 adds biases that its config never
     names, so nothing else in the file showed the difference."""
     (tmp_path / "config.json").write_text(json.dumps({"model_type": "qwen2", "hidden_size": 896,
-                                                      "num_attention_heads": 14, "num_key_value_heads": 2}))
+                                                      "num_attention_heads": 14, "num_key_value_heads": 2}),
+                                          encoding="utf-8")
     with pytest.raises(ValueError, match="does not support"):
         ModelConfig.from_file(tmp_path / "config.json")
 
@@ -266,7 +263,7 @@ def test_a_config_of_another_model_family_is_refused(tmp_path):
 def test_a_real_token_mask_that_does_not_fit_is_refused():
     moe = tiny(KINDS[2])
     with pytest.raises(ValueError, match="does not fit"):  # 10 tokens; the prompt has 24
-        MixtureOfExperts().training_pass(moe, PROMPT, torch.ones(2, 5, dtype=torch.bool))
+        MixtureOfExperts().training_pass(moe, PROMPT, np.ones((2, 5), dtype=bool))
 
 
 def test_new_parts_take_the_mode_of_the_model():

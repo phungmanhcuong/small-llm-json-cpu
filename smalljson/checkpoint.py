@@ -11,10 +11,10 @@ import json
 import shutil
 from pathlib import Path
 
-import torch
+import numpy as np
 
-from .kinds import Dense, ModelKind
-from .model import LanguageModel, ModelConfig
+from .architectures import Dense, LanguageModel, ModelConfig, ModelKind
+from .engine.init import no_random_weights
 from .tokenizer import ByteLevelBPETokenizer
 from .weights import SafetensorsFile
 
@@ -28,21 +28,22 @@ class Checkpoint:
 
     def kind(self):
         path = self.folder / "arch.json"
-        return ModelKind.from_dict(json.loads(path.read_text())) if path.exists() else Dense()
+        return ModelKind.from_dict(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else Dense()
 
     def tokenizer(self, split_digits=None):
         return ByteLevelBPETokenizer.from_file(self.folder / "tokenizer.json", split_digits)
 
     def load(self):
-        """Returns the model (32-bit numbers, ready to test) and its kind."""
+        """Returns the model (32-bit numbers, in test mode) and its kind."""
         config = ModelConfig.from_file(self.folder / "config.json")
         kind = self.kind()
-        model = LanguageModel(config)
-        kind.apply(model)
+        with no_random_weights():  # every weight is read from the file below
+            model = LanguageModel(config)
+            kind.apply(model)
         weights = SafetensorsFile(self.folder / "model.safetensors").read()
-        weights = {name: tensor.float() for name, tensor in self.upgrade(weights).items()}
-        missing, unexpected = model.load_state_dict(weights, strict=False)
-        # With tied weights the output layer IS the embedding table (one tensor, two names), so the file stores it
+        weights = {name: np.asarray(values, dtype=np.float32) for name, values in self.upgrade(weights).items()}
+        missing, unexpected = model.load_state_dict(weights)
+        # With tied weights the output layer IS the embedding table (one table, two names), so the file stores it
         # once, and loading the embedding table fills both.
         if config.tie_word_embeddings:
             assert model.lm_head.weight is model.model.embed_tokens.weight
@@ -58,13 +59,12 @@ class Checkpoint:
         self.folder.mkdir(parents=True, exist_ok=True)
         model.config.save(self.folder / "config.json")
         tied = model.config.tie_word_embeddings
-        dtype = torch.bfloat16 if half else torch.float32
-        weights = {name: tensor.detach().to(dtype) for name, tensor in model.state_dict().items()
+        weights = {name: values for name, values in model.state_dict().items()
                    if not (tied and name == "lm_head.weight")}  # the tied output layer is the embedding table
-        SafetensorsFile(self.folder / "model.safetensors").write(weights)
+        SafetensorsFile(self.folder / "model.safetensors").write(weights, bfloat16=half)
         if tokenizer_file and Path(tokenizer_file).resolve() != (self.folder / "tokenizer.json").resolve():
             shutil.copyfile(tokenizer_file, self.folder / "tokenizer.json")
-        (self.folder / "arch.json").write_text(json.dumps(kind.to_dict(), indent=1) + "\n")
+        (self.folder / "arch.json").write_text(json.dumps(kind.to_dict(), indent=1) + "\n", encoding="utf-8")
 
     @staticmethod
     def upgrade(weights):
@@ -85,4 +85,4 @@ class Checkpoint:
 
 def count_weights(model):
     """Every weight once: a shared weight (the tied output layer, a looped layer) counts once."""
-    return sum(weight.numel() for weight in model.parameters())
+    return sum(weight.data.size for weight in model.parameters())

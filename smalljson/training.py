@@ -10,10 +10,11 @@ import random
 import time
 from dataclasses import asdict, dataclass
 
-import torch
-from torch.nn import functional as F
+import numpy as np
 
 from .checkpoint import count_weights
+from .engine import AdamW, clip_grad_norm
+from .engine import functions as F
 from .prompt import PromptFormat
 
 NOT_SCORED = -100  # the label of a token the loss ignores (the prompt and the padding)
@@ -113,12 +114,12 @@ class Batcher:
             answer = self.tokenizer.encode(self.format.target(example.answer))
             rows.append((prompt + answer, [NOT_SCORED] * len(prompt) + answer))
         width = max(len(row_ids) for row_ids, _ in rows)
-        ids = torch.full((len(rows), width), self.pad_id)
-        labels = torch.full((len(rows), width), NOT_SCORED)
-        real = torch.zeros((len(rows), width), dtype=torch.bool)
+        ids = np.full((len(rows), width), self.pad_id, dtype=np.int64)
+        labels = np.full((len(rows), width), NOT_SCORED, dtype=np.int64)
+        real = np.zeros((len(rows), width), dtype=bool)
         for row, (row_ids, row_labels) in enumerate(rows):
-            ids[row, :len(row_ids)] = torch.tensor(row_ids)
-            labels[row, :len(row_labels)] = torch.tensor(row_labels)
+            ids[row, :len(row_ids)] = row_ids
+            labels[row, :len(row_labels)] = row_labels
             real[row, :len(row_ids)] = True
         return ids, labels, real
 
@@ -137,7 +138,7 @@ class Trainer:
             raise ValueError("minutes must be above 0")
         self.model, self.kind, self.tokenizer, self.settings = model, kind, tokenizer, settings
         self.weights = self.trainable_weights()
-        self.optimizer = torch.optim.AdamW(self.weights, lr=settings.lr, betas=(0.9, 0.95), weight_decay=0.0)
+        self.optimizer = AdamW(self.weights, lr=settings.lr, betas=(0.9, 0.95), weight_decay=0.0)
 
     def trainable_weights(self):
         """Every weight (train_layers 0), or only the top `train_layers` layers and the final norm. With
@@ -162,15 +163,14 @@ class Trainer:
         return F.cross_entropy(self.model.lm_head(hidden[scored]), labels[scored]), extra
 
     def train_step(self, ids, labels, real, lr):
-        """One step of the usual PyTorch training loop: clear the old gradients, compute the loss, run the
-        backward pass, clip the gradients, move the weights. Returns the answer loss, for the run log."""
+        """One step of the usual training loop: clear the old gradients, compute the loss, run the backward pass,
+        clip the gradients, move the weights. Returns the answer loss, for the run log."""
         self.model.train()  # training mode: a loaded model starts in test mode, where MoE gives no balance loss
-        for group in self.optimizer.param_groups:
-            group["lr"] = lr
-        self.optimizer.zero_grad(set_to_none=True)  # before the step, so no old gradient can sneak in
+        self.optimizer.lr = lr
+        self.optimizer.zero_grad()  # before the step, so no old gradient can sneak in
         answer, extra = self.losses(ids, labels, real)
         (answer + self.settings.balance_weight * extra).backward()
-        torch.nn.utils.clip_grad_norm_(self.weights, 1.0)
+        clip_grad_norm(self.weights, 1.0)
         self.optimizer.step()
         return answer.item()
 

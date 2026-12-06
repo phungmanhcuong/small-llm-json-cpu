@@ -4,11 +4,11 @@ import shutil
 from pathlib import Path
 
 import pytest
-import torch
 
+from smalljson.architectures import LanguageModel, ModelConfig
 from smalljson.data import DatasetBuilder, JsonlFile
+from smalljson.engine import manual_seed
 from smalljson.evaluation import Evaluator, StrictScorer
-from smalljson.model import LanguageModel, ModelConfig
 from smalljson.tokenizer import ByteLevelBPETokenizer
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,7 +49,7 @@ def test_saved_answers_give_the_published_scores_again(tmp_path):
 
 
 def test_the_evaluator_answers_scores_and_saves(tmp_path):
-    torch.manual_seed(0)
+    manual_seed(0)
     model = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=2,
                                       num_attention_heads=4, num_key_value_heads=2, head_dim=8)).eval()
     tokenizer = ByteLevelBPETokenizer.from_file(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json")
@@ -71,7 +71,7 @@ def test_scoring_refuses_missing_outputs():
 
 def test_a_short_trial_run_keeps_its_own_file(tmp_path):
     """Gemini review, round 2: --limit wrote predictions_<test>.jsonl, the name of the full test's answers."""
-    torch.manual_seed(0)
+    manual_seed(0)
     model = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=1,
                                       num_attention_heads=4, num_key_value_heads=2, head_dim=8)).eval()
     tokenizer = ByteLevelBPETokenizer.from_file(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json")

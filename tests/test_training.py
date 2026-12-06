@@ -1,23 +1,30 @@
-"""Training details, checked on a small random model with the real tokenizer (no download needed)."""
+"""Training details, checked on a small random model with the real tokenizer (no download needed), and against
+the numbers PyTorch gave before the engine replaced it."""
+import json
 import random
 from pathlib import Path
 
+import numpy as np
 import pytest
-import torch
 
+from smalljson.architectures import Dense, ExpertFeedForward, LanguageModel, Looped, MixtureOfExperts, ModelConfig
+from smalljson.architectures.common import FeedForward
+from smalljson.checkpoint import Checkpoint
 from smalljson.data import DatasetBuilder
-from smalljson.kinds import Dense, ExpertFeedForward, Looped, MixtureOfExperts
-from smalljson.model import FeedForward, LanguageModel, ModelConfig
+from smalljson.engine import Tensor, manual_seed, no_grad
 from smalljson.prompt import PromptFormat
 from smalljson.tokenizer import ByteLevelBPETokenizer
 from smalljson.training import NOT_SCORED, Batcher, StepSchedule, TimeSchedule, Trainer, TrainingSettings
+from smalljson.weights import SafetensorsFile
 
-TOKENIZER = ByteLevelBPETokenizer.from_file(Path(__file__).resolve().parent / "fixtures" / "smollm2_tokenizer.json")
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+TOKENIZER = ByteLevelBPETokenizer.from_file(FIXTURES / "smollm2_tokenizer.json")
 EXAMPLES = DatasetBuilder(1).make_files(train=24, train_only=True)["train"]
+REFERENCE = FIXTURES / "torch_reference"
 
 
 def small_model(kind=None):
-    torch.manual_seed(0)
+    manual_seed(0)
     model = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=4,
                                       num_attention_heads=4, num_key_value_heads=2, head_dim=8))
     if kind:
@@ -27,6 +34,19 @@ def small_model(kind=None):
 
 def a_batch(size=3):
     return Batcher(EXAMPLES, TOKENIZER, size, random.Random(0)).encode(EXAMPLES[:size])
+
+
+def count_expert_rows(part, rows):
+    """Makes every expert of `part` add the number of token rows it gets to `rows`."""
+    for expert in part.experts:
+        expert.forward = noting_rows(expert.forward, rows)
+
+
+def noting_rows(forward, rows):
+    def forward_and_note(x):
+        rows.append(x.shape[0])
+        return forward(x)
+    return forward_and_note
 
 
 def test_labels_score_only_the_answer():
@@ -44,45 +64,47 @@ def test_padding_after_the_text_changes_nothing():
     """Why training needs no padding mask: padding comes after the text, and a token never sees later tokens."""
     model = small_model()
     ids, _, real = a_batch()
-    with torch.no_grad():
-        together = model.hidden_states(ids)
+    with no_grad():
+        together = model.hidden_states(ids).data
         for row in range(ids.shape[0]):
             length = int(real[row].sum())
-            alone = model.hidden_states(ids[row:row + 1, :length])
-            assert torch.allclose(together[row, :length], alone[0], atol=1e-5)
+            alone = model.hidden_states(ids[row:row + 1, :length]).data
+            assert np.allclose(together[row, :length], alone[0], atol=1e-5)
 
 
 def test_answer_loss_is_cross_entropy_on_the_answer_tokens():
     model = small_model()
     ids, labels, real = a_batch()
     trainer = Trainer(model, Dense(), TOKENIZER, TrainingSettings())
-    with torch.no_grad():
-        logits = model(ids)[:, :-1]
-        expected = torch.nn.functional.cross_entropy(logits.reshape(-1, logits.shape[-1]), labels[:, 1:].reshape(-1),
-                                                     ignore_index=NOT_SCORED)
+    with no_grad():
+        logits = model(ids).data[:, :-1].astype(np.float64)
+        targets = labels[:, 1:]
+        log_p = logits - logits.max(-1, keepdims=True)
+        log_p -= np.log(np.exp(log_p).sum(-1, keepdims=True))
+        scored = targets != NOT_SCORED
+        expected = -log_p[scored, targets[scored]].mean()  # minus the log-probability of each answer token
         answer, extra = trainer.losses(ids, labels, real)
-        assert torch.allclose(answer, expected, atol=1e-5) and extra == 0  # the dense kind has no extra loss
+    assert np.isclose(answer.item(), expected, atol=1e-5) and extra.item() == 0  # the dense kind has no extra loss
 
 
 def test_moe_skips_padding_and_balances_on_real_tokens_only():
     model = small_model(MixtureOfExperts())
     part = next(m for m in model.modules() if isinstance(m, ExpertFeedForward))
-    real = torch.ones(2, 10, dtype=torch.bool)
+    real = np.ones((2, 10), dtype=bool)
     real[1, 6:] = False  # the second row is shorter: 4 padding positions
     rows = []
-    for expert in part.experts:
-        expert.register_forward_hook(lambda module, args, out: rows.append(args[0].shape[0]))
-    x = torch.randn(2, 10, 32)
-    full = part(x)
+    count_expert_rows(part, rows)
+    x = Tensor(np.random.default_rng(0).standard_normal((2, 10, 32)).astype(np.float32))
+    full = part(x).data
     rows.clear()
     part.real = real.reshape(-1)
-    masked = part(x)
-    assert torch.allclose(masked[real], full[real], atol=1e-6)  # real tokens get the same answer
+    masked = part(x).data
+    assert np.allclose(masked[real], full[real], atol=1e-6)  # real tokens get the same answer
     assert sum(rows) == part.topk * int(real.sum())  # the experts ran on real tokens only
-    with_mask = part.balance_loss
+    with_mask = part.balance_loss.item()
     part.real = None
-    part(x[real].reshape(1, -1, 32))
-    assert torch.isclose(with_mask, part.balance_loss)  # the balance loss counts the real tokens alone
+    part(Tensor(x.data[real].reshape(1, -1, 32)))
+    assert np.isclose(with_mask, part.balance_loss.item())  # the balance loss counts the real tokens alone
 
 
 def test_learning_rate_schedule():
@@ -105,13 +127,57 @@ def test_time_schedule_falls_with_the_clock():
 @pytest.mark.parametrize("kind", [Dense(), Looped(), MixtureOfExperts()], ids=lambda k: k.name)
 def test_a_short_run_learns(kind):
     model = small_model(kind)
-    assert kind.name == "dense" or sum(1 for _ in model.parameters()) > sum(1 for _ in small_model().parameters())
+    assert kind.name == "dense" or len(model.parameters()) > len(small_model().parameters())
     trainer = Trainer(model, kind, TOKENIZER, TrainingSettings(steps=8, batch=4, lr=3e-3, warmup=1))
     run = trainer.train(EXAMPLES)
     losses = [row["loss"] for row in run["log"]]
     assert run["steps_done"] == 8 and run["examples_seen"] == 32 and run["arch"]["arch"] == kind.name
     assert losses[-1] < losses[0]
     assert not model.training  # back in test mode after training
+
+
+@pytest.mark.parametrize("kind", [Dense(), Looped(), MixtureOfExperts()], ids=lambda k: k.name)
+def test_training_gives_what_pytorch_gave(kind):
+    """Before the engine replaced PyTorch, PyTorch recorded what it computed for the tiny model on one batch
+    (tests/fixtures/torch_reference/, from the same start weights). The engine must give the same:
+
+    - the losses to about 6 digits;
+    - every gradient, as 32-bit numbers like the weights, to within 2e-4 of its table's largest number. Why not
+      closer? Both are rounded 32-bit results. Compared with the same gradients worked out in 64-bit numbers
+      (on a Mac), ours were off by up to 3.7e-5 and PyTorch's by up to 5.5e-5, both on the MoE router. So the
+      two can differ by about the sum of those (measured: 7.9e-5);
+    - the weights after two training steps (clipping, then AdamW): at least 99% within 1e-4, and none off by more
+      than one step (0.01). Why not all? AdamW makes every step about the same size, so where a gradient is nearly
+      0, or nearly cancels the last step, a rounding difference decides the direction. Measured: the same code
+      differs from itself that much when its start weights are nudged by one part in ten million."""
+    reference = json.loads((REFERENCE / "reference.json").read_text(encoding="utf-8"))
+    recorded = reference["kinds"][kind.name]
+    batch = [np.array(reference["batch"][key]) for key in ("ids", "labels", "real")]
+    batch[2] = batch[2].astype(bool)
+    model, _ = Checkpoint(FIXTURES / "tiny_llama").load()
+    kind.apply(model)
+    if kind.name != "dense":  # the gates (0.5) and the routers' random start weights that PyTorch used
+        model.load_state_dict(SafetensorsFile(REFERENCE / f"{kind.name}_start.safetensors").read())
+    settings = TrainingSettings(lr=reference["learning_rate"], warmup=1, balance_weight=reference["balance_weight"])
+    trainer = Trainer(model, kind, None, settings)
+    model.train()
+    answer, extra = trainer.losses(*batch)
+    (answer + settings.balance_weight * extra).backward()
+    assert np.isclose(answer.item(), recorded["answer_loss"], rtol=1e-5)
+    assert np.isclose(extra.item(), recorded["balance_loss"], rtol=1e-5, atol=1e-7)
+    expected = SafetensorsFile(REFERENCE / f"{kind.name}_grads.safetensors").read()
+    grads = {name: weight.grad for name, weight in model.named_parameters()}
+    assert set(grads) == set(expected)
+    for name, grad in grads.items():
+        assert grad.dtype == np.float32, name
+        assert np.abs(grad - expected[name]).max() <= 2e-4 * np.abs(expected[name]).max() + 1e-9, name
+    for weight in model.parameters():
+        weight.grad = None
+    losses = [trainer.train_step(*batch, lr=settings.lr) for _ in range(2)]
+    assert np.allclose(losses, recorded["step_losses"], rtol=1e-3)
+    after = SafetensorsFile(REFERENCE / f"{kind.name}_after_2_steps.safetensors").read()
+    gaps = np.concatenate([np.abs(model.state_dict()[name] - values).ravel() for name, values in after.items()])
+    assert (gaps <= 1e-4).mean() >= 0.99 and gaps.max() <= 0.01
 
 
 def test_the_time_limit_stops_training():
@@ -156,16 +222,17 @@ def test_the_moe_padding_mask_is_cleared_even_after_an_error(monkeypatch):
 def test_the_balance_loss_is_computed_only_while_training():
     model = small_model(MixtureOfExperts()).eval()
     ids, _, real = a_batch()
-    assert MixtureOfExperts().training_pass(model, ids, real)[1] == 0
+    assert MixtureOfExperts().training_pass(model, ids, real)[1].item() == 0
 
 
 def test_a_top_1_router_learns_from_the_answers():
     """Gemini review, round 2: with one expert per token, top / top.sum() is always 1, so the router got no
-    gradient from the answers: about 6e-7 here, against about 20 now."""
-    torch.manual_seed(0)
+    gradient from the answers: about 6e-7 then, against about 20 with top / top.detach()."""
+    manual_seed(0)
     part = ExpertFeedForward(FeedForward(16, 32), experts=4, topk=1)
-    part(torch.randn(20, 16, generator=torch.Generator().manual_seed(1))).pow(2).sum().backward()
-    assert part.router.weight.grad.norm() > 1e-3
+    out = part(Tensor(np.random.default_rng(1).standard_normal((20, 16)).astype(np.float32)))
+    (out * out).sum().backward()
+    assert np.linalg.norm(part.router.weight.grad) > 1e-3
 
 
 def test_train_layers_counts_from_the_top_and_zero_trains_everything():
@@ -174,7 +241,7 @@ def test_train_layers_counts_from_the_top_and_zero_trains_everything():
     Trainer(model, Dense(), TOKENIZER, TrainingSettings(train_layers=4))
     assert not model.model.embed_tokens.weight.requires_grad and model.model.layers[0].mlp.up_proj.weight.requires_grad
     trainer = Trainer(model, Dense(), TOKENIZER, TrainingSettings(train_layers=0))
-    assert len(trainer.weights) == len(list(model.parameters()))
+    assert len(trainer.weights) == len(model.parameters())
 
 
 def test_impossible_kind_settings_are_refused():
@@ -211,7 +278,7 @@ def test_the_balance_loss_is_counted_once():
     model = small_model(MixtureOfExperts()).train()
     ids, _, real = a_batch()
     _, extra = MixtureOfExperts().training_pass(model, ids, real)
-    assert extra > 0 and all(part.balance_loss is None for part in MixtureOfExperts.expert_parts(model))
+    assert extra.item() > 0 and all(part.balance_loss is None for part in MixtureOfExperts.expert_parts(model))
 
 
 def test_old_gradients_do_not_change_the_first_step():
@@ -220,10 +287,10 @@ def test_old_gradients_do_not_change_the_first_step():
         model = small_model()
         if stale:
             for weight in model.parameters():
-                weight.grad = torch.full_like(weight, 100.0)
+                weight.grad = np.full_like(weight.data, 100.0)
         Trainer(model, Dense(), TOKENIZER, TrainingSettings(steps=1, batch=4)).train(EXAMPLES)
-        return model.model.layers[0].mlp.up_proj.weight.detach().clone()
-    assert torch.equal(first_step(stale=False), first_step(stale=True))
+        return model.model.layers[0].mlp.up_proj.weight.data.copy()
+    assert np.array_equal(first_step(stale=False), first_step(stale=True))
 
 
 def test_a_speed_test_is_recorded_as_one_and_settings_are_checked():

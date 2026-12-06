@@ -11,15 +11,21 @@ NOT_A_NUMBER = 0x7FC0  # the bfloat16 PyTorch writes for any NaN ("not a number"
 
 def from_bfloat16(bits):
     """32-bit floats from bfloat16 bits (a NumPy array of uint16). Exact: no number changes."""
-    return (np.asarray(bits, dtype=np.uint16).astype(np.uint32) << 16).view(np.float32)
+    wide = np.asarray(bits, dtype=np.uint16).astype(np.uint32)
+    return np.asarray(wide << np.uint32(16)).view(np.float32)
 
 
 def to_bfloat16(numbers):
     """bfloat16 bits (uint16) for 32-bit floats, rounded to the nearest, and on a tie to the one whose last bit
     is 0 ("round half to even"), as PyTorch does. Rounding happens by adding 0x7FFF (plus 1 if the bit that stays
-    last is 1) before cutting off the last 16 bits."""
-    numbers = np.ascontiguousarray(numbers, dtype=np.float32)
+    last is 1) before cutting off the last 16 bits.
+
+    The constants are NumPy uint64 numbers, not plain Python ones: NumPy 1 turns a single uint64 number plus a
+    Python number into a float, and then the bit shifts fail."""
+    numbers = np.asarray(numbers, dtype=np.float32, order="C")  # one block of memory; a single number stays one
     bits = numbers.view(np.uint32).astype(np.uint64)  # 64 bits, so that adding cannot overflow
-    rounded = ((bits + 0x7FFF + ((bits >> 16) & 1)) >> 16).astype(np.uint16)
+    sixteen, one, rounding = np.uint64(16), np.uint64(1), np.uint64(0x7FFF)
+    last_kept = (bits >> sixteen) & one  # the last bit that stays
+    rounded = np.asarray((bits + rounding + last_kept) >> sixteen, dtype=np.uint16)  # an array, even of 1 number
     rounded[np.isnan(numbers)] = NOT_A_NUMBER
     return rounded

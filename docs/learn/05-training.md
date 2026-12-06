@@ -2,7 +2,8 @@
 
 **You will learn:** what happens in one training step, what the loss measures, how the learning rate changes
 during a run, and how training stays under a time limit.
-**Code:** [`smalljson/training.py`](../../smalljson/training.py)
+**Code:** [`smalljson/training.py`](../../smalljson/training.py), and [`smalljson/engine/`](../../smalljson/engine/)
+for the gradients and AdamW
 
 ## One training step
 
@@ -24,7 +25,7 @@ token, but only the predictions inside the answer count. So the model learns to 
 messages.
 
 The labels sit under the tokens. Under each answer token, the label is that token's own number. Under the
-prompt and the padding, it is -100 (`NOT_SCORED`), the number PyTorch's loss function knows as "ignore this".
+prompt and the padding, it is -100 (`NOT_SCORED`): no token has that number, and the loss skips those places.
 Then each position is trained to predict the label one place to its right, because a position predicts the
 next token: the last token of the prompt predicts the first token of the answer. Here is where the prompt
 ends and the answer starts, in the example of "Try it" below:
@@ -62,24 +63,68 @@ One step, with small numbers. The model gives 3 possible tokens a score each, an
 
 ```python
 >>> import math
->>> import torch
->>> scores = torch.tensor([2.0, 1.0, 0.1], requires_grad=True)   # the model's scores for tokens 0, 1 and 2
->>> [round(p, 2) for p in torch.softmax(scores, dim=0).tolist()]   # softmax turns them into probabilities
+>>> import numpy as np
+>>> from smalljson.engine import Tensor, functions as F
+>>> scores = Tensor([2.0, 1.0, 0.1], requires_grad=True)   # the model's scores for tokens 0, 1 and 2
+>>> [round(p, 2) for p in F.softmax(scores).data.tolist()]   # softmax turns them into probabilities
 [0.66, 0.24, 0.1]
->>> loss = torch.nn.functional.cross_entropy(scores[None], torch.tensor([0]))   # the right token is token 0
->>> round(loss.item(), 2), round(-math.log(torch.softmax(scores, dim=0)[0].item()), 2)   # = minus ln of 0.66
+>>> loss = F.cross_entropy(scores.reshape(1, 3), np.array([0]))   # 1 position; the right token is token 0
+>>> round(loss.item(), 2), round(-math.log(F.softmax(scores).data[0]), 2)   # = minus ln of 0.66
 (0.42, 0.42)
 >>> loss.backward()   # the gradient: how the loss changes when each score changes
 >>> [round(g, 2) for g in scores.grad.tolist()]   # right token: its probability minus 1; the others: theirs
 [-0.34, 0.24, 0.1]
->>> with torch.no_grad():
-...     scores -= 1.0 * scores.grad   # one step against the gradient, with a learning rate of 1.0
->>> [round(s, 2) for s in scores.tolist()], round(torch.nn.functional.cross_entropy(scores[None], torch.tensor([0])).item(), 2)
+>>> scores.data -= 1.0 * scores.grad   # one step against the gradient, with a learning rate of 1.0
+>>> [round(s, 2) for s in scores.data.tolist()], round(F.cross_entropy(scores.reshape(1, 3), np.array([0])).item(), 2)
 ([2.34, 0.76, 0.0], 0.26)
 ```
 
 The right token's score went up, the others went down, and the loss fell from 0.42 to 0.26. Training does
 the same for all 135 million weights at once, with a much smaller learning rate.
+
+## How the gradients are worked out
+
+`loss.backward()` above found the gradient of each score. Libraries such as PyTorch do this for you; in this
+project, [`smalljson/engine/`](../../smalljson/engine/) does it, in two parts:
+
+1. Every operation (add, multiply, matrix multiply, softmax, ...) makes a new `Tensor` that remembers its inputs
+   and a small function, `pass_back`. Given the gradient of the new tensor, `pass_back` returns the gradient of
+   each input. That is the chain rule from calculus, written out once for each operation.
+2. `backward()` starts at the loss and visits every tensor that led to it, in reverse order, back to the
+   weights. A tensor used twice gets the sum of both gradients.
+
+A small case: y = a × b + a, with a = 3 and b = 4. If a grows by a tiny amount, y grows by b + 1 = 5 times that
+amount (once through a × b, once through + a). If b grows, y grows by a = 3 times that amount:
+
+```python
+>>> a, b = Tensor(3.0, requires_grad=True), Tensor(4.0, requires_grad=True)
+>>> y = a * b + a
+>>> y.backward()
+>>> a.grad.item(), b.grad.item()
+(5.0, 3.0)
+```
+
+How do we know each `pass_back` formula is right? By measuring. Nudge one input a tiny bit up and down, and see
+how much the loss changes per unit of nudge. That must equal the gradient. Here for the 3 scores of the
+example above:
+
+```python
+>>> start, nudge = np.array([2.0, 1.0, 0.1]), 1e-6   # 64-bit numbers, for a precise check
+>>> def loss_at(values):
+...     return F.cross_entropy(Tensor(values.reshape(1, 3)), np.array([0])).item()
+>>> measured = []
+>>> for i in range(3):   # nudge score i up and down: how much does the loss change per unit?
+...     up, down = start.copy(), start.copy()
+...     up[i] += nudge
+...     down[i] -= nudge
+...     measured.append(round((loss_at(up) - loss_at(down)) / (2 * nudge), 2))
+>>> measured   # the same as the gradient that backward() worked out
+[-0.34, 0.24, 0.1]
+```
+
+The tests run this check on every operation of the engine ([`tests/test_engine.py`](../../tests/test_engine.py)),
+and they compare whole training steps with the numbers PyTorch gave for the same model
+([`tests/fixtures/torch_reference/`](../../tests/fixtures/torch_reference/)).
 
 The dense model in comparison 2 started at a loss of 1.9316<!--dense_c2/loss@1--> and ended at
 0.0001<!--dense_c2/loss@139-->.
@@ -206,11 +251,10 @@ The learning rate of a 60-step run, as a share of the peak:
 Train a tiny random model for a few steps and watch its loss fall:
 
 ```python
->>> import torch
->>> from smalljson.kinds import Dense
->>> from smalljson.model import LanguageModel, ModelConfig
+>>> from smalljson.architectures import Dense, LanguageModel, ModelConfig
+>>> from smalljson.engine import manual_seed
 >>> from smalljson.training import Trainer, TrainingSettings
->>> _ = torch.manual_seed(0)
+>>> manual_seed(0)   # the same random starting weights every time
 >>> model = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=2,
 ...                                   num_attention_heads=4, num_key_value_heads=2, head_dim=8))
 >>> examples = DatasetBuilder(1).make_files(train=24, train_only=True)["train"]

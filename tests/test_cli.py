@@ -5,12 +5,11 @@ import sys
 from pathlib import Path
 
 import pytest
-import torch
 
+from smalljson.architectures import Dense, LanguageModel, ModelConfig
 from smalljson.checkpoint import Checkpoint
 from smalljson.data import DatasetBuilder, JsonlFile
-from smalljson.kinds import Dense
-from smalljson.model import LanguageModel, ModelConfig
+from smalljson.engine import manual_seed
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKENIZER = ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json"
@@ -24,7 +23,7 @@ def run(*args):
 def lab(tmp_path_factory):
     """A tiny dense model folder and a little data, shared by the tests below."""
     folder = tmp_path_factory.mktemp("lab")
-    torch.manual_seed(0)
+    manual_seed(0)
     model = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=2,
                                       num_attention_heads=4, num_key_value_heads=2, head_dim=8))
     Checkpoint(folder / "base").save(model, Dense(), TOKENIZER)

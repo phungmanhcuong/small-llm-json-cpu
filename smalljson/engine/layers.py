@@ -111,12 +111,16 @@ class ModuleList(Module):
 
 class Linear(Module):
     """A weight table from `inputs` numbers to `outputs` numbers: each output is a weighted sum of all the inputs.
-    It starts with random weights between -1/sqrt(inputs) and 1/sqrt(inputs), as in PyTorch. (Llama's tables have
-    no extra "bias" numbers, so this one has none either.)"""
+    It starts with random weights between -1/sqrt(inputs) and 1/sqrt(inputs), as in PyTorch, unless it is given
+    a weight table to share (the tied output layer shares the embedding table). (Llama's tables have no extra
+    "bias" numbers, so this one has none either.)"""
 
-    def __init__(self, inputs, outputs):
-        bound = 1.0 / np.sqrt(inputs)
-        self.weight = Parameter(uniform((outputs, inputs), -bound, bound))
+    def __init__(self, inputs, outputs, shared_weight=None):
+        if shared_weight is not None:
+            self.weight = shared_weight
+        else:
+            bound = 1.0 / np.sqrt(inputs)
+            self.weight = Parameter(uniform((outputs, inputs), -bound, bound))
 
     def forward(self, x):
         return F.linear(x, self.weight)

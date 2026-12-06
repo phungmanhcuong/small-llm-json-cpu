@@ -2,8 +2,10 @@
 
 **You will learn:** what happens between "token numbers in" and "a score for every next token out":
 embeddings, attention, the feed-forward part, and where the 135 million weights are.
-**Code:** [`smalljson/model.py`](../../smalljson/model.py). It defines the small parts first (RMSNorm, rotary
-positions, attention, the feed-forward part) and the whole model, `LanguageModel`, last.
+**Code:** [`smalljson/architectures/common/`](../../smalljson/architectures/common/): `blocks.py` holds the parts
+of one layer (RMSNorm, rotary positions, attention, the feed-forward part), `backbone.py` the stack of layers,
+and `language_model.py` the whole model, `LanguageModel`. The math of each part is in
+[`smalljson/engine/functions.py`](../../smalljson/engine/functions.py).
 
 ## The big picture
 
@@ -50,17 +52,19 @@ flowchart TB
   dimmer on the second: a number near 0 turns its partner almost off. A third table narrows the result back
   to 576. This is the "SwiGLU" design, and it is why the weight table below counts three tables of 576 × 1,536.
 
-SiLU on a few numbers:
+SiLU on a few numbers. A `Tensor` holds a table of numbers (a NumPy array); [lesson 5](05-training.md) shows
+what else it keeps.
 
 ```python
->>> import torch
->>> torch.nn.functional.silu(torch.tensor([-3.0, -1.0, 0.0, 1.0, 3.0])).round(decimals=2)
-tensor([-0.1400, -0.2700,  0.0000,  0.7300,  2.8600])
+>>> from smalljson.engine import Tensor, functions as F
+>>> F.silu(Tensor([-3.0, -1.0, 0.0, 1.0, 3.0]))
+Tensor([-0.1423 -0.2689  0.      0.7311  2.8577])
 ```
 
 ## Attention, step by step
 
-For every token, attention makes three lists of numbers from its hidden state:
+For every token, attention makes three lists of numbers from its hidden state, each with its own weight table
+(`q_proj`, `k_proj` and `v_proj`; what a weight table does is shown further down):
 
 - a **query**: what this token is looking for,
 - a **key**: what this token offers,
@@ -105,27 +109,28 @@ The "only looks back" rule as a table, for the 4 tokens of "Please pick up boxes
 
 Three tokens, each with a key and a value of just 2 numbers. Token 3 compares its query with every key (a "dot
 product": multiply the numbers pair by pair and add them up). Softmax turns the scores into weights that add up
-to 1, and the output is the weighted mix of the values. In PyTorch, `@` is matrix multiplication; here it does
-one dot product per row, all at once. `keys @ query` matches the query with every key, and `weights @ values`
-mixes the values by the weights.
+to 1, and the output is the weighted mix of the values. The example uses NumPy (`np.array` makes a table of
+numbers). `@` is matrix multiplication, which does two simple things here: `keys @ query` takes the dot product
+of each row of `keys` with the query (3 dot products, one per token), and `weights @ values` adds up the rows of
+`values`, each multiplied by its weight.
 
 ```python
->>> import torch
->>> keys = torch.tensor([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])     # what tokens 1, 2 and 3 offer
->>> values = torch.tensor([[10.0, 0.0], [0.0, 10.0], [5.0, 5.0]])  # what they pass on
->>> query = torch.tensor([2.0, 0.0])                               # what token 3 looks for
+>>> import numpy as np
+>>> keys = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])     # what tokens 1, 2 and 3 offer
+>>> values = np.array([[10.0, 0.0], [0.0, 10.0], [5.0, 5.0]])  # what they pass on
+>>> query = np.array([2.0, 0.0])                               # what token 3 looks for
 >>> scores = keys @ query
 >>> scores
-tensor([2., 0., 2.])
->>> weights = torch.softmax(scores, dim=0)
->>> weights.round(decimals=2)
-tensor([0.4700, 0.0600, 0.4700])
->>> torch.exp(scores)   # how softmax works: e (about 2.718) to the power of each score ...
-tensor([7.3891, 1.0000, 7.3891])
->>> (torch.exp(scores) / torch.exp(scores).sum()).round(decimals=2)   # ... divided by their total, 15.78
-tensor([0.4700, 0.0600, 0.4700])
->>> (weights @ values).round(decimals=1)
-tensor([7., 3.])
+array([2., 0., 2.])
+>>> np.exp(scores)   # how softmax works: e (about 2.718) to the power of each score ...
+array([7.3890561, 1.       , 7.3890561])
+>>> weights = np.exp(scores) / np.exp(scores).sum()   # ... divided by their total, 15.78
+>>> weights.round(2)
+array([0.47, 0.06, 0.47])
+>>> F.softmax(Tensor(scores))   # the model's own softmax gives the same weights
+Tensor([0.4683 0.0634 0.4683])
+>>> (weights @ values).round(1)
+array([7., 3.])
 ```
 
 Token 1 and token 3 match the query best, so they give most of the output. Token 2 still gets 0.06, not 0:
@@ -161,22 +166,22 @@ tokens apart, and the slow pairs keep track of longer distances.
 
 ## What a weight table does
 
-Most of the model's weights sit in tables like `nn.Linear` in PyTorch. A table with 3 inputs and 2 outputs
-holds 3 × 2 weights; each output is a weighted sum of all the inputs:
+Most of the model's weights sit in weight tables: `Linear` in the code
+([`engine/layers.py`](../../smalljson/engine/layers.py)). A table with 3 inputs and 2 outputs holds 3 × 2
+weights; each output is a weighted sum of all the inputs:
 
 ```python
->>> from torch import nn
->>> table = nn.Linear(3, 2, bias=False)
->>> with torch.no_grad():
-...     _ = table.weight.copy_(torch.tensor([[1.0, 0.0, 2.0], [0.5, 0.5, 0.0]]))
->>> table(torch.tensor([1.0, 2.0, 3.0])).tolist()   # 1x1 + 0x2 + 2x3 = 7, and 0.5x1 + 0.5x2 + 0x3 = 1.5
-[7.0, 1.5]
+>>> from smalljson.engine import Linear
+>>> table = Linear(3, 2)
+>>> table.weight.data[...] = [[1.0, 0.0, 2.0], [0.5, 0.5, 0.0]]   # set the 6 weights by hand
+>>> table(Tensor([[1.0, 2.0, 3.0]]))   # 1x1 + 0x2 + 2x3 = 7, and 0.5x1 + 0.5x2 + 0x3 = 1.5
+Tensor([[7.  1.5]])
 ```
 
-Three things in that code. `nn.Linear(3, 2)` keeps its weights as 2 rows of 3: one row per output.
-`torch.no_grad()` tells PyTorch that we are setting weights by hand, not training, so it need not get ready
-to compute gradients. And `copy_` writes into the table that is already there: in PyTorch, a name that ends
-in `_` changes its tensor in place. (`_ =` only hides the value that `copy_` returns.)
+Three things in that code. `Linear(3, 2)` keeps its weights as 2 rows of 3: one row per output.
+`table.weight.data` is the NumPy array that holds them, and `[...] =` writes new numbers into that array.
+And the input is one row of 3 numbers (`[[...]]`): the model sends many tokens through a table at once, one
+row per token.
 
 So a table from 576 numbers to 1,536 numbers holds 576 × 1,536 weights, and the model learns all of them.
 
@@ -200,10 +205,10 @@ called logits: they can be negative or bigger than 1. Only softmax turns them in
 
 ## The shapes of the numbers
 
-PyTorch keeps numbers in tables called tensors. Their shapes, for one message of 7 tokens. The first number,
+The model keeps its numbers in NumPy arrays (inside `Tensor`s). Their shapes, for one message of 7 tokens. The first number,
 1, is the batch size: how many messages go through together. For the heads, each token's 576 numbers are cut
 into 9 pieces of 64, and then the order changes from (tokens, heads) to (heads, tokens). So each head gets its
-own table of 7 × 64, and PyTorch runs all 9 heads at once.
+own table of 7 × 64, and NumPy runs all 9 heads at once.
 
 | Step | Shape | Meaning |
 |---|---|---|
@@ -216,7 +221,7 @@ own table of 7 × 64, and PyTorch runs all 9 heads at once.
 | scores | (1, 7, 49152) | a score for every possible token, at every position |
 
 The keys and values have only 3 heads. Before the queries are compared with them, each key/value head is
-copied 3 times (`repeat_interleave` in `Attention`). So query heads 1 to 3 use key/value head 1, heads 4 to 6
+copied 3 times (`np.repeat` in the engine's `attention`). So query heads 1 to 3 use key/value head 1, heads 4 to 6
 use head 2, and heads 7 to 9 use head 3. The 9 outputs, of 64 numbers each, are then put side by side
 (576 numbers) and go through one more table, `o_proj`:
 
@@ -268,37 +273,36 @@ the scores that Hugging Face's own code gives for it.
 end token. `pad_id` is the filler for prompts of different lengths, which this single prompt does not need.
 
 ```python
->>> import torch
 >>> from smalljson.checkpoint import Checkpoint, count_weights
 >>> model, kind = Checkpoint("tests/fixtures/tiny_llama").load()
 >>> model.config.num_hidden_layers, model.config.hidden_size
 (4, 32)
 >>> count_weights(model)
 40224
->>> scores = model(torch.tensor([[5, 17, 42]]))
+>>> scores = model(np.array([[5, 17, 42]]))
 >>> scores.shape   # 1 text, 3 positions, a score for each of the 96 tokens
-torch.Size([1, 3, 96])
->>> next_token = scores[0, -1].argmax().item()   # the last position's highest score
+(1, 3, 96)
+>>> next_token = scores.data[0, -1].argmax().item()   # the last position's highest score
 >>> model.generate([[5, 17, 42]], end_id=-1, pad_id=0, max_new_tokens=1) == [[next_token]]
 True
->>> model.model.embed_tokens(torch.tensor([[5, 17, 42]])).shape   # 32 numbers per token in this tiny model
-torch.Size([1, 3, 32])
+>>> model.model.embed_tokens(np.array([[5, 17, 42]])).shape   # 32 numbers per token in this tiny model
+(1, 3, 32)
 >>> model.generate([[5, 17, 42, 9, 77, 3]], end_id=-1, pad_id=0, max_new_tokens=5)
 [[10, 45, 58, 45, 43]]
 ```
 
-What do the 3 positions of `scores` mean? Each token may only look back, so position 0 has seen `[5]` and
-guesses the token after 5, position 1 has seen `[5, 17]` and guesses the token after 17, and position 2 has
-seen `[5, 17, 42]` and guesses the next new token. Training uses every position ([lesson 5](05-training.md)).
-Writing only needs the last one, so `generate` takes the last position's numbers (`[:, -1]`) and works out
-scores only for that position. The check above shows it: the first token `generate` writes is the last
-position's best score. (Why prompts of different lengths are padded on the left when they are written in one
-batch: [lesson 6](06-testing.md).)
+`scores.data` is the NumPy array inside the result. What do its 3 positions mean? Each token may only look
+back, so position 0 has seen `[5]` and guesses the token after 5, position 1 has seen `[5, 17]` and guesses the
+token after 17, and position 2 has seen `[5, 17, 42]` and guesses the next new token. Training uses every
+position ([lesson 5](05-training.md)). Writing only needs the last one, so `generate` takes the last position's
+numbers (`[:, -1]`) and works out scores only for that position. The check above shows it: the first token
+`generate` writes is the last position's best score. (Why prompts of different lengths are padded on the left
+when they are written in one batch: [lesson 6](06-testing.md).)
 
 Check the weight table above with the real model's sizes:
 
 ```python
->>> from smalljson.model import ModelConfig
+>>> from smalljson.architectures import ModelConfig
 >>> c = ModelConfig()   # SmolLM2-135M's sizes are the defaults
 >>> attention = 2 * c.hidden_size * c.num_attention_heads * c.head_dim + 2 * c.hidden_size * c.num_key_value_heads * c.head_dim
 >>> feed_forward = 3 * c.hidden_size * c.intermediate_size

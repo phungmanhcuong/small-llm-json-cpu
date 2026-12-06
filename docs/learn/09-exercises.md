@@ -14,9 +14,10 @@ The commands assume you followed "Train it yourself" in the [README](../../READM
 2. **The checker.** Write three messages that the `MessageChecker` wrongly rejects, even though they say
    the right answer. Hint: other ways to write a time or a day. What would you add to
    `smalljson/gemini.py`, and what new test would prove your change?
-3. **A planted mistake.** In `smalljson/model.py`, find `RotaryEmbedding.rotate` and change
-   `x * cos + swapped * sin` to `x * cos - swapped * sin`. Guess which tests will fail, then run
-   `python3 -m pytest tests/test_model.py`. Undo the change afterwards.
+3. **A planted mistake.** In `smalljson/engine/functions.py`, find `rotary` and change
+   `x.data * cos + swapped(x.data) * sin` to `x.data * cos - swapped(x.data) * sin`. Guess which tests will
+   fail, then run `python3 -m pytest tests/test_model.py tests/test_engine.py`. Why does a gradient test fail
+   too, although the gradient formula was not touched? Undo the change afterwards.
 4. **Scores from saved answers.** Open `runs/r1/predictions_test_new.jsonl` and count by hand how many of
    the first 20 answers are fully right; times 5, that is a rough percentage. Then run
    `python3 evaluate.py --rescore runs/r1`, which scores all 200: how close was your sample?

@@ -15,10 +15,14 @@ import time
 from pathlib import Path
 
 import smalljson
+
+if __name__ == "__main__":  # first, before NumPy is imported: it reads the number of threads only then
+    smalljson.use_threads(smalljson.threads_option())
+
+from smalljson.architectures import KINDS, ModelKind
 from smalljson.checkpoint import Checkpoint, count_weights
 from smalljson.data import JsonlFile
 from smalljson.hub import BASE_MODEL, model_folder
-from smalljson.kinds import KINDS, ModelKind
 from smalljson.training import Trainer, TrainingSettings
 
 # The command-line option that holds each setting of a kind ("start" is --loop-start), for the run record.
@@ -66,7 +70,8 @@ def main():
                      help="steps: the rate falls to 10%% by the last planned step; time: it falls to 10%% at "
                           "--minutes, and training runs until then (--steps is only an upper bound)")
     cli.add_argument("--train-layers", type=int, default=0, help="train only the top N layers (0 = all)")
-    cli.add_argument("--threads", type=int, default=8)
+    cli.add_argument("--threads", type=int, default=8, help="CPU cores for the matrix math (set on the "
+                     "first lines, see smalljson.use_threads)")
     cli.add_argument("--seed", type=int, default=0)
     cli.add_argument("--speedtest", type=int, default=0, help="time this many steps, then stop; saves nothing")
     options = cli.parse_args()
@@ -79,7 +84,6 @@ def main():
     if options.steps is None:  # TrainingSettings decides: 60 steps for "steps", no limit for "time"
         options.steps = TrainingSettings(schedule=options.schedule).planned_steps()
 
-    smalljson.use_threads(options.threads)
     loaded = time.monotonic()
     base, model, kind = model_and_kind(options, cli)
     tokenizer = base.tokenizer()
@@ -88,7 +92,7 @@ def main():
         schedule=options.schedule, balance_weight=options.balance, train_layers=options.train_layers, seed=options.seed))
     trained = f"top {options.train_layers} layers; the embeddings stay frozen" if options.train_layers else "all"
     print(f"model {options.model} as {options.arch}: {count_weights(model):,} weights, training "
-          f"{sum(w.numel() for w in trainer.weights):,} ({trained}), "
+          f"{sum(w.data.size for w in trainer.weights):,} ({trained}), "
           f"{options.threads} threads; loaded in {time.monotonic() - loaded:.1f} s", flush=True)
 
     examples = JsonlFile(Path(options.data) / "train.jsonl").examples()

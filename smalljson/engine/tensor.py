@@ -42,8 +42,9 @@ def result(data, parents, pass_back):
 
 
 def as_tensor(value):
-    """A Tensor as it is; a NumPy array or a plain number wrapped in a Tensor that needs no gradient."""
-    return value if isinstance(value, Tensor) else Tensor(np.asarray(value, dtype=np.float32))
+    """A Tensor as it is; a NumPy array (which keeps its type) or a plain number (32-bit) wrapped in a Tensor that
+    needs no gradient."""
+    return value if isinstance(value, Tensor) else Tensor(value)
 
 
 def undo_broadcast(grad, shape):

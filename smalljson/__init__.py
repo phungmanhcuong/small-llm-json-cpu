@@ -9,29 +9,45 @@ The package is split by idea, one class per job. A short map:
     tokenizer.py    ByteLevelBPETokenizer    text <-> token numbers
     weights.py      SafetensorsFile          reading and writing weight files
     hub.py          ModelFiles               downloading the pretrained model
-    model.py        LanguageModel            the transformer itself
-    kinds.py        Dense, Looped, MixtureOfExperts
+    engine/         Tensor, Module, AdamW    numbers that remember how to pass gradients back, layers, and the
+                                             optimizer: the parts a library like PyTorch gives, written here
+    architectures/  LanguageModel            the transformer (in common/), and its three kinds, one folder
+                    Dense, Looped,           each: dense/, looped/ and moe/
+                    MixtureOfExperts
     checkpoint.py   Checkpoint               saving and loading a model of any kind
     prompt.py       PromptFormat             what the model reads and writes
     training.py     Trainer                  fine-tuning within a time limit
     evaluation.py   Evaluator, StrictScorer  testing a model
     results.py      ResultsTable             the README results table
 
-docs/code-tour.md draws how these fit together.
+docs/code-tour.md draws how these fit together. NumPy is the only library used.
 """
-
-import warnings
+import argparse
+import os
+import sys
 
 __version__ = "0.2.0"
 
-# PyTorch prints "Failed to initialize NumPy" when NumPy is not installed. This project never uses NumPy
-# (dependencies.txt lists PyTorch only), so that warning is only noise. The scripts import smalljson before
-# PyTorch loads, so this filter is in place in time.
-warnings.filterwarnings("ignore", message="Failed to initialize NumPy")
+# NumPy hands matrix multiplication to a math library. That library reads its number of threads once, when
+# NumPy is first imported, from one of these settings: OpenBLAS (in NumPy's Linux and Windows downloads), Apple's
+# Accelerate (in its macOS downloads), Intel's MKL, and OpenMP (used by some builds of the others).
+THREAD_SETTINGS = ("OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS")
 
 
 def use_threads(count):
-    """How many CPU cores PyTorch may use."""
-    import torch
+    """How many CPU cores NumPy's matrix math may use. It must run before NumPy is imported: after that, the
+    number no longer changes. So the scripts call it on their first lines."""
+    if count < 1:
+        raise ValueError("--threads must be at least 1")
+    if "numpy" in sys.modules:
+        raise RuntimeError("use_threads must run before NumPy is imported; after that the number no longer changes")
+    for setting in THREAD_SETTINGS:
+        os.environ[setting] = str(count)
 
-    torch.set_num_threads(count)
+
+def threads_option(arguments=None, default=8):
+    """The --threads number of the command line. The scripts need it before they read their other options,
+    because by then NumPy is imported."""
+    early = argparse.ArgumentParser(add_help=False)
+    early.add_argument("--threads", type=int, default=default)
+    return early.parse_known_args(arguments)[0].threads

@@ -2,7 +2,8 @@
 
 **You will learn:** three ways to build a model from the same layers (dense, looped, mixture of experts), and
 why changing a trained model's shape must keep its answers at the start.
-**Code:** [`smalljson/kinds.py`](../../smalljson/kinds.py); `train.py --arch` picks the kind.
+**Code:** [`smalljson/architectures/`](../../smalljson/architectures/): one folder per kind (`dense/`, `looped/`,
+`moe/`), and `common/` for the parts they share. `train.py --arch` picks the kind.
 
 All three start from the same pretrained model, SmolLM2-135M-Instruct, with its 30 layers
 ([lesson 4](04-the-model.md)).
@@ -46,21 +47,21 @@ gradient is not 0, and training can move it.
 - **Size and speed:** 134,515,023<!--loop_v2/weights--> weights, the dense model's plus 15 gates. But it
   runs 45 layer passes instead of 30, so each training step takes longer.
 - **The cache.** When the model writes an answer token by token, each pass keeps its own keys and values
-  (its own "slot" in the cache). A test checks that writing step by step gives the same scores as computing
-  everything at once.
+  (its own numbered entry in the cache). A test checks that writing step by step gives the same scores as
+  computing everything at once.
 
 ```mermaid
 flowchart LR
     subgraph first ["first run of every layer"]
-        S0["slot 0: layer 1"] --> S1["..."] --> S29["slot 29: layer 30"]
+        S0["entry 0: layer 1"] --> S1["..."] --> S29["entry 29: layer 30"]
     end
     subgraph again ["extra passes"]
-        S30["slot 30: layer 16 again"] --> S31["..."] --> S44["slot 44: layer 30 again"]
+        S30["entry 30: layer 16 again"] --> S31["..."] --> S44["entry 44: layer 30 again"]
     end
     S29 --> S30
 ```
 
-Why its own slot? If the second run of layer 16 used layer 16's slot, it would overwrite the keys and values
+Why its own entry? If the second run of layer 16 used layer 16's entry, it would overwrite the keys and values
 of the first run, and every later token would read the wrong ones.
 
 ### The first looped design, which failed
@@ -118,16 +119,17 @@ The router gives each of the 4 experts a score. Softmax turns the scores into sh
 two biggest shares are kept, and they are scaled to add up to 1 again:
 
 ```python
->>> import torch
->>> scores = torch.tensor([2.0, 1.0, 0.5, 3.0])   # the router's scores for experts 0, 1, 2 and 3
->>> shares = torch.softmax(scores, dim=0)
->>> shares.round(decimals=2)
-tensor([0.2300, 0.0900, 0.0500, 0.6300])
->>> top, chosen = shares.topk(2)
+>>> import numpy as np
+>>> from smalljson.engine import Tensor, functions as F
+>>> scores = Tensor([2.0, 1.0, 0.5, 3.0])   # the router's scores for experts 0, 1, 2 and 3
+>>> shares = F.softmax(scores)
+>>> shares
+Tensor([0.2321 0.0854 0.0518 0.6308])
+>>> top, chosen = F.topk(shares, 2)
 >>> chosen   # the two experts this token goes to
-tensor([3, 0])
->>> (top / top.sum()).round(decimals=2)   # their weights, adding up to 1
-tensor([0.7300, 0.2700])
+array([3, 0])
+>>> top / top.sum()   # their weights, adding up to 1
+Tensor([0.7311 0.2689])
 ```
 
 The output is 0.73 × (expert 3's output) + 0.27 × (expert 0's output). While the experts are identical copies,
@@ -142,12 +144,12 @@ penalty `ExpertFeedForward.route` computes:
 ```python
 >>> def balance(choices, router):   # each argument: one share per expert, adding up to 1
 ...     return 4 * (choices * router).sum()
->>> even = torch.tensor([0.25, 0.25, 0.25, 0.25])
->>> balance(even, even)   # every expert gets a quarter: the value of a perfectly even split
-tensor(1.)
->>> two_busy = torch.tensor([0.5, 0.5, 0.0, 0.0])   # experts 0 and 1 get every token
->>> balance(two_busy, two_busy)   # with 2 choices per token, this is the largest it can be
-tensor(2.)
+>>> even = np.array([0.25, 0.25, 0.25, 0.25])
+>>> float(balance(even, even))   # every expert gets a quarter: the value of a perfectly even split
+1.0
+>>> two_busy = np.array([0.5, 0.5, 0.0, 0.0])   # experts 0 and 1 get every token
+>>> float(balance(two_busy, two_busy))   # with 2 choices per token, this is the largest it can be
+2.0
 ```
 
 (When the counted choices and the router's shares disagree, the penalty can come out a little under 1.0. It
@@ -162,7 +164,7 @@ experts count most, and lowering their shares lowers the penalty. That sends lat
 
 Seconds per training step of 8 messages: the 6-step speed test before comparison 1
 ([`runs/speed_tests_c1.txt`](../../runs/speed_tests_c1.txt)), and the real average of each run (from its
-`run.json`):
+`run.json`). These runs used version 0.1 of the code, which ran on PyTorch:
 
 | Kind | Weights | Speed test | Comparison 1 | Comparison 2 |
 |---|---|---|---|---|
@@ -184,13 +186,13 @@ Turn the tiny model from [lesson 4](04-the-model.md) into each kind and count th
 
 ```python
 >>> from smalljson.checkpoint import Checkpoint, count_weights
->>> from smalljson.kinds import Looped, MixtureOfExperts
+>>> from smalljson.architectures import Looped, MixtureOfExperts
 >>> dense, _ = Checkpoint("tests/fixtures/tiny_llama").load()
 >>> count_weights(dense)
 40224
 >>> looped, _ = Checkpoint("tests/fixtures/tiny_llama").load()
 >>> Looped().apply(looped)   # 4 layers, then the top 2 again
->>> [(extra.layer_index, extra.slot) for extra in looped.model.extra_passes]
+>>> [(extra.layer_index, extra.cache_entry) for extra in looped.model.extra_passes]   # (layer, cache entry)
 [(2, 4), (3, 5)]
 >>> count_weights(looped)   # one gate number per extra pass
 40226

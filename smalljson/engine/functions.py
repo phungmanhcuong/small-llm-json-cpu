@@ -11,6 +11,8 @@ watch how the result changes).
     cross_entropy              the loss
     topk, index_add, cat       picking and joining, for the mixture of experts
 """
+import math
+
 import numpy as np
 
 from .tensor import as_tensor, result
@@ -109,7 +111,9 @@ def attention(q, k, v, mask=None):
     The query heads that share a key/value head add their key and value gradients together."""
     group = q.shape[1] // k.shape[1]
     keys, values = np.repeat(k.data, group, axis=1), np.repeat(v.data, group, axis=1)
-    scale = 1.0 / np.sqrt(q.shape[-1])
+    # A plain Python number. A NumPy number (np.sqrt gives one) would be 64-bit, and NumPy 2 turns 32-bit numbers
+    # times a 64-bit NumPy number into 64-bit numbers: the whole model would quietly run in 64 bits, slower.
+    scale = 1.0 / math.sqrt(q.shape[-1])
     scores = (q.data @ keys.swapaxes(-1, -2)) * scale
     if mask is None:
         new, total = scores.shape[-2:]
