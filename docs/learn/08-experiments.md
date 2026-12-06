@@ -23,6 +23,12 @@ with care. All the runs at a glance (the same table as in the README, built from
 | dense_c3 | comparison 3 (NumPy, no PyTorch): dense | dense | 3,000 code-written + 400 Gemini-written | 744 | 8.5 min | 95.0% | 84.5% | 98.0% |
 | loop_c3 | comparison 3 (NumPy, no PyTorch): gated looped design | loop v2 (gated) | 3,000 code-written + 400 Gemini-written | 544 | 8.5 min | 94.5% | 91.5% | 94.5% |
 | moe_c3 | comparison 3 (NumPy, no PyTorch): mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 584 | 8.5 min | 95.0% | 74.0% | 90.5% |
+| check_same_steps | check: NumPy with exactly the 139 steps and learning rates of dense_c2 | dense | 3,000 code-written + 400 Gemini-written | 1,112 | 12.1 min | 99.0% | 82.0% | 97.5% |
+| check_same_steps_pytorch | check: PyTorch with the same 139 steps (version 0.2 before NumPy) | dense | 3,000 code-written + 400 Gemini-written | 1,112 | 8.9 min | 98.5% | 93.5% | 97.5% |
+| check_nudge_1 | check: NumPy, same steps, start weights changed by 1 part in 10,000 | dense | 3,000 code-written + 400 Gemini-written | 1,112 | 12.9 min | 99.5% | 92.5% | 97.5% |
+| check_nudge_2 | check: as above, with other random changes | dense | 3,000 code-written + 400 Gemini-written | 1,112 | 12.8 min | 99.0% | 96.0% | 98.5% |
+| check_nudge_pytorch | check: PyTorch, same steps, start weights changed by 1 part in 10,000 | dense | 3,000 code-written + 400 Gemini-written | 1,112 | 8.8 min | 99.0% | 93.5% | 97.5% |
+| check_exact_math | check: NumPy, same steps, every number in 64 bits (the exact math) | dense | 3,000 code-written + 400 Gemini-written | 1,112 | 22.0 min | 98.5% | 81.5% | 98.0% |
 <!-- results:end -->
 
 Two rows are not a clean test of one change. Between runs, several things changed at once: the code-written
@@ -159,7 +165,7 @@ A 6-step speed test said 3.39<!--speed_c1/dense/speed--> seconds per step for de
 the number of steps from such a test gave unequal training times. The fix was to let the learning rate
 fall with the clock instead (`--schedule time`), so every kind trains for the same minutes.
 
-## 9. Without PyTorch: the same answers, but slower training
+## 9. Without PyTorch: the same answers, slower training, and a lesson about chance
 
 Version 0.2 dropped PyTorch: the math is written in this repo, on NumPy ([lesson 5](05-training.md)). Two
 checks on the training server:
@@ -178,8 +184,32 @@ checks on the training server:
 
 The learning rate falls with the clock (`--schedule time`), so the NumPy runs did not just stop earlier: their
 rate also fell faster per step. At step 93, the PyTorch dense run was still at 41% of the peak rate; the NumPy
-run ended there, at 13%. With fewer and smaller steps, dense and the mixture of experts got clearly fewer new
-patterns right; the looped model held up. One run each, so part of these gaps may be chance.
+run ended there, at 13%.
+
+**Did the shorter training cause the lower scores on new patterns? The checks say no.** A check trained dense
+with NumPy for exactly the 139 steps and learning rates that PyTorch had used. It still got only
+82.0%<!--check_same_steps/test_new--> of the new patterns right, against 93.5%<!--check_same_steps_pytorch/test_new-->
+for PyTorch with the same steps. So more checks, all with those same steps:
+
+| Check | Right on new patterns |
+|---|---|
+| NumPy, start weights changed by 1 part in 10,000 | 92.5%<!--check_nudge_1/test_new--> |
+| NumPy, the same with other random changes | 96.0%<!--check_nudge_2/test_new--> |
+| NumPy, every number in 64 bits (the exact math) | 81.5%<!--check_exact_math/test_new--> |
+| PyTorch, start weights changed by 1 part in 10,000 | 93.5%<!--check_nudge_pytorch/test_new--> |
+
+What they show:
+
+- **A change far too small to matter moved NumPy from 82.0%<!--check_same_steps/test_new--> to
+  96.0%<!--check_nudge_2/test_new-->.** So the gap was the luck of one training run, not a weaker engine.
+- **The exact math lands where plain NumPy did.** NumPy's gradients were also about 20 times closer to the exact
+  ones than PyTorch's ([`runs/check_gradients.txt`](../../runs/check_gradients.txt)). PyTorch's
+  93.5%<!--check_same_steps_pytorch/test_new--> did not come from being more correct.
+- **One new place name decides most of it.** "Orchard Rise" is in 37 of the 200 new-pattern messages, and was
+  never in the training data. A model either learns to copy it or not, and tiny differences decide which.
+
+So one run per setting cannot rank two engines, or two kinds of model. That takes several runs with small
+changes, and a look at how far their scores spread.
 
 ## What these lessons cannot show
 

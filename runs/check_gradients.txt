@@ -1,0 +1,7 @@
+Gradients of every weight table for the first training batch of comparison 2 (the real dense model), on the
+training server, compared with the same gradients worked out in 64-bit numbers (the exact math).
+Error = length of (gradient - exact) / length of exact, one number per table; 272 tables.
+NumPy (this project, 32-bit):   median 5.62e-06, worst 6.79e-05
+PyTorch 2.15 (32-bit, d89a944): median 1.15e-04, worst 9.72e-04
+Tables where NumPy is closer to the exact gradient: 272 of 272
+Made with the task tool desk_grads.py on 2026-12-07.

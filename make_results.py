@@ -19,7 +19,7 @@ def main():
     cli.add_argument("--check", action="store_true")
     options = cli.parse_args()
     blocks = [ResultsTable(ROOT / "runs", ROOT / "README.md"),
-              ResultsTable(ROOT / "runs", ROOT / "docs" / "learn" / "08-experiments.md"),
+              ResultsTable(ROOT / "runs", ROOT / "docs" / "learn" / "08-experiments.md", checks=True),
               TrainingCharts(ROOT / "runs", ROOT / "docs" / "learn" / "05-training.md")]
     if options.check:
         stale = [str(block.document.relative_to(ROOT)) for block in blocks if not block.is_current()]

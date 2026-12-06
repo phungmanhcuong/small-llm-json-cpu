@@ -1,0 +1,45 @@
+{
+ "rescored_from": "runs/check_same_steps_pytorch",
+ "gemini_test": {
+  "rows": 200,
+  "exact": 0.975,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 0.995,
+   "day": 1.0,
+   "time": 0.98,
+   "place": 1.0,
+   "urgent": 1.0
+  }
+ },
+ "test_new": {
+  "rows": 200,
+  "exact": 0.935,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 1.0,
+   "day": 1.0,
+   "time": 0.98,
+   "place": 0.955,
+   "urgent": 1.0
+  }
+ },
+ "test_same": {
+  "rows": 200,
+  "exact": 0.985,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 1.0,
+   "day": 1.0,
+   "time": 0.985,
+   "place": 1.0,
+   "urgent": 1.0
+  }
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "rescored_from": "runs/check_nudge_pytorch",
+ "gemini_test": {
+  "rows": 200,
+  "exact": 0.975,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 1.0,
+   "day": 1.0,
+   "time": 0.975,
+   "place": 1.0,
+   "urgent": 1.0
+  }
+ },
+ "test_new": {
+  "rows": 200,
+  "exact": 0.935,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 1.0,
+   "day": 1.0,
+   "time": 0.995,
+   "place": 0.94,
+   "urgent": 1.0
+  }
+ },
+ "test_same": {
+  "rows": 200,
+  "exact": 0.99,
+  "valid_json": 1.0,
+  "fields": {
+   "action": 1.0,
+   "item": 1.0,
+   "quantity": 1.0,
+   "day": 1.0,
+   "time": 0.99,
+   "place": 1.0,
+   "urgent": 1.0
+  }
+ }
+}

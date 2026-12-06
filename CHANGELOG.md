@@ -32,11 +32,15 @@ library, and lessons with diagrams.
   recorded answer to all 1,800 test messages, in 815 seconds (808 with PyTorch).
 - **Comparison 3: slower training.** The three kinds trained again on the NumPy code, with the settings of
   comparison 2. A step takes 1.3 to 1.5 times as long (dense 5.46<!--dense_c3/sec_per_step--> s instead of
-  3.66<!--dense_c2/sec_per_step--> s), so in 8.5 minutes each kind sees fewer examples, and the scores on new
-  patterns fell: dense 84.5%<!--dense_c3/test_new--> (was 95.5%<!--dense_c2/test_new-->), gated looped
-  91.5%<!--loop_c3/test_new--> (was 93.0%<!--loop_v2/test_new-->), mixture of experts
-  74.0%<!--moe_c3/test_new--> (was 83.5%<!--moe_c2/test_new-->). See lesson 8, section 9. To make it faster,
-  AdamW and gradient clipping run on all cores, and each weight table does one big matrix multiplication.
+  3.66<!--dense_c2/sec_per_step--> s), so in 8.5 minutes each kind sees fewer examples. The scores on new
+  patterns were lower in these single runs: dense 84.5%<!--dense_c3/test_new--> (was 95.5%<!--dense_c2/test_new-->),
+  gated looped 91.5%<!--loop_c3/test_new--> (was 93.0%<!--loop_v2/test_new-->), mixture of experts
+  74.0%<!--moe_c3/test_new--> (was 83.5%<!--moe_c2/test_new-->). Checks show that this was chance, not the shorter
+  training or the engine: with PyTorch's exact steps, NumPy dense got 82.0%<!--check_same_steps/test_new-->, but
+  96.0%<!--check_nudge_2/test_new--> after a change of 1 part in 10,000 to its start weights; the exact 64-bit math
+  got 81.5%<!--check_exact_math/test_new-->. See lesson 8, section 9. To make training faster, AdamW and gradient
+  clipping run on all cores, and each weight table does one big matrix multiplication. (Spreading the other
+  number-by-number math over the cores made the training server slower, so it was left out.)
 - **Found on the way.**
   - `transformers` 5 skips the tokenizer file's "split every digit" step. It makes no difference on this
     project's messages; our tokenizer follows the file.

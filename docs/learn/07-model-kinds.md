@@ -203,9 +203,10 @@ version 0.2, which uses NumPy only:
 - **Comparison 2 runs faster** because of two review fixes: no generation cache during training (all
   kinds), and padding that skips the experts (mixture of experts only).
 - **The gated looped model is slower per step than dense,** because it runs 45 layer passes instead of 30.
-- **Comparison 3 is 1.3 to 1.5 times slower than comparison 2.** NumPy does the big matrix multiplications
-  on all 8 cores, as PyTorch did, but its number-by-number math (SiLU, softmax, the norms) runs on one core.
-  That is the most likely reason; [lesson 8](08-experiments.md) shows what it cost.
+- **Comparison 3 is 1.3 to 1.5 times slower than comparison 2.** PyTorch runs compiled code; NumPy runs each
+  step as many separate operations. Spreading NumPy's number-by-number math (SiLU, softmax, the norms) over all
+  8 cores made a step slower on this server, not faster, so it was left out. [Lesson 8](08-experiments.md) shows
+  that the slower training did not, by itself, cost the scores.
 
 ## Try it
 

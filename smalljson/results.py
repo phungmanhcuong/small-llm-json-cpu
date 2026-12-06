@@ -24,6 +24,12 @@ NOTES = {
     "dense_c3": "comparison 3 (NumPy, no PyTorch): dense",
     "loop_c3": "comparison 3 (NumPy, no PyTorch): gated looped design",
     "moe_c3": "comparison 3 (NumPy, no PyTorch): mixture of experts",
+    "check_same_steps": "check: NumPy with exactly the 139 steps and learning rates of dense_c2",
+    "check_same_steps_pytorch": "check: PyTorch with the same 139 steps (version 0.2 before NumPy)",
+    "check_nudge_1": "check: NumPy, same steps, start weights changed by 1 part in 10,000",
+    "check_nudge_2": "check: as above, with other random changes",
+    "check_nudge_pytorch": "check: PyTorch, same steps, start weights changed by 1 part in 10,000",
+    "check_exact_math": "check: NumPy, same steps, every number in 64 bits (the exact math)",
 }
 
 
@@ -85,7 +91,12 @@ class GeneratedBlock:
 
 
 class ResultsTable(GeneratedBlock):
-    """The results table in the README."""
+    """The results table of the README and lesson 8. The checks (runs named check_..., which test an explanation
+    rather than train a model to use) are listed only where checks=True: in lesson 8."""
+
+    def __init__(self, runs, document, checks=False):
+        super().__init__(runs, document)
+        self.checks = checks
 
     START, END = "<!-- results:start -->", "<!-- results:end -->"
     HEADER = ("Run", "What it is", "Kind", "Trained on", "Examples seen", "Training time", "Same patterns",
@@ -93,7 +104,8 @@ class ResultsTable(GeneratedBlock):
 
     def records(self):
         order = list(NOTES)
-        folders = [p for p in self.runs.iterdir() if p.is_dir()]  # runs/environment.txt is not a run
+        folders = [p for p in self.runs.iterdir() if p.is_dir()  # runs/environment.txt is not a run
+                   and (self.checks or not p.name.startswith("check_"))]
         folders.sort(key=lambda p: (order.index(p.name) if p.name in order else len(order), p.name))
         return [RunRecord(folder) for folder in folders]
 
