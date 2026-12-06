@@ -12,7 +12,7 @@ import random
 import re
 from pathlib import Path
 
-from .data import TRAIN_PLACES, DatasetBuilder, JsonlFile
+from .data import NEW_PLACES, TRAIN_PLACES, DatasetBuilder, JsonlFile
 from .phrasing import NUMBER_WORDS, Phrasebook
 from .task import ACTIONS, DAYS, ITEMS, Answer, Example
 
@@ -82,10 +82,16 @@ ACTION_WORDS = {  # the first action whose words appear decides; "return" is che
     "delivery": ("deliver", "delivered", "delivering", "delivery", "drop off", "dropped off", "drop-off", "bring",
                  "send over", "send", "sent", "ship", "shipped"),
 }
+SPLIT_VERBS = {  # a verb and its small word with up to 4 words between: "send the 3 boxes back", "pick them up"
+    "return": r"(?:send|sent|take|bring|ship)(?:\s+\S+){1,4}?\s+back",
+    "pickup": r"(?:pick|picked)(?:\s+\S+){1,4}?\s+up",
+    "delivery": r"(?:drop|dropped)(?:\s+\S+){1,4}?\s+off",
+}
 URGENT_WORDS = ("urgent", "urgently", "asap", "as soon as possible", "right away", "immediately", "a.s.a.p")
 NEGATIONS = ("not", "no", "non", "never", "nothing", "isn't", "isnt", "aren't", "arent", "don't", "dont", "doesn't",
              "doesnt", "didn't", "didnt", "won't", "wont")  # "not urgent" does not say urgent
-NOT_NEGATING_AFTER = ("delay", "delays", "later", "time", "waiting")  # "no delay" and "no later" are not negations
+NOT_NEGATING_AFTER = ("delay", "delays", "later", "time", "waiting",  # "no delay", "no later" are not negations,
+                      "forget", "worry", "hesitate", "wait")  # nor are "don't forget" and "don't wait"
 
 
 class MessageChecker:
@@ -112,28 +118,35 @@ class MessageChecker:
         return re.search(r"(?<![\w])" + re.escape(phrase.lower()) + r"(?![\w])", text) is not None
 
     @staticmethod
-    def said_plainly(text, phrase, window):
-        """True if the phrase appears with no negation ("not", "don't", ...) among the `window` words before it,
-        in the same part of the sentence. "No" before "delay" or "later" is not a negation ("no delay, ASAP")."""
-        for match in re.finditer(r"(?<![\w])" + re.escape(phrase) + r"(?![\w])", text):
+    def said_plainly(text, pattern, window):
+        """True if the pattern (a regular expression) appears with no negation ("not", "don't", ...) among the
+        `window` words before it, in the same part of the sentence, and is not answered "no" right after it
+        ("Urgent? No."). "No" before "delay" and "don't" before "forget" are not negations."""
+        for match in re.finditer(r"(?<![\w])" + pattern + r"(?![\w])", text):
             words = re.findall(r"[\w']+", re.split(r"[.,;:!?]", text[:match.start()])[-1])[-window:]
-            following = [*words[1:], phrase.split()[0]]
-            if not any(word in NEGATIONS and after not in NOT_NEGATING_AFTER for word, after in zip(words, following)):
+            following = [*words[1:], match.group(0).split()[0]]
+            negated = any(word in NEGATIONS and after not in NOT_NEGATING_AFTER for word, after in zip(words, following))
+            if not negated and not re.match(r"\s*\?\s*(?:no|not)\b", text[match.end():]):
                 return True
         return False
 
     def says_place(self, text, answer):
-        return answer.place.lower() in text
+        """The place appears as whole words ("Pine Road" is not in "Alpine Road"), and no other known place does."""
+        others = [place for place in (*TRAIN_PLACES, *NEW_PLACES) if place != answer.place]
+        return self.has(text, answer.place) and not any(self.has(text, place) for place in others)
 
     def says_quantity(self, text, answer):
-        """The number comes before the item, with at most two other words between ("7 big heavy boxes"), and
-        those may not be numbers ("at 10 grab 4 boxes" does not say 10 boxes). For one item, "an" counts too
+        """The number comes right before the item word, so this check covers the item too. At most two other
+        words may stand between ("7 big heavy boxes"), and they may not be numbers, times or the end of a phrase:
+        "at 10 grab 4 boxes" and "at 5 pm, box pickup" do not say 10 or 5 boxes. For one item, "an" counts too
         ("an envelope"), and the item must be singular: "a dozen boxes" is not one box."""
         nouns = [answer.item, self.book.plural(answer.item)]
         numbers = self.book.quantity_phrases(answer.quantity)
         if answer.quantity == 1:
             numbers, nouns = [*numbers, "an"], [answer.item]
-        gap = r"(?:\s+(?!\d|(?:" + "|".join((*NUMBER_WORDS, "dozen")) + r")(?![\w]))\S+){0,2}?"
+        not_a_gap_word = r"(?!\d|(?:" + "|".join((*NUMBER_WORDS, "dozen", "am", "pm", r"a\.m", r"p\.m", "o'clock")) + \
+            r")(?![\w]))"
+        gap = r"(?:\s+" + not_a_gap_word + r"[^\s.,;:!?]+){0,2}?"
         return any(re.search(r"(?<![\w])" + re.escape(n.lower()) + gap + r"\s+" + noun + r"(?![\w])", text)
                    for n in numbers for noun in nouns)
 
@@ -172,15 +185,16 @@ class MessageChecker:
 
     def says_action(self, text, answer):
         """The first action whose words appear plainly decides ("send back" is a return, so returns are checked
-        before deliveries; "do not cancel" is not a cancellation)."""
+        before deliveries; "do not cancel" is not a cancellation). Split verbs count: "send 3 boxes back"."""
         for action, words in ACTION_WORDS.items():
-            if any(self.said_plainly(text, word, 2) for word in words):
+            patterns = [re.escape(word) for word in words] + ([SPLIT_VERBS[action]] if action in SPLIT_VERBS else [])
+            if any(self.said_plainly(text, pattern, 2) for pattern in patterns):
                 return action == answer.action
         return False
 
     def says_urgency(self, text, answer):
         """An urgency word counts unless it is negated ("not urgent", "not at all urgent", "don't need it asap")."""
-        urgent = any(self.said_plainly(text, word, 3) for word in URGENT_WORDS)
+        urgent = any(self.said_plainly(text, re.escape(word), 3) for word in URGENT_WORDS)
         return urgent == answer.urgent
 
     def time_forms(self, hour, minute):

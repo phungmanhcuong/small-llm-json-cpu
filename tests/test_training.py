@@ -10,7 +10,7 @@ from smalljson.kinds import Dense, ExpertFeedForward, Looped, MixtureOfExperts
 from smalljson.model import FeedForward, LanguageModel, ModelConfig
 from smalljson.prompt import PromptFormat
 from smalljson.tokenizer import ByteLevelBPETokenizer
-from smalljson.training import NOT_SCORED, Batcher, ClockSchedule, StepSchedule, Trainer, TrainingSettings
+from smalljson.training import NOT_SCORED, Batcher, StepSchedule, TimeSchedule, Trainer, TrainingSettings
 
 TOKENIZER = ByteLevelBPETokenizer.from_file(Path(__file__).resolve().parent / "fixtures" / "smollm2_tokenizer.json")
 EXAMPLES = DatasetBuilder(1).make_files(train=24, train_only=True)["train"]
@@ -93,7 +93,7 @@ def test_learning_rate_schedule():
 
 
 def test_time_schedule_falls_with_the_clock():
-    clock = ClockSchedule(600.0, 5)
+    clock = TimeSchedule(600.0, 5)
     assert [clock.scale(s, 0.0) for s in range(5)] == [0.2, 0.4, 0.6, 0.8, 1.0]  # warm-up as before
     assert clock.scale(5, 0.0) == 1.0
     assert abs(clock.scale(50, 300.0) - 0.55) < 1e-9  # halfway through the time: 55%
@@ -197,3 +197,17 @@ def test_an_old_balance_loss_is_cleared_by_the_next_forward_pass():
     model.eval()
     model(a_batch()[0])
     assert MixtureOfExperts().extra_loss(model) == 0
+
+
+def test_an_unknown_schedule_is_refused():
+    """Gemini review, round 3: any other word silently meant the step schedule."""
+    with pytest.raises(ValueError, match="schedule"):
+        Trainer(small_model(), Dense(), TOKENIZER, TrainingSettings(schedule="clock"))
+
+
+def test_the_balance_loss_is_counted_once():
+    model = small_model(MixtureOfExperts())
+    model.train()
+    model(a_batch()[0])
+    kind = MixtureOfExperts()
+    assert kind.extra_loss(model) > 0 and kind.extra_loss(model) == 0

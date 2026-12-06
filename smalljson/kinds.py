@@ -65,8 +65,11 @@ class Dense(ModelKind):
 
 
 class GatedPass(nn.Module):
-    """One more pass through an existing layer (the same weights), with its own cache slot. Its change to the
-    numbers is multiplied by a learned gate that starts at 0, so at first the pass changes nothing."""
+    """One more pass through an existing layer (the same weights). Its change to the numbers is multiplied by a
+    learned gate that starts at 0, so at first the pass changes nothing.
+
+    The pass needs its own entry ("slot") in the key/value cache: layer 20's second run must not overwrite the
+    keys and values of its first run. Slots 0 to 29 belong to the first runs, so the extra passes use 30 and up."""
 
     def __init__(self, layer_index, slot):
         super().__init__()
@@ -81,7 +84,8 @@ class GatedPass(nn.Module):
 
 class LoopedBackbone(Backbone):
     """The dense backbone, plus extra gated passes through its top layers. It takes over the dense backbone's
-    parts, so the layers keep their weights and their names."""
+    parts, so the layers keep their weights and their names (model.layers.0...). This works because a Backbone
+    keeps everything it has in its child parts: embed_tokens, layers, norm and rotary."""
 
     def __init__(self, dense, passes):
         # Backbone.__init__ would build 30 new layers with random weights. We want the trained ones, so this skips
@@ -192,11 +196,17 @@ class MixtureOfExperts(ModelKind):
         return [module for module in model.modules() if isinstance(module, ExpertFeedForward)]
 
     def mark_real_tokens(self, model, real):
+        """The mask goes to each expert part directly, not through forward(): that way the Backbone and Block
+        code stays the same for all three kinds."""
         for part in self.expert_parts(model):
             part.real = None if real is None else real.reshape(-1).bool()
 
     def extra_loss(self, model):
+        """The mean load-balancing loss of the last forward pass. Reading it also clears it, so it is counted
+        once and its computation graph is let go."""
         values = [part.balance for part in self.expert_parts(model) if part.balance is not None]
+        for part in self.expert_parts(model):
+            part.balance = None
         return torch.stack(values).mean() if values else torch.zeros(())
 
 

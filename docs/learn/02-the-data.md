@@ -77,7 +77,7 @@ Pick an answer, then write a message for it:
 >>> answer, quarter_to = AnswerSampler(TRAIN_PLACES).sample(rng)   # quarter_to: say the time as "quarter to ..."?
 >>> answer
 Answer(action='return', item='envelope', quantity=13, day='Monday', time='09:00', place='Garden Court', urgent=False)
->>> MessageWriter(TRAIN_PATTERNS).write(rng, answer)
+>>> MessageWriter(TRAIN_PATTERNS).write(rng, answer, quarter_to)
 "Kindly take back 13 envelopes to Garden Court at 9 o'clock in the morning on Monday"
 ```
 

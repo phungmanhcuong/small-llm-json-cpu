@@ -17,7 +17,7 @@ per job. The scripts at the top of the repo only read their command-line options
 | [`hub.py`](../smalljson/hub.py) | `ModelFiles` | downloading the base model, with fingerprint checks | [4](learn/04-the-model.md) |
 | [`checkpoint.py`](../smalljson/checkpoint.py) | `Checkpoint` | saving and loading a model folder of any kind | [7](learn/07-model-kinds.md) |
 | [`prompt.py`](../smalljson/prompt.py) | `PromptFormat` | what the model reads and what it must write | [5](learn/05-training.md) |
-| [`training.py`](../smalljson/training.py) | `TrainingSettings`, `StepSchedule`, `ClockSchedule`, `Batcher`, `Trainer` | fine-tuning within a time limit | [5](learn/05-training.md) |
+| [`training.py`](../smalljson/training.py) | `TrainingSettings`, `StepSchedule`, `TimeSchedule`, `Batcher`, `Trainer` | fine-tuning within a time limit | [5](learn/05-training.md) |
 | [`evaluation.py`](../smalljson/evaluation.py) | `StrictScorer`, `Evaluator` | testing a model | [6](learn/06-testing.md) |
 | [`kinds.py`](../smalljson/kinds.py) | `ModelKind`, `Dense`, `Looped`, `GatedPass`, `LoopedBackbone`, `MixtureOfExperts`, `ExpertFeedForward` | the three kinds of model | [7](learn/07-model-kinds.md) |
 | [`results.py`](../smalljson/results.py) | `RunRecord`, `ResultsTable`, `TrainingCharts` | the README table and the training charts, built from `runs/` | [8](learn/08-experiments.md) |

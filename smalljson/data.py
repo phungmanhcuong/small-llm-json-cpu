@@ -9,6 +9,7 @@ by construction.
 import json
 import random
 from pathlib import Path
+from typing import NamedTuple
 
 from .phrasing import Phrasebook
 from .task import ACTIONS, DAYS, ITEMS, Answer, Example
@@ -60,6 +61,13 @@ NEW_PATTERNS = (
 )
 
 
+class SampledAnswer(NamedTuple):
+    """An answer, and whether its time must be said as "quarter to ..." (step 2 needs to know)."""
+
+    answer: Answer
+    quarter_to: bool
+
+
 class AnswerSampler:
     """Step 1: pick a random answer.
 
@@ -100,7 +108,7 @@ class AnswerSampler:
             hour, minute = rng.randint(8, 19), rng.choice([0, 15, 30, 45])
         place = self.made_up_place(rng) if self.varied and rng.random() < self.varied else rng.choice(self.places)
         urgent = rng.random() < 0.3
-        return Answer(action, item, quantity, day, f"{hour:02d}:{minute:02d}", place, urgent), quarter_to
+        return SampledAnswer(Answer(action, item, quantity, day, f"{hour:02d}:{minute:02d}", place, urgent), quarter_to)
 
     def made_up_place(self, rng):
         """A place name the model has never seen, so it must learn to copy names, not memorise them."""

@@ -167,3 +167,18 @@ def test_a_dropped_message_does_not_block_a_later_one(tmp_path):
     assert [e.id for e in kept["train"]] == ["g1_002"] and report["dropped"] == 1
     kept, report = GeminiReplies(tmp_path / "answers.jsonl", avoid=[text.upper()]).check([reply], train_sends=1)
     assert kept["train"] == [] and report["failed_checks"].get("repeated") == 2  # both lines repeat it
+
+
+def test_checker_cases_from_the_third_review():
+    """Gemini review, round 3: each of these was judged wrongly before."""
+    pine = Answer("delivery", "box", 2, "today", "09:00", "Pine Road", False)
+    assert CHECKER.problems("Deliver 2 boxes to Alpine Road today at 9 am", pine) == ["place"]
+    assert CHECKER.problems("Deliver 2 boxes to Pine Road today at 9 am, near North Gate", pine) == ["place"]
+    back = "Please send 3 boxes back to North Gate today at 9 am"
+    assert CHECKER.problems(back, Answer("return", "box", 3, "today", "09:00", "North Gate", False)) == []
+    assert CHECKER.problems(back, Answer("delivery", "box", 3, "today", "09:00", "North Gate", False)) == ["action"]
+    five = Answer("pickup", "box", 5, "today", "17:00", "North Gate", False)
+    assert CHECKER.problems("At 5 pm, box pickup for 3 boxes from North Gate today", five) == ["quantity"]
+    urgent = Answer("delivery", "box", 2, "today", "09:00", "North Gate", True)
+    assert CHECKER.problems("Don't forget it's urgent: deliver 2 boxes to North Gate today at 9 am", urgent) == []
+    assert CHECKER.problems("Deliver 2 boxes to North Gate today at 9 am. Urgent? No.", urgent) == ["urgent"]

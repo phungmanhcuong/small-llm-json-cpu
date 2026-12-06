@@ -39,7 +39,9 @@ class ByteAlphabet:
         return "".join(self.char_of[byte] for byte in data)
 
     def to_bytes(self, chars):
-        """The bytes a token stands for. A token with other characters (a special token) stands for its own text."""
+        """The bytes a token stands for. Every character of a normal token is in the alphabet. A token with any
+        other character stands for its own UTF-8 text. (SmolLM2's special tokens, such as <|im_end|>, are plain
+        ASCII, whose characters are in the alphabet and stand for themselves, so either way gives the same.)"""
         if all(char in self.byte_of for char in chars):
             return bytes(self.byte_of[char] for char in chars)
         return chars.encode("utf-8")
@@ -156,6 +158,9 @@ class ByteLevelBPETokenizer:
         if names[0] == "Digits" and not steps[0].get("individual_digits"):
             raise ValueError(f"{path}: the Digits step must split every digit")
         merges = [tuple(m.split(" ")) if isinstance(m, str) else tuple(m) for m in model["merges"]]
+        flags = ("lstrip", "rstrip", "single_word", "normalized")
+        if any(token.get(flag) for token in spec["added_tokens"] for flag in flags):
+            raise ValueError(f"{path}: special tokens with {', '.join(flags)} are not supported")
         special = {token["content"]: token["id"] for token in spec["added_tokens"]}
         if split_digits is None:
             split_digits = names[0] == "Digits"

@@ -26,7 +26,9 @@ flowchart TB
 The cutting rules come from GPT-2, and SmolLM2 uses them too. Text is cut wherever letters, digits,
 punctuation and spaces meet. A word keeps the one space in front of it, so " boxes", with its space, is
 one piece. Digits are different: SmolLM2 first cuts every digit apart, even from the space in front of it. So
-" 12" becomes three pieces: " ", "1" and "2". That is the lonely ␣ in the diagram.
+" 12" becomes three pieces: " ", "1" and "2". That is the lonely ␣ in the diagram. Why cut digits apart? Then
+every number is written with the same ten digit tokens, and the tokenizer never needs a token of its own for
+12, 123 or 2026.
 
 ### Step 3: bytes as characters
 
@@ -78,6 +80,22 @@ including the line `<|im_start|>assistant`; the last line is what it learns to w
 Turn this request into JSON: Pick up 3 boxes from North Gate tomorrow at 5 pm<|im_end|>
 <|im_start|>assistant
 {"action":"pickup","item":"box","quantity":3,"day":"tomorrow","time":"17:00","place":"North Gate","urgent":false}<|im_end|>
+```
+
+Why special tokens, and not plain words like "User:"? A special token is one token that never appears in
+normal text, so the model cannot mix it up with a customer's words, and the end token gives the model a
+clear way to say "done".
+
+The same text is used in two ways:
+
+```mermaid
+flowchart LR
+    subgraph training ["training: the whole example is given"]
+        P1["prompt<br>(not scored)"] --> A1["answer + end token<br>(scored)"]
+    end
+    subgraph answering ["answering: only the prompt is given"]
+        P2["prompt"] --> A2["the model writes the answer,<br>one token at a time,<br>until it writes the end token"]
+    end
 ```
 
 ## A real-world surprise

@@ -2,7 +2,8 @@
 
 **You will learn:** what happens between "token numbers in" and "a score for every next token out":
 embeddings, attention, the feed-forward part, and where the 135 million weights are.
-**Code:** [`smalljson/model.py`](../../smalljson/model.py), about 200 lines; read it top to bottom.
+**Code:** [`smalljson/model.py`](../../smalljson/model.py). It defines the small parts first (RMSNorm, rotary
+positions, attention, the feed-forward part) and the whole model, `LanguageModel`, last.
 
 ## The big picture
 
@@ -27,7 +28,7 @@ expects next.
 
 ```mermaid
 flowchart TB
-    X["hidden states in"] --> N1["RMSNorm"] --> A["attention:<br>each token looks at<br>the tokens before it"]
+    X["hidden states in"] --> N1["RMSNorm"] --> A["attention:<br>each token looks at itself<br>and the tokens before it"]
     A --> P1(("+"))
     X --> P1
     P1 --> N2["RMSNorm"] --> F["feed-forward:<br>each token on its own"]
@@ -36,13 +37,16 @@ flowchart TB
     P2 --> Y["hidden states out"]
 ```
 
-- **RMSNorm** rescales each token's 576 numbers to a steady size, so that no part gets huge or tiny inputs.
+- **RMSNorm** rescales each token's 576 numbers so that their typical size is 1, then multiplies each of
+  them by its own learned weight (the norm's 576 weights in the table below). So no part gets huge or tiny
+  inputs.
 - **The "+" is a residual connection.** Each part adds its result to what came in, instead of replacing it.
   Information can flow straight through many layers, which makes deep models trainable.
 - **Attention** is the only place where tokens share information.
-- **Feed-forward** works on each token alone. It widens the 576 numbers to 1,536 in two separate ways; one
-  of them acts like a dimmer switch on the other (this is the "SwiGLU" design); then a third table narrows the
-  result back to 576. That is why the weight table below counts three tables of 576 × 1,536.
+- **Feed-forward** works on each token alone. Two weight tables each widen the 576 numbers to 1,536. One of
+  the two results goes through a smooth curve (called SiLU) and then works like a dimmer on the other: the two
+  lists are multiplied number by number. A third table narrows the result back to 576. This is the "SwiGLU"
+  design, and it is why the weight table below counts three tables of 576 × 1,536.
 
 ## Attention, step by step
 
@@ -81,7 +85,8 @@ flowchart LR
 
 Three tokens, each with a key and a value of just 2 numbers. Token 3 compares its query with every key (a "dot
 product": multiply the numbers pair by pair and add them up). Softmax turns the scores into weights that add up
-to 1, and the output is the weighted mix of the values:
+to 1, and the output is the weighted mix of the values. In PyTorch, `@` does the dot products: `keys @ query`
+matches the query with every key at once, and `weights @ values` mixes the values by the weights.
 
 ```python
 >>> import torch
@@ -103,7 +108,44 @@ each score is first divided by 8 (the square root of the 64 numbers per head), w
 growing too big; and token 2 would compare its query only with the keys of tokens 1 and 2, never 3
 ("causal").
 
-## Where the 134 million weights are
+### Why turning by position works
+
+A rotary position turns each pair of numbers by an angle: position × a fixed speed. Turn a query at position 1
+and a key at position 4, and their match is the same as for positions 11 and 14. Only the distance, 3, counts:
+
+```python
+>>> import math
+>>> def turn(pair, angle):   # turn a pair of numbers (a point) around the centre by an angle
+...     a, b = pair
+...     return (a * math.cos(angle) - b * math.sin(angle), b * math.cos(angle) + a * math.sin(angle))
+>>> def match(q, k):          # the dot product of two pairs
+...     return q[0] * k[0] + q[1] * k[1]
+>>> query, key, speed = (1.0, 0.0), (0.6, 0.8), 0.3
+>>> round(match(turn(query, 1 * speed), turn(key, 4 * speed)), 4)     # positions 1 and 4
+-0.2537
+>>> round(match(turn(query, 11 * speed), turn(key, 14 * speed)), 4)   # positions 11 and 14: the same distance
+-0.2537
+>>> round(match(turn(query, 1 * speed), turn(key, 2 * speed)), 4)     # positions 1 and 2: closer
+0.3368
+```
+
+## What a weight table does
+
+Most of the model's weights sit in tables like `nn.Linear` in PyTorch. A table with 3 inputs and 2 outputs
+holds 3 × 2 weights; each output is a weighted sum of all the inputs:
+
+```python
+>>> from torch import nn
+>>> table = nn.Linear(3, 2, bias=False)
+>>> with torch.no_grad():
+...     _ = table.weight.copy_(torch.tensor([[1.0, 0.0, 2.0], [0.5, 0.5, 0.0]]))
+>>> table(torch.tensor([1.0, 2.0, 3.0])).tolist()   # 1x1 + 0x2 + 2x3 = 7, and 0.5x1 + 0.5x2 + 0x3 = 1.5
+[7.0, 1.5]
+```
+
+So a table from 576 numbers to 1,536 numbers holds 576 × 1,536 weights, and the model learns all of them.
+
+## Where the 135 million weights are
 
 | Part | Weights | Why that many |
 |---|---|---|
@@ -113,7 +155,7 @@ growing too big; and token 2 would compare its query only with the keys of token
 | two norms, per layer | 1,152 | 2 × 576 |
 | 30 layers | 106,202,880 | 30 × 3,540,096 |
 | final norm | 576 | |
-| output layer | no extra weights | it reuses the embedding table ("tied" weights) |
+| output layer | no extra weights | it reuses the embedding table ("tied" weights): a token's score is the dot product of the last 576 numbers with that token's row of the table |
 | **total** | **134,515,008**<!--speed_c1/dense/weights--> | |
 
 ## The shapes of the numbers

@@ -72,8 +72,9 @@ def test_the_clock_schedule_is_not_capped_at_60_steps_and_bad_values_are_refused
     assert done.returncode == 0, done.stderr
     record = json.loads((lab / "clock" / "run.json").read_text())
     assert record["settings"]["steps"] > 60 and record["stop"].startswith("time limit")
-    refused = run("train.py", "--data", lab / "data", "--model", lab / "base", "--speedtest", "-1")
-    assert refused.returncode != 0 and "--speedtest" in refused.stderr
+    for bad in (["--speedtest", "-1"], ["--steps", "0"]):  # --steps 0: Gemini review, round 3
+        refused = run("train.py", "--data", lab / "data", "--model", lab / "base", *bad)
+        assert refused.returncode != 0 and bad[0] in refused.stderr, bad
 
 
 def test_evaluate_writes_answers_and_scores(lab):

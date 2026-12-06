@@ -54,9 +54,9 @@ def test_same_greedy_answer_as_hugging_face():
 
 
 def test_the_check_can_fail():
-    """Turning the rotary angles at another speed must break the match: the score test has teeth."""
+    """Turning the rotary angles at other speeds must break the match: the score test has teeth."""
     model = tiny()
-    model.model.rotary.speeds *= 1.01
+    model.model.rotary.theta *= 2
     got = scores(model, torch.tensor(EXPECTED["input_ids"]))
     assert (got - torch.tensor(EXPECTED["logits"])).abs().max() > 1e-3
 
@@ -214,3 +214,34 @@ def test_an_older_llama_config_has_one_key_value_head_per_query_head(tmp_path):
 def test_an_empty_prompt_is_refused():
     with pytest.raises(ValueError):
         tiny().generate([[5, 17], []], end_id=-1, pad_id=0, max_new_tokens=2)
+
+
+def test_16_bit_rotary_angles_stay_exact():
+    """Gemini review, round 3: in a 16-bit model the turning speeds were rounded too, so at position 500 an angle
+    was about 40 degrees off."""
+    from smalljson.model import RotaryEmbedding
+    rotary = RotaryEmbedding(64, 100000.0).to(torch.bfloat16)
+    cos, _ = rotary(torch.tensor([[500]]))
+    speeds = 1.0 / (100000.0 ** (torch.arange(0, 64, 2).float() / 64))
+    assert torch.allclose(cos[0, 0, :32], torch.cos(500 * speeds), atol=1e-4)
+
+
+def test_positions_continue_after_the_cache():
+    """Gemini review, round 3: without positions, new tokens after a filled cache started again at position 0."""
+    model = tiny()
+    with torch.no_grad():
+        full = model.hidden_states(PROMPT[:1, :6])[:, 4:6]
+        cache = KVCache()
+        model.hidden_states(PROMPT[:1, :4], cache=cache)
+        after = model.hidden_states(PROMPT[:1, 4:6], cache=cache)
+    assert torch.allclose(full, after, atol=1e-5)
+
+
+def test_llama_defaults_and_a_plain_rope_scaling_entry(tmp_path):
+    """Gemini review, round 3: missing settings got SmolLM2's values (tied weights) instead of Llama's, and a
+    "rope_scaling" entry of the default type was refused."""
+    sizes = {"vocab_size": 96, "hidden_size": 32, "intermediate_size": 64, "num_hidden_layers": 1,
+             "num_attention_heads": 4, "rope_scaling": {"rope_type": "default"}}
+    (tmp_path / "config.json").write_text(json.dumps(sizes))
+    config = ModelConfig.from_file(tmp_path / "config.json")
+    assert config.tie_word_embeddings is False and config.rms_norm_eps == 1e-6

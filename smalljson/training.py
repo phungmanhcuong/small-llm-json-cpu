@@ -2,7 +2,7 @@
 
     TrainingSettings  every number that steers a run
     StepSchedule      the learning rate: warm up, then fall to 10% by the last planned step
-    ClockSchedule     the same, but the fall follows the clock: 10% at the time limit
+    TimeSchedule      the same, but the fall follows the clock: 10% at the time limit
     Batcher           shuffled batches of examples as token numbers, with labels that score only the answer
     Trainer           runs the steps, stops before the time limit, and keeps a log of every step
 """
@@ -26,14 +26,16 @@ class TrainingSettings:
     batch: int = 8  # examples per step
     lr: float = 2e-4  # peak learning rate
     warmup: int = 5  # steps to reach the peak
-    schedule: str = "steps"  # "steps" or "time" (see ClockSchedule)
+    schedule: str = "steps"  # "steps" (StepSchedule) or "time" (TimeSchedule)
     balance: float = 0.01  # MoE only: weight of the load-balancing loss
     train_layers: int = 0  # dense only: train only the top N layers (0 = all)
     seed: int = 0
 
 
 class StepSchedule:
-    """Share of the full learning rate at each step: warm up to 1, then fall in a straight line to 0.1."""
+    """Share of the full learning rate at each step: warm up to 1, then fall in a straight line to 0.1.
+    Both schedules take (step, elapsed seconds), so the trainer can call either one the same way; this one
+    ignores the seconds."""
 
     def __init__(self, planned, warmup):
         self.planned, self.warm = planned, max(1, warmup)
@@ -44,7 +46,7 @@ class StepSchedule:
         return max(0.1, 1 - 0.9 * (step - self.warm + 1) / max(1, self.planned - self.warm))
 
 
-class ClockSchedule:
+class TimeSchedule:
     """Like StepSchedule, but the fall follows the clock: the rate falls with the time since training started and
     reaches 10% at the time limit. Right after warm-up it is a little below the peak (about 0.96 in these runs,
     where warm-up takes about 4% of the time). It gives several kinds of model the same training time without
@@ -68,6 +70,9 @@ class Batcher:
             raise ValueError(f"a batch needs at least 1 example and at most {len(examples)} (got {size})")
         self.examples, self.tokenizer, self.size, self.rng = examples, tokenizer, size, rng
         self.format = prompt_format or PromptFormat()
+        # The padding is the end token, which also appears inside real text (it ends the user's turn and the
+        # answer). So `real` and the labels are built from each row's length, never from "ids != pad_id",
+        # which would also hide the answer's own end token, the one that teaches the model to stop.
         self.pad_id = tokenizer.token_id(self.format.END)
 
     def __iter__(self):
@@ -112,6 +117,8 @@ class Trainer:
     def __init__(self, model, kind, tokenizer, settings):
         if settings.train_layers and kind.name != "dense":
             raise ValueError("train_layers works with the dense kind only (it would freeze the looped gates)")
+        if settings.schedule not in ("steps", "time"):
+            raise ValueError(f"unknown schedule {settings.schedule!r}: use \"steps\" or \"time\"")
         self.model, self.kind, self.tokenizer, self.settings = model, kind, tokenizer, settings
         self.weights = self.trainable_weights()
         self.optimizer = torch.optim.AdamW(self.weights, lr=settings.lr, betas=(0.9, 0.95), weight_decay=0.0)
@@ -142,12 +149,13 @@ class Trainer:
 
     def train(self, examples, speedtest=0):
         """Runs the steps and returns the run record (with the loss, time and learning rate of every step).
-        The clock starts at the first step; the loop stops before a step would end past the time limit."""
+        The clock starts at the first step; the loop stops before a step would end past the time limit.
+        A speed test (speedtest > 0) trains for real: the model and the optimizer have changed afterwards."""
         settings, model = self.settings, self.model
         batches = iter(Batcher(examples, self.tokenizer, settings.batch, random.Random(settings.seed)))
         planned, limit = speedtest or settings.steps, settings.minutes * 60
         clock = settings.schedule == "time" and not speedtest
-        schedule = ClockSchedule(limit, settings.warmup) if clock else StepSchedule(planned, settings.warmup)
+        schedule = TimeSchedule(limit, settings.warmup) if clock else StepSchedule(planned, settings.warmup)
         model.train()
         log, started, step_seconds, stop = [], time.monotonic(), 0.0, "planned steps done"
         for step in range(planned):

@@ -51,7 +51,8 @@ def main():
     options = cli.parse_args()
     if options.train_layers and options.arch != "dense":
         cli.error("--train-layers works with --arch dense only")
-    if options.minutes <= 0 or options.batch < 1 or options.speedtest < 0 or (options.steps or 1) < 1:
+    if options.minutes <= 0 or options.batch < 1 or options.speedtest < 0 or \
+            (options.steps is not None and options.steps < 1):
         cli.error("--minutes must be above 0, --batch and --steps at least 1, and --speedtest 0 or more")
     if options.steps is None:  # the step schedule needs a plan; the clock schedule needs only the time limit
         options.steps = 60 if options.schedule == "steps" else 1_000_000

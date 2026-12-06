@@ -50,19 +50,24 @@ class SafetensorsFile:
             data = bytearray(self.path.stat().st_size - stream.tell())
             if stream.readinto(data) != len(data):
                 raise ValueError(f"{self.path}: the file is shorter than expected")
-        tensors = {}
+        tensors, spans = {}, []
         for name, info in header.items():
             if name == "__metadata__":
                 continue
             dtype, (begin, end) = DTYPES[info["dtype"]], info["data_offsets"]
             item = torch.empty((), dtype=dtype).element_size()
-            if not 0 <= begin <= end <= len(data) or end - begin != math.prod(info["shape"]) * item:
+            if min(info["shape"], default=0) < 0 or not 0 <= begin <= end <= len(data) or \
+                    end - begin != math.prod(info["shape"]) * item:
                 raise ValueError(f"{self.path}: tensor {name} does not fit its place in the file")
+            spans.append((begin, end))
             count = (end - begin) // item
             if count == 0:
                 tensors[name] = torch.empty(info["shape"], dtype=dtype)
-            else:
+            else:  # a view into `data`, not a copy: writing to the tensor would change `data`
                 tensors[name] = torch.frombuffer(data, dtype=dtype, count=count, offset=begin).reshape(info["shape"])
+        edges = [edge for span in sorted(spans) for edge in span]
+        if edges and (edges[0] != 0 or edges[-1] != len(data) or edges[1:-1:2] != edges[2::2]):
+            raise ValueError(f"{self.path}: the tensors overlap, leave gaps, or do not fill the file")
         return tensors
 
     def write(self, tensors, metadata=None):
@@ -80,6 +85,7 @@ class SafetensorsFile:
         with open(self.path, "wb") as stream:
             stream.write(struct.pack("<Q", len(text)) + text)
             for _, tensor in items:
+                # contiguous(): a slice or a transposed tensor can be spread out in memory; this makes one block
                 tensor = tensor.detach().cpu().contiguous()
                 # The tensor's raw bytes, read straight from its memory. (Without NumPy, which this project does
                 # not use and which has no bfloat16 type anyway.)

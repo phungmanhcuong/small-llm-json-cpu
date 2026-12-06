@@ -99,3 +99,12 @@ def test_a_byte_level_step_without_its_pattern_is_refused(tmp_path):
     (tmp_path / "tokenizer.json").write_text(json.dumps(spec), encoding="utf-8")
     with pytest.raises(ValueError):
         ByteLevelBPETokenizer.from_file(tmp_path / "tokenizer.json")
+
+
+def test_special_token_flags_it_cannot_follow_are_refused(tmp_path):
+    """Gemini review, round 3: flags such as single_word were ignored."""
+    spec = json.loads((FIXTURES / "smollm2_tokenizer.json").read_text(encoding="utf-8"))
+    spec["added_tokens"][0]["single_word"] = True
+    (tmp_path / "tokenizer.json").write_text(json.dumps(spec), encoding="utf-8")
+    with pytest.raises(ValueError, match="not supported"):
+        ByteLevelBPETokenizer.from_file(tmp_path / "tokenizer.json")

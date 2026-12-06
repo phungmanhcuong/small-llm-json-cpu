@@ -103,3 +103,15 @@ def test_the_reader_refuses_a_cut_off_header(tmp_path):
     for reader in (SafetensorsFile(path).header, SafetensorsFile(path).read):
         with pytest.raises(ValueError, match="complete"):
             reader()
+
+
+def test_the_reader_refuses_overlapping_tensors(tmp_path):
+    """Gemini review, round 3: two tensors on the same bytes, or bytes left over, went unnoticed."""
+    path = tmp_path / "w.safetensors"
+    SafetensorsFile(path).write({"a": torch.ones(2), "b": torch.zeros(2)})
+    raw = path.read_bytes()
+    size = struct.unpack("<Q", raw[:8])[0]
+    header = raw[8:8 + size].decode().replace('"data_offsets":[8,16]', '"data_offsets":[0, 8]')  # same length
+    path.write_bytes(raw[:8] + header.encode() + raw[8 + size:])
+    with pytest.raises(ValueError, match="overlap"):
+        SafetensorsFile(path).read()

@@ -5,6 +5,7 @@ the same bytes, and a file that was changed or cut short is caught.
 """
 import hashlib
 import os
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -34,12 +35,17 @@ class ModelFiles:
             if path.exists() and self.sha256(path) == digest:
                 continue
             print(f"downloading {name} into {self.folder} ...", flush=True)
-            part = path.with_name(path.name + ".part")  # a cut-off or wrong download never takes the file's name
-            self.download(f"{self.base_url}/{name}", part)
-            if self.sha256(part) != digest:
-                part.unlink()
-                raise ValueError(f"{name}: the downloaded file is not the pinned one (its SHA-256 differs)")
-            part.replace(path)
+            # A new temporary file for each download: a cut-off or wrong download never takes the file's name,
+            # and two programs downloading at once do not write into the same file.
+            with tempfile.NamedTemporaryFile(dir=self.folder, prefix=f".{name}.", suffix=".part", delete=False) as tmp:
+                part = Path(tmp.name)
+            try:
+                self.download(f"{self.base_url}/{name}", part)
+                if self.sha256(part) != digest:
+                    raise ValueError(f"{name}: the downloaded file is not the pinned one (its SHA-256 differs)")
+                part.replace(path)
+            finally:
+                part.unlink(missing_ok=True)
         return self.folder
 
     @staticmethod

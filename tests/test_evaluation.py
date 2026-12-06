@@ -80,3 +80,10 @@ def test_a_short_trial_run_keeps_its_own_file(tmp_path):
     Evaluator(model, tokenizer, batch=2, max_new_tokens=2).test_file(tests, tmp_path, limit=2)
     assert (tmp_path / "predictions_test_tiny_first2.jsonl").exists()
     assert not (tmp_path / "predictions_test_tiny.jsonl").exists()
+
+
+def test_a_field_written_twice_or_nan_is_not_valid_json():
+    """Gemini review, round 3: Python's JSON reader keeps the last copy of a field, and accepts NaN."""
+    twice = text(RIGHT)[:-1] + ',"action":"cancel"}'
+    assert SCORER.parse(twice) is None
+    assert SCORER.parse(text({**RIGHT, "quantity": 1}).replace("1", "NaN", 1)) is None
