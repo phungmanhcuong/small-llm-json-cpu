@@ -67,6 +67,15 @@ def lr_scale(step, planned, warmup):
     return 1 - 0.9 * (step - warm + 1) / max(1, planned - warm)
 
 
+def lr_scale_time(step, elapsed, limit, warmup):
+    """Like lr_scale, but the fall follows the clock: full rate after warm-up, 10% when the time limit is reached.
+    Use it to give several kinds of model the same training time without guessing their speed."""
+    warm = max(1, warmup)
+    if step < warm:
+        return (step + 1) / warm
+    return max(0.1, 1 - 0.9 * elapsed / limit)
+
+
 def choose_trainable(model, layers):
     """Train only the top `layers` transformer blocks (0 = every weight)."""
     blocks = model.model.layers
@@ -100,6 +109,9 @@ def main():
     cli.add_argument("--batch", type=int, default=8)
     cli.add_argument("--lr", type=float, default=2e-4)
     cli.add_argument("--warmup", type=int, default=5)
+    cli.add_argument("--schedule", choices=("steps", "time"), default="steps",
+                     help="steps: the rate falls to 10%% by the last planned step; time: it falls to 10%% at --minutes, "
+                          "and training runs until then (--steps is only an upper bound)")
     cli.add_argument("--train-layers", type=int, default=0, help="train only the top N blocks (0 = all)")
     cli.add_argument("--threads", type=int, default=8)
     cli.add_argument("--seed", type=int, default=0)
@@ -143,7 +155,10 @@ def main():
         if not options.speedtest and elapsed + step_seconds > limit:
             stop = f"time limit: the next step would end after {options.minutes} minutes"
             break
-        scale = lr_scale(step, planned, options.warmup)
+        if options.schedule == "time" and not options.speedtest:
+            scale = lr_scale_time(step, elapsed, limit, options.warmup)
+        else:
+            scale = lr_scale(step, planned, options.warmup)
         for group in optimizer.param_groups:
             group["lr"] = options.lr * scale
         begin = time.monotonic()

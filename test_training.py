@@ -68,3 +68,12 @@ def test_learning_rate_schedule():
     assert scales[5] < 1.0  # the peak is not repeated
     assert abs(scales[-1] - 0.1) < 1e-9  # ends at exactly 10%
     assert train.lr_scale(0, 10, 0) == 1.0  # no warm-up: no division by zero
+
+
+def test_time_schedule_falls_with_the_clock():
+    limit = 600.0
+    assert [train.lr_scale_time(s, 0.0, limit, 5) for s in range(5)] == [0.2, 0.4, 0.6, 0.8, 1.0]  # warm-up as before
+    assert train.lr_scale_time(5, 0.0, limit, 5) == 1.0
+    assert abs(train.lr_scale_time(50, 300.0, limit, 5) - 0.55) < 1e-9  # halfway through the time: 55%
+    assert abs(train.lr_scale_time(99, limit, limit, 5) - 0.1) < 1e-9  # 10% at the limit
+    assert train.lr_scale_time(99, 2 * limit, limit, 5) == 0.1  # never below 10%

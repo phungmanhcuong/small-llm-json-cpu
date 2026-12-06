@@ -61,7 +61,9 @@ instructions that list the fields, and two worked examples (`INSTRUCTIONS` in `c
 - **Batches of 8 messages.** Every weight is trained, unless `--train-layers N` limits training to the
   top N layers (dense models only).
 - **Learning rate 2e-4 (AdamW).** It rises over the first 5 steps, then falls in a straight line to 10%
-  of its peak by the last planned step.
+  of its peak by the last planned step. With `--schedule time` it falls with the clock instead: it
+  reaches 10% at the time limit, and training runs until then. That gives several kinds of model the
+  same training time without guessing their speed.
 - **32-bit numbers on the CPU.** The training server has no bfloat16 instructions
   ([`runs/environment.txt`](../runs/environment.txt)).
 - **A time limit.** Before each step, the script checks its own clock and stops if that step would

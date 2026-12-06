@@ -130,6 +130,8 @@ model picks its answers without any randomness. Every answer it gave is in
   `--minutes` is a safety stop: training stops before a step that would probably end after it,
   judged by how long the last step took. So a run can end a few seconds over (the MoE run here took
   541.7<!--moe_c1/seconds--> seconds with a 9-minute stop), but never by a whole step.
+- **Same time for every kind.** `--schedule time --minutes 8.5 --steps 10000` lets the learning rate
+  fall with the clock and trains until the time is up, so no speed test is needed.
 - **Kind of model.** `--arch dense` (the default), `--arch loop` or `--arch moe`; see
   [docs/model-kinds.md](docs/model-kinds.md). Each kind runs at its own speed, so run `--speedtest` for each.
 - **Faster steps (dense only).** `--train-layers N` trains only the top N of the 30 layers.
