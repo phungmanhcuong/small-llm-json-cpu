@@ -10,13 +10,17 @@ JUnit is used only by the tests.
 |---|---|---|
 | Python's random numbers (`random.Random`) | `smalljson.util.PythonRandom` | numbers recorded from Python, 6 seeds |
 | Python's JSON text (`json.dumps`, `repr` of floats) | `smalljson.util.Json`, `PythonFloat` | texts recorded from Python, 900+ floats |
+| The answer, the prompt format (`task.py`, `prompt.py`) | `smalljson.task` | the exact prompt and answer text |
+| Making the practice data (`data.py`, `phrasing.py`, `make_data.py`) | `smalljson.data`, job `make-data` | the SHA-256 of all 4 shipped data files: same bytes as Python |
 
 The reference files come from `tests/fixtures/recorders/record_java_fixtures.py` (Python standard library only).
 
-## Build and test
+## Build, test, run
 
 ```bash
-mvn -q -f java/pom.xml test
+mvn -q -f java/pom.xml test                          # all Java tests
+mvn -q -f java/pom.xml package -DskipTests           # builds java/target/smalljson.jar
+java -jar java/target/smalljson.jar make-data data   # same files as: python3 make_data.py data
 ```
 
 The tests read the shared files of the repo (`tests/fixtures`, `data`, `runs`), so they run from the repo's top

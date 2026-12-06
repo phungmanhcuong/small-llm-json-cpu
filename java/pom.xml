@@ -57,6 +57,8 @@
         <configuration>
           <!-- the tests read the shared files of the repo (tests/fixtures, data, runs) from the folder above -->
           <workingDirectory>${project.basedir}/..</workingDirectory>
+          <!-- what the tests print goes to target/surefire-reports/*-output.txt, not the screen -->
+          <redirectTestOutputToFile>true</redirectTestOutputToFile>
           <argLine>-Xmx4g</argLine>
         </configuration>
       </plugin>
