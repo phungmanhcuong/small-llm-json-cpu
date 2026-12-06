@@ -159,7 +159,7 @@ def example(rng, patterns, places, varied=0.0, quarter_to=0.0):
     day = rng.choice(DAYS)
     quarter = bool(quarter_to) and rng.random() < quarter_to
     if quarter:  # "quarter to X" is 45 minutes past the hour before X, the slip run 1 made most
-        hour, minute = rng.choice([h for h in range(8, 19) if h != 11]), 45
+        hour, minute = rng.choice([h for h in range(8, 20) if h != 11]), 45
     else:
         hour, minute = rng.randint(8, 19), rng.choice([0, 15, 30, 45])
     place = made_up_place(rng) if varied and rng.random() < varied else rng.choice(places)
@@ -186,12 +186,18 @@ def example(rng, patterns, places, varied=0.0, quarter_to=0.0):
     return {"message": message, "answer": answer}
 
 
+def same_text(message):
+    """The form used to decide whether two messages are the same: lower case, no end punctuation."""
+    return message.lower().strip().rstrip(".!?")
+
+
 def build(rng, count, patterns, places, taken, varied=0.0, quarter_to=0.0):
     rows = []
     while len(rows) < count:
         row = example(rng, patterns, places, varied, quarter_to)
-        if row["message"] not in taken:  # no message appears twice, in any file
-            taken.add(row["message"])
+        key = same_text(row["message"])
+        if key not in taken:  # no message appears twice in any file, even in another case or without the end period
+            taken.add(key)
             rows.append(row)
     return rows
 
@@ -207,11 +213,13 @@ def main():
     cli.add_argument("--quarter-to", type=float, default=0.0, help="share of training rows with a 'quarter to' time")
     cli.add_argument("--avoid", nargs="*", default=[], help="files whose messages must not appear in training")
     options = cli.parse_args()
+    if options.train_only and not options.avoid:
+        cli.error("--train-only needs --avoid with the test files, so no test message can reach training")
 
     rng, taken = random.Random(options.seed), set()
     for path in options.avoid:  # never train on a test message
         with open(path) as stream:
-            taken |= {json.loads(line)["message"] for line in stream}
+            taken |= {same_text(json.loads(line)["message"]) for line in stream}
     files = {"train": build(rng, options.train, TRAIN_PATTERNS, TRAIN_PLACES, taken,
                             options.varied_places, options.quarter_to)}
     if not options.train_only:

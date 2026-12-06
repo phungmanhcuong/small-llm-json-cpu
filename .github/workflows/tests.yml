@@ -8,11 +8,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install the test tools
-        run: pip install pytest ruff
+      - name: Install the test tools, and PyTorch for the model tests (CPU build)
+        run: |
+          pip install pytest ruff
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install transformers safetensors
       - name: Lint
         run: ruff check --line-length 120 .
-      - name: Data maker and message checker tests (no model needed)
+      - name: Tests (the model tests use a tiny random model, no download)
         run: python -m pytest -q
       - name: Build the data and show its size
         run: python make_data.py data && wc -l data/*.jsonl

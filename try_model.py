@@ -12,8 +12,9 @@ import sys
 import time
 
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoTokenizer
 
+from architectures import load_model
 from common import END, PROMPT
 
 
@@ -22,7 +23,7 @@ def main():
         sys.exit(__doc__)
     folder = sys.argv[1]
     tokenizer = AutoTokenizer.from_pretrained(folder)
-    model = AutoModelForCausalLM.from_pretrained(folder, dtype=torch.float32).eval()
+    model = load_model(folder)
     end_id = tokenizer.convert_tokens_to_ids(END)
     messages = sys.argv[2:] or (line.strip() for line in sys.stdin if line.strip())
     for message in messages:

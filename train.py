@@ -18,6 +18,7 @@ import torch
 from torch.nn import functional as F
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from architectures import DEFAULTS, balance_loss, describe, save_model, transform
 from common import END, MODEL, PROMPT, answer_text, read
 
 
@@ -77,6 +78,12 @@ def main():
     cli.add_argument("--extra", nargs="*", default=[], help="more training files to mix in, e.g. gemini/gemini_train.jsonl")
     cli.add_argument("--out", default="model")
     cli.add_argument("--model", default=MODEL)
+    cli.add_argument("--arch", choices=list(DEFAULTS), default="dense", help="dense, loop or moe (see architectures.py)")
+    cli.add_argument("--loops", type=int, default=2, help="loop: how many times the kept layers run")
+    cli.add_argument("--experts", type=int, default=4, help="moe: experts per MoE block")
+    cli.add_argument("--topk", type=int, default=2, help="moe: experts used per token")
+    cli.add_argument("--moe-every", type=int, default=2, help="moe: every Nth layer gets experts")
+    cli.add_argument("--balance", type=float, default=0.01, help="moe: weight of the load-balancing loss")
     cli.add_argument("--steps", type=int, default=60, help="planned optimizer steps (sets the schedule)")
     cli.add_argument("--minutes", type=float, default=9.5, help="hard limit for the training loop")
     cli.add_argument("--batch", type=int, default=8)
@@ -96,10 +103,17 @@ def main():
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = END
     model = AutoModelForCausalLM.from_pretrained(options.model, dtype=torch.float32)
+    arch = {"arch": options.arch}
+    if options.arch == "loop":
+        arch["loops"] = options.loops
+    if options.arch == "moe":
+        arch.update(experts=options.experts, topk=options.topk, every=options.moe_every)
+    if options.train_layers and options.arch != "dense":
+        cli.error("--train-layers works with --arch dense only")
+    transform(model, arch)
     model.train()
     trainable = choose_trainable(model, options.train_layers)
-    total = sum(p.numel() for p in model.parameters())
-    print(f"model {options.model}: {total:,} weights, training {sum(p.numel() for p in trainable):,} "
+    print(f"model {options.model} as {options.arch}: {describe(model)}, training {sum(p.numel() for p in trainable):,} "
           f"(top {options.train_layers or 'all'} blocks), {options.threads} threads; "
           f"loaded in {time.monotonic() - loaded:.1f} s", flush=True)
     optimizer = torch.optim.AdamW(trainable, lr=options.lr, betas=(0.9, 0.95), weight_decay=0.0)
@@ -117,20 +131,23 @@ def main():
         if not options.speedtest and elapsed + step_seconds > limit:
             stop = f"time limit: the next step would end after {options.minutes} minutes"
             break
-        scale = min(1.0, (step + 1) / options.warmup) * (1 - 0.9 * step / planned)  # warm up, then fall to 10%
+        warm = max(1, options.warmup)  # warm up to the full rate, then fall in a straight line to 10% of it
+        scale = (step + 1) / warm if step < warm else 1 - 0.9 * (step - warm) / max(1, planned - warm)
         for group in optimizer.param_groups:
             group["lr"] = options.lr * scale
         begin = time.monotonic()
         ids, target, mask = encode(tokenizer, next(stream))
-        loss = answer_loss(model, ids, target, mask)
+        answer = answer_loss(model, ids, target, mask)
+        loss = answer + options.balance * balance_loss(model) if options.arch == "moe" else answer
         loss.backward()
         torch.nn.utils.clip_grad_norm_(trainable, 1.0)
         optimizer.step()
         optimizer.zero_grad(set_to_none=True)
         step_seconds = time.monotonic() - begin
-        log.append({"step": step + 1, "loss": round(loss.item(), 4), "seconds": round(step_seconds, 2),
+        # "loss" is the answer loss only, so it can be compared across dense, loop and moe.
+        log.append({"step": step + 1, "loss": round(answer.item(), 4), "seconds": round(step_seconds, 2),
                     "tokens": int(mask.sum()), "lr": options.lr * scale})
-        print(f"step {step + 1:4d}  loss {loss.item():.4f}  {step_seconds:5.2f} s  "
+        print(f"step {step + 1:4d}  loss {answer.item():.4f}  {step_seconds:5.2f} s  "
               f"elapsed {time.monotonic() - started:6.1f} s", flush=True)
     wall = time.monotonic() - started
 
@@ -140,9 +157,8 @@ def main():
               f"(mean of {len(timed)} steps after the first)", flush=True)
         return
     out = Path(options.out)
-    model.save_pretrained(out)
-    tokenizer.save_pretrained(out)
-    run = {"model": options.model, "steps_done": len(log), "steps_planned": options.steps, "stop": stop,
+    save_model(model, tokenizer, out, arch)
+    run = {"model": options.model, "arch": arch, "weights": describe(model), "steps_done": len(log), "steps_planned": options.steps, "stop": stop,
            "training_seconds": round(wall, 1), "examples_seen": len(log) * options.batch,
            "train_rows": len(rows), "settings": vars(options), "log": log}
     (out / "run.json").write_text(json.dumps(run, indent=1) + "\n")
