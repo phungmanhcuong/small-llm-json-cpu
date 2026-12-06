@@ -16,6 +16,8 @@ JUnit is used only by the tests.
 
 | The tokenizer (`tokenizer.py`) | `smalljson.tokenizer` | Hugging Face's own token numbers (132 tricky texts, 200 prompts, 4,000 messages), 400 texts with characters of every Unicode group, Python's handling of broken UTF-8 |
 
+| Weight files, 16-bit numbers, the downloader (`weights.py`, `engine/bfloat16.py`, `hub.py`) | `smalljson.weights`, `smalljson.hub` | a file with every number type written by Python: Java reads it and writes the same bytes; PyTorch's 16-bit rounding; the format checks |
+
 Python's regular expressions read `\w`, `\s`, `\d` and `\b` as "any letter, space or digit of any language";
 Java's read them as plain English characters only. `smalljson.util.PyRegex` rewrites those four codes into
 explicit character lists, so the checker's patterns mean the same thing in both languages.
