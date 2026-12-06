@@ -1,0 +1,171 @@
+# Lesson 5: Training
+
+**You will learn:** what happens in one training step, what the loss measures, how the learning rate changes
+during a run, and how training stays under a time limit.
+**Code:** [`smalljson/training.py`](../../smalljson/training.py)
+
+## One training step
+
+```mermaid
+flowchart TB
+    B["8 examples:<br>message + right answer"] --> T["token numbers and labels:<br>answer tokens are scored,<br>prompt tokens are not"]
+    T --> M["model: scores for the next token<br>at every position"]
+    M --> L["loss: how surprised the model was<br>by each right answer token, on average"]
+    L --> G["backward pass: for every weight,<br>the direction that makes the loss smaller<br>(the gradient)"]
+    G --> C["clip: limit the size of the change"]
+    C --> U["AdamW: move every weight a little;<br>the learning rate sets how far"]
+    U -->|next step| B
+```
+
+## Only the answer is scored
+
+Each example is the prompt followed by the right answer. At every position, the model predicts the next
+token, but only the predictions inside the answer count. So the model learns to write answers, not to repeat
+messages. The labels mark the prompt and the padding as "not scored" (`NOT_SCORED`, the number -100).
+
+## The loss
+
+For each answer token, the model gives some probability to the right token. The loss of that token is
+minus the logarithm of that probability ("cross-entropy"), and the step's loss is the average:
+
+| Probability of the right token | Loss |
+|---|---|
+| 1.0 (sure and right) | 0 |
+| 0.5 | 0.69 |
+| 0.1 | 2.30 |
+| 0.01 | 4.61 |
+
+The dense model in comparison 2 started at a loss of 1.9316<!--dense_c2/loss@1--> and ended at
+0.0001<!--dense_c2/loss@139-->.
+
+## The learning rate
+
+The learning rate sets how far each step moves the weights. This project uses a peak of 0.0002 with the
+AdamW optimizer, and changes the rate during the run:
+
+- **Warm-up.** The rate rises over the first 5 steps. Big early steps could shake up what the pretrained
+  model already knows.
+- **Then it falls to 10% of the peak.** Big steps early, small careful steps at the end.
+- **Two ways to plan the fall.** `--schedule steps` reaches 10% at the last planned step.
+  `--schedule time` reaches 10% when the time limit is up; comparison 2 used it to give every kind of
+  model the same minutes.
+
+The charts below are drawn from the numbers in `runs/`, by `make_results.py`. The loss falls fast in the
+first steps, then slowly. The gated looped model and the mixture of experts take more time per step, so
+in the same 8.5 minutes they take fewer steps.
+
+<!-- charts:start -->
+```mermaid
+xychart-beta
+    title "dense (dense_c2): answer loss at each step"
+    x-axis "training step" 1 --> 139
+    y-axis "loss" 0 --> 2
+    line [1.9316, 1.4477, 0.8548, 0.2685, 0.1115, 0.3207, 0.2157, 0.124, 0.1062, 0.0689, 0.0619, 0.0728, 0.1068, 0.0619, 0.0779, 0.0586, 0.0553, 0.0328, 0.1215, 0.062, 0.0555, 0.0462, 0.0249, 0.0338, 0.0288, 0.024, 0.0247, 0.0208, 0.0407, 0.0147, 0.018, 0.0319, 0.0257, 0.0175, 0.026, 0.0354, 0.0549, 0.0576, 0.0094, 0.0493, 0.0025, 0.0131, 0.0187, 0.0052, 0.0163, 0.0085, 0.0085, 0.0101, 0.0039, 0.0017, 0.0192, 0.0013, 0.009, 0.0232, 0.0041, 0.0026, 0.0008, 0.0005, 0.0208, 0.0038, 0.0054, 0.0046, 0.0058, 0.0328, 0.0063, 0.0078, 0.0143, 0.0176, 0.0022, 0.0092, 0.002, 0.004, 0.004, 0.0206, 0.0215, 0.0098, 0.0055, 0.0004, 0.0021, 0.0078, 0.0017, 0.0007, 0.002, 0.0045, 0.0012, 0.0102, 0.0027, 0.0003, 0.0015, 0.0003, 0.0009, 0.0011, 0.0077, 0.0117, 0.0004, 0.0004, 0.0087, 0.0108, 0.0236, 0.0061, 0.0023, 0.0314, 0.0005, 0.0001, 0.0068, 0.0026, 0.0003, 0.015, 0.0173, 0.0053, 0.0015, 0.0007, 0.0045, 0.0004, 0.0003, 0.0025, 0.0031, 0.0001, 0.0008, 0.0002, 0.0001, 0.0002, 0.0113, 0.0011, 0.0001, 0.0199, 0.0001, 0.0002, 0.0001, 0.0014, 0.0065, 0.0001, 0.0001, 0.0043, 0.004, 0.0001, 0.0003, 0.0001, 0.0001]
+```
+
+```mermaid
+xychart-beta
+    title "gated looped (loop_v2): answer loss at each step"
+    x-axis "training step" 1 --> 89
+    y-axis "loss" 0 --> 2
+    line [1.9316, 1.4477, 0.8549, 0.2685, 0.1114, 0.3209, 0.2135, 0.1209, 0.1054, 0.0674, 0.0617, 0.0711, 0.1065, 0.0623, 0.076, 0.0581, 0.054, 0.0323, 0.12, 0.061, 0.0546, 0.0449, 0.0227, 0.033, 0.0308, 0.024, 0.0246, 0.0209, 0.0405, 0.0155, 0.0192, 0.0321, 0.0261, 0.0191, 0.0289, 0.0371, 0.057, 0.058, 0.0106, 0.0264, 0.0041, 0.0113, 0.0198, 0.0032, 0.0131, 0.0109, 0.0062, 0.0106, 0.0036, 0.0015, 0.0159, 0.0008, 0.0064, 0.0105, 0.0005, 0.0023, 0.0007, 0.0021, 0.0243, 0.0007, 0.0022, 0.005, 0.0022, 0.0011, 0.0064, 0.0104, 0.0129, 0.0153, 0.0013, 0.001, 0.0022, 0.0003, 0.0011, 0.0147, 0.0076, 0.007, 0.0041, 0.0055, 0.0004, 0.0046, 0.0005, 0.0003, 0.0191, 0.0016, 0.0006, 0.0025, 0.0009, 0.0008, 0.001]
+```
+
+```mermaid
+xychart-beta
+    title "mixture of experts (moe_c2): answer loss at each step"
+    x-axis "training step" 1 --> 97
+    y-axis "loss" 0 --> 2
+    line [1.9316, 1.4215, 0.8131, 0.2551, 0.1111, 0.3131, 0.1905, 0.3335, 0.1148, 0.0797, 0.0719, 0.0788, 0.1129, 0.0601, 0.0825, 0.0702, 0.0763, 0.0566, 0.1084, 0.0558, 0.0645, 0.0583, 0.0258, 0.0478, 0.0363, 0.028, 0.0313, 0.0247, 0.037, 0.0143, 0.0231, 0.0284, 0.0281, 0.0194, 0.0346, 0.0608, 0.0485, 0.0458, 0.0082, 0.0106, 0.0208, 0.0068, 0.0156, 0.0033, 0.0048, 0.0097, 0.0178, 0.0137, 0.007, 0.0012, 0.0027, 0.0016, 0.0092, 0.0099, 0.0032, 0.001, 0.0027, 0.0686, 0.0331, 0.0067, 0.0048, 0.0093, 0.005, 0.0043, 0.0077, 0.0115, 0.0132, 0.0227, 0.0028, 0.001, 0.0008, 0.0013, 0.0008, 0.0203, 0.0229, 0.0157, 0.0102, 0.0017, 0.0015, 0.0094, 0.0021, 0.0011, 0.004, 0.0041, 0.0032, 0.0046, 0.0029, 0.0014, 0.005, 0.0012, 0.0017, 0.0027, 0.0177, 0.0057, 0.0015, 0.0006, 0.0232]
+```
+
+```mermaid
+xychart-beta
+    title "dense (dense_c2): learning rate as a share of its peak"
+    x-axis "training step" 1 --> 139
+    y-axis "share of peak" 0 --> 1
+    line [0.2, 0.4, 0.6, 0.8, 1, 0.966, 0.961, 0.956, 0.951, 0.946, 0.94, 0.933, 0.92, 0.906, 0.901, 0.895, 0.89, 0.885, 0.879, 0.874, 0.869, 0.863, 0.857, 0.852, 0.847, 0.842, 0.837, 0.831, 0.825, 0.811, 0.797, 0.792, 0.787, 0.781, 0.776, 0.771, 0.765, 0.76, 0.756, 0.75, 0.745, 0.74, 0.735, 0.73, 0.724, 0.717, 0.704, 0.69, 0.685, 0.68, 0.675, 0.67, 0.665, 0.659, 0.654, 0.647, 0.642, 0.636, 0.631, 0.625, 0.62, 0.613, 0.603, 0.589, 0.58, 0.576, 0.571, 0.566, 0.56, 0.555, 0.549, 0.544, 0.539, 0.534, 0.529, 0.524, 0.518, 0.512, 0.505, 0.494, 0.481, 0.473, 0.468, 0.463, 0.457, 0.452, 0.447, 0.442, 0.437, 0.43, 0.425, 0.419, 0.413, 0.407, 0.402, 0.396, 0.384, 0.37, 0.362, 0.357, 0.352, 0.347, 0.341, 0.336, 0.33, 0.325, 0.32, 0.315, 0.309, 0.303, 0.297, 0.292, 0.283, 0.269, 0.258, 0.252, 0.246, 0.241, 0.235, 0.23, 0.225, 0.218, 0.213, 0.208, 0.203, 0.197, 0.192, 0.186, 0.181, 0.17, 0.156, 0.147, 0.14, 0.135, 0.129, 0.124, 0.118, 0.113, 0.108]
+```
+<!-- charts:end -->
+
+## Staying under the time limit
+
+Before each step, the trainer checks its own clock. If the time so far plus the length of the last step
+would pass `--minutes`, it stops. A run can therefore end a few seconds over the limit, but never by a whole
+step.
+
+## Settings used in this project
+
+| Setting | Value | Why |
+|---|---|---|
+| batch | 8 examples | small enough for a CPU step of a few seconds |
+| peak learning rate | 0.0002 | a common size for fine-tuning a small model |
+| AdamW betas | 0.9, 0.95 | how much the optimizer smooths the gradients over steps |
+| weight decay | 0 | short runs, so no need to pull weights toward zero |
+| gradient clipping | 1.0 | stops one odd batch from moving the weights too far |
+| numbers | 32-bit | the training server has no fast 16-bit math for training |
+
+## Try it
+
+Look at the labels of one example: which tokens are scored?
+
+```python
+>>> import random
+>>> from smalljson.data import DatasetBuilder
+>>> from smalljson.tokenizer import ByteLevelBPETokenizer
+>>> from smalljson.training import NOT_SCORED, Batcher
+>>> tokenizer = ByteLevelBPETokenizer.from_file("tests/fixtures/smollm2_tokenizer.json")
+>>> example = DatasetBuilder(1).make_files(train=1, train_only=True)["train"][0]
+>>> example.message
+'Hello team. Is it possible to send over 3 pallets to Victoria Dock on Fri at 09:45? Thank you.'
+>>> ids, labels, real = Batcher([example], tokenizer, 1, random.Random(0)).encode([example])
+>>> scored = labels[0] != NOT_SCORED
+>>> int((~scored).sum()), int(scored.sum())   # tokens in the prompt, tokens in the answer
+(44, 38)
+>>> tokenizer.decode(labels[0][scored].tolist())
+'{"action":"delivery","item":"pallet","quantity":3,"day":"Friday","time":"09:45","place":"Victoria Dock","urgent":false}<|im_end|>'
+```
+
+The learning rate of a 60-step run, as a share of the peak:
+
+```python
+>>> from smalljson.training import StepSchedule
+>>> schedule = StepSchedule(planned=60, warmup=5)
+>>> [round(schedule.scale(step, elapsed=0), 2) for step in (0, 1, 2, 3, 4, 5, 30, 59)]
+[0.2, 0.4, 0.6, 0.8, 1.0, 0.98, 0.57, 0.1]
+```
+
+Train a tiny random model for a few steps and watch its loss fall:
+
+```python
+>>> import torch
+>>> from smalljson.kinds import Dense
+>>> from smalljson.model import LanguageModel, ModelConfig
+>>> from smalljson.training import Trainer, TrainingSettings
+>>> _ = torch.manual_seed(0)
+>>> model = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=2,
+...                                   num_attention_heads=4, num_key_value_heads=2, head_dim=8))
+>>> examples = DatasetBuilder(1).make_files(train=24, train_only=True)["train"]
+>>> trainer = Trainer(model, Dense(), tokenizer, TrainingSettings(steps=6, batch=4, lr=0.003, warmup=1))
+>>> run = trainer.train(examples)   # doctest: +ELLIPSIS
+step    1  loss ...
+>>> run["log"][0]["loss"] > run["log"][-1]["loss"]
+True
+```
+
+## Check yourself
+
+1. Why is the loss of the prompt tokens not counted?
+   <details><summary>Answer</summary>
+
+   The model would then also learn to predict the customers' messages, which is not its job, and the
+   training time would be split between two goals.
+   </details>
+2. A run's loss is 0.0001. Does that mean the model will get every test message right?
+   <details><summary>Answer</summary>
+
+   No. The loss is measured on training examples. A model can learn its training data almost perfectly
+   and still fail on new wording; that is what the test files are for.
+   </details>
+
+Next: [Lesson 6, testing](06-testing.md)

@@ -4,9 +4,13 @@
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
 
 A worked example for learning how fine-tuning works. A small ready-made language model
-(SmolLM2-135M-Instruct, 135 million weights) learns one narrow job in under 10 minutes, on an
-8-core ARM server with no GPU. Every number on this page comes from the files in [`runs/`](runs/),
-and a test fails if the page and the files disagree.
+(SmolLM2-135M-Instruct, 135 million weights) learns one narrow job in under 10 minutes, on an 8-core CPU
+with no GPU.
+
+- **Every part is in this repo, in plain Python.** The model, the tokenizer, the training loop and the
+  tests are written out in readable classes. The only library is PyTorch ([`dependencies.txt`](dependencies.txt)).
+- **Every number comes from the evidence.** The scores on this page come from the files in
+  [`runs/`](runs/), and a test fails if the page and the files disagree.
 
 **The job:** turn a short delivery request into fixed JSON fields.
 
@@ -15,23 +19,78 @@ Hi! Please grab eleven parcels from Castle Street. Time: tmrw at quarter to 2 in
 -> {"action":"pickup","item":"parcel","quantity":11,"day":"tomorrow","time":"13:45","place":"Castle Street","urgent":true}
 ```
 
-To get this right, the model must pick the action from many verbs ("grab" means pickup), turn words
-into numbers ("eleven" is 11), turn spoken times into 24-hour times ("quarter to 2 in the afternoon"
-is 13:45), and copy the place name exactly.
+To get this right, the model must pick the action from many verbs ("grab" means pickup), turn words into
+numbers ("eleven" is 11), turn spoken times into 24-hour times ("quarter to 2 in the afternoon" is 13:45),
+and copy the place name exactly.
 
-## What you can learn here
+## The whole project in one picture
 
-- **What fine-tuning does.** Before training, the model gets at most 3.5%<!--before/test_new--> of the answers fully
-  right. After 7 minutes of training it gets 96.5%<!--r1/test_same--> of familiar-looking messages right.
-- **Why the test data matters.** Messages with new wording and new place names show what the model
-  really learned: the first trained model got only 75.5%<!--r1/test_new--> of those right.
-- **How to fix a weakness with data.** More varied training data raised that to 89.0%<!--r2/test_new--> (with Gemini's
-  messages) and 92.5%<!--r3/test_new--> (with made-up place names).
+```mermaid
+flowchart LR
+    subgraph data ["1. data"]
+        C["code writes<br>3,000 messages"]
+        G["Gemini writes 600,<br>code checks each"]
+    end
+    subgraph train ["2. training"]
+        T["fine-tune the<br>pretrained model,<br>under 10 minutes"]
+    end
+    subgraph test ["3. testing"]
+        E["answer 600 test messages,<br>score strictly"]
+    end
+    C --> T
+    G --> T
+    T --> E
+    E --> R["results table<br>and lessons"]
+```
+
+## What you will see
+
+- **What fine-tuning does.** Before training, the model gets at most 3.5%<!--before/test_new--> of the
+  answers fully right. After 7 minutes of training it gets 96.5%<!--r1/test_same--> of familiar-looking
+  messages right.
+- **Why the test data matters.** Messages with new wording and new place names show what the model really
+  learned: the first trained model got only 75.5%<!--r1/test_new--> of those right.
+- **How to fix a weakness with data.** More varied training data raised that to 89.0%<!--r2/test_new-->
+  (with Gemini's messages) and 92.5%<!--r3/test_new--> (with made-up place names).
 - **How dense, looped and mixture-of-experts models differ**, and why turning a pretrained model into
-  another kind must keep its answers at the start: a first looped design that did not scored 0.0%<!--loop_v1/test_same-->,
-  and the fixed one 93.0%<!--loop_v2/test_new--> to 96.5%<!--loop_v2/test_same-->.
+  another kind must keep its answers at the start: a first looped design that did not scored
+  0.0%<!--loop_v1/test_same-->, and the fixed one 93.0%<!--loop_v2/test_new--> to
+  96.5%<!--loop_v2/test_same-->.
 
-The findings, with their caveats: [docs/lessons.md](docs/lessons.md).
+## Learn it step by step
+
+Nine short lessons, each with diagrams, a "try it" part you can type into Python, and questions to check
+yourself. Every example in them is run by the tests, so they cannot go out of date.
+
+| # | Lesson | You will learn |
+|---|---|---|
+| 1 | [The job](docs/learn/01-the-job.md) | what the model must do, and what fine-tuning means |
+| 2 | [The data](docs/learn/02-the-data.md) | training data whose answers are always right; why three test files |
+| 3 | [Tokens](docs/learn/03-tokens.md) | how text becomes numbers (BPE) |
+| 4 | [Inside the model](docs/learn/04-the-model.md) | embeddings, attention, the feed-forward part, 134 million weights |
+| 5 | [Training](docs/learn/05-training.md) | one training step, the loss, the learning rate, the time limit |
+| 6 | [Testing](docs/learn/06-testing.md) | writing answers, strict scoring, reading the mistakes |
+| 7 | [Three kinds of model](docs/learn/07-model-kinds.md) | dense, looped and mixture of experts |
+| 8 | [Experiments and lessons](docs/learn/08-experiments.md) | what the runs showed, and how to read results honestly |
+| 9 | [Exercises](docs/learn/09-exercises.md) | change one thing, guess, check |
+
+Also: a [glossary](docs/glossary.md) of every term, and a [code tour](docs/code-tour.md) that shows where
+each idea lives in the code.
+
+## Quick start
+
+You need Python 3.10 or newer. No GPU is needed.
+
+```bash
+git clone https://github.com/phungmanhcuong/small-llm-json-cpu.git
+cd small-llm-json-cpu
+python3 -m venv .venv && .venv/bin/pip install -r dependencies.txt
+.venv/bin/python make_data.py data                   # the practice data (about a second)
+.venv/bin/python train.py --out model --minutes 9    # fine-tune; downloads the 269 MB base model once
+.venv/bin/python try_model.py model "Hi, can you pick up 3 boxes from North Gate tomorrow at 5 pm?"
+```
+
+On Windows, write `.venv\Scripts\python` and `.venv\Scripts\pip` instead of `.venv/bin/...`.
 
 ## Results
 
@@ -57,14 +116,16 @@ The share of test messages where the whole JSON answer is exactly right, 200 mes
 | moe_c2 | comparison 2 (fixed code): mixture of experts | moe | 3,000 code-written + 400 Gemini-written | 776 | 8.5 min | 97.0% | 83.5% | 95.5% |
 <!-- results:end -->
 
-- All runs train on the same server: 8 ARM cores (AWS t4g.2xlarge), no GPU
+- All runs trained on the same server: 8 ARM cores (AWS t4g.2xlarge), no GPU
   ([`runs/environment.txt`](runs/environment.txt)).
-- "Training time" is the training loop, by the script's own clock. Loading and saving the model take
-  a few seconds more.
+- "Training time" is the training loop, by the script's own clock. Loading and saving the model take a few
+  seconds more.
 - Each run was done once, so differences of a few points can be chance.
-- The evidence for each run is in `runs/<run>/`: `run.json` (the settings, the loss at every step, the
-  time), `predictions_*.jsonl` (every answer the model gave) and `summary_strict.json` (the scores).
+- The evidence for each run is in `runs/<run>/`: `run.json` (the settings, and the loss and time of every
+  step), `predictions_*.jsonl` (every answer the model gave) and `summary_strict.json` (the scores).
   `python3 make_results.py` rebuilds this table from those files.
+- These runs used version 0.1 of the code, which used the `transformers` library. Version 0.2 gives the
+  same answers with its own code (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Try the trained model on your computer
 
@@ -73,16 +134,17 @@ You need Python 3.10 or newer and about 2 GB of free disk space. No GPU is neede
 The models are in [release v0.1.0](https://github.com/phungmanhcuong/small-llm-json-cpu/releases/tag/v0.1.0):
 one of each kind, with the scores of the exact files you download.
 
-**1. Get the code and install the two libraries**
+**1. Get the code and install PyTorch**
 
 ```bash
 git clone https://github.com/phungmanhcuong/small-llm-json-cpu.git
 cd small-llm-json-cpu
 python3 -m venv .venv
-.venv/bin/pip install torch transformers
+.venv/bin/pip install -r dependencies.txt
 ```
 
-On Windows, write `.venv\Scripts\python` and `.venv\Scripts\pip` instead of `.venv/bin/...`.
+On Linux, add `--index-url https://download.pytorch.org/whl/cpu` to the last line for a much smaller
+download (PyTorch without GPU support).
 
 **2. Download a model from the latest release and check it**
 
@@ -96,8 +158,8 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing     # on Linux: sha256sum -c SH
 unzip small-llm-json-dense.zip                       # makes the folder small-llm-json-dense/
 ```
 
-The check must print `small-llm-json-dense.zip: OK`. If it does not, the download is broken:
-download it again.
+The check must print `small-llm-json-dense.zip: OK`. If it does not, the download is broken: download it
+again.
 
 **3. Try it on your own messages**
 
@@ -116,9 +178,8 @@ It prints the JSON and how long the answer took.
     --tests data/test_same.jsonl data/test_new.jsonl gemini/gemini_test.jsonl
 ```
 
-Your numbers should match the release notes: the model and the test files are the same, and the
-model picks its answers without any randomness. Every answer it gave is in
-`my_results/predictions_*.jsonl`.
+Your numbers should match the release notes: the model and the test files are the same, and the model picks
+its answers without any randomness. Every answer it gave is in `my_results/predictions_*.jsonl`.
 
 ## Train it yourself
 
@@ -130,59 +191,51 @@ model picks its answers without any randomness. Every answer it gave is in
 .venv/bin/python evaluate.py --before --out results_before --tests data/test_same.jsonl data/test_new.jsonl gemini/gemini_test.jsonl
 ```
 
-- **Time limit.** Choose `--steps` so that steps times seconds per step stays under your limit.
-  `--minutes` is a safety stop: training stops before a step that would probably end after it,
-  judged by how long the last step took. So a run can end a few seconds over (the MoE run here took
+- **The base model** is downloaded the first time it is needed, from a fixed revision on Hugging Face, and
+  each file is checked against its SHA-256 fingerprint. It is kept in `~/.cache/smalljson`; set
+  `SMALLJSON_CACHE` to keep it somewhere else.
+- **Time limit.** Choose `--steps` so that steps times seconds per step stays under your limit. `--minutes`
+  is a safety stop: training stops before a step that would probably end after it, judged by how long the
+  last step took. So a run can end a few seconds over (the MoE run here took
   541.7<!--moe_c1/seconds--> seconds with a 9-minute stop), but never by a whole step.
-- **Same time for every kind.** `--schedule time --minutes 8.5 --steps 10000` lets the learning rate
-  fall with the clock and trains until the time is up, so no speed test is needed.
+- **Same time for every kind.** `--schedule time --minutes 8.5 --steps 10000` lets the learning rate fall
+  with the clock and trains until the time is up, so no speed test is needed.
 - **Kind of model.** `--arch dense` (the default), `--arch loop` or `--arch moe`; see
-  [docs/model-kinds.md](docs/model-kinds.md). Each kind runs at its own speed, so run `--speedtest` for each.
+  [lesson 7](docs/learn/07-model-kinds.md). Each kind runs at its own speed.
 - **Faster steps (dense only).** `--train-layers N` trains only the top N of the 30 layers.
 - **Run 3's data** (made-up place names, more "quarter to" times) came from commit `72af97b`:
   `python3 make_data.py data_v2 --train-only --seed 20261207 --varied-places 0.5 --quarter-to 0.2 --avoid data/test_same.jsonl data/test_new.jsonl gemini/gemini_test.jsonl`.
   The current code also uses 19:45 for "quarter to" times, so it writes slightly different bytes.
 
-## How it works
-
-1. **Data.** Code picks each answer first, then writes a message that says it, so every answer is
-   right by construction. Gemini wrote 600 more messages; code checked that each one says its answer.
-2. **Training.** The model reads a message and its answer. Only the answer is scored, so the model
-   learns to write answers, not to repeat messages.
-3. **Testing.** The model answers every test message. An answer counts only if it is exactly one
-   JSON object and every field has the right value and type.
-
-The details: [docs/how-it-works.md](docs/how-it-works.md). The three kinds of model:
-[docs/model-kinds.md](docs/model-kinds.md).
-
 ## What is in this repository
 
 | Path | What it holds |
 |---|---|
+| [`smalljson/`](smalljson/) | all the code, one class per job: data, tokenizer, model, training, testing ([code tour](docs/code-tour.md)) |
 | `make_data.py` | writes the practice data; code picks each answer first |
 | `gemini_data.py`, [`gemini/`](gemini/) | the 600 Gemini-written messages and the code that checked them |
 | `train.py` | fine-tunes the model on a CPU, within a time limit |
-| `architectures.py` | the dense, looped and mixture-of-experts versions of the model; saving and loading |
 | `evaluate.py` | tests a model; `--rescore` scores saved answers again |
 | `try_model.py` | turns your own messages into JSON |
 | `export_model.py` | packs a model for the release, with 16-bit weights |
-| `make_results.py` | builds the results table from `runs/` |
+| `make_results.py` | builds the results table and the training charts from `runs/` |
 | [`runs/`](runs/) | the evidence behind every number |
-| [`docs/`](docs/) | how it works, the three kinds of model, lessons |
-| `test_*.py` | tests, run on every push; the model tests use a tiny random model, so nothing is downloaded |
+| [`docs/`](docs/) | the lessons, the glossary and the code tour |
+| [`tests/`](tests/) | the tests, run on every push; no download needed |
+| [`dependencies.txt`](dependencies.txt) | the one library the project needs: PyTorch |
 
 ## Limits
 
-- One small model, one narrow task and mostly synthetic data. This teaches the method; it is not a
-  product.
+- One small model, one narrow task and mostly synthetic data. This teaches the method; it is not a product.
 - Each run was done once, so small differences can be chance.
-- Some choices (which data to use next, which models to publish) were made by looking at test scores,
-  so the best scores here are slightly too optimistic. A separate validation file would avoid that.
+- Some choices (which data to use next, which models to publish) were made by looking at test scores, so the
+  best scores here are slightly too optimistic. A separate validation file would avoid that.
 
 ## Credits and license
 
 - Code: [Apache-2.0](LICENSE).
-- Model: [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) by
-  Hugging Face (Apache-2.0); paper: Ben Allal et al., 2025, [arXiv:2502.02737](https://arxiv.org/abs/2502.02737).
+- Model: [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) by Hugging
+  Face (Apache-2.0); paper: Ben Allal et al., 2025, [arXiv:2502.02737](https://arxiv.org/abs/2502.02737).
+  Its tokenizer file is in `tests/fixtures/` for the tests.
 - The Gemini-written messages: see [gemini/README.md](gemini/README.md).
 - History of changes: [CHANGELOG.md](CHANGELOG.md).

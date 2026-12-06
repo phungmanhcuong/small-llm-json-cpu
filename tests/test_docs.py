@@ -1,4 +1,5 @@
-"""The docs must not drift from the repo: every link works, and every number comes from its own source.
+"""The docs must not drift from the repo: every link works, every number comes from its own source, and every
+Python example (a line starting with >>>) gives the output the doc shows.
 
 A number in the hand-written docs carries an invisible tag that names its source, for example
 `75.5%<!--r1/test_new-->`. Tags:
@@ -15,20 +16,26 @@ A number in the hand-written docs carries an invisible tag that names its source
     speed_c1/<kind>/speed    seconds per step in runs/speed_tests_c1.txt
     speed_c1/<kind>/weights  weights in runs/speed_tests_c1.txt
 """
+import doctest
 import json
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DOCS = [ROOT / "README.md", ROOT / "CHANGELOG.md", ROOT / "gemini" / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+DOCS = [ROOT / "README.md", ROOT / "CHANGELOG.md", ROOT / "gemini" / "README.md", ROOT / "tests" / "fixtures" / "README.md",
+        *sorted((ROOT / "docs").rglob("*.md"))]
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 TAGGED = re.compile(r"(\d[\d,]*(?:\.\d+)?)(%?)<!--([\w./@-]+)-->")
 UNTAGGED_PERCENT = re.compile(r"(?<![\d.,])(\d+\.\d)%(?!<!--)")
 
 
+PYTHON_BLOCK = re.compile(r"```python\n(.*?)```", re.DOTALL)
+
+
 def hand_written(doc):
-    """The text of a doc without the results table, which make_results.py builds from runs/."""
-    return re.sub(r"<!-- results:start -->.*?<!-- results:end -->", "", doc.read_text(), flags=re.DOTALL)
+    """The text of a doc without the blocks that make_results.py builds from runs/ (the table and the charts)."""
+    return re.sub(r"<!-- (results|charts):start -->.*?<!-- (results|charts):end -->", "", doc.read_text(),
+                  flags=re.DOTALL)
 
 
 def source_value(tag):
@@ -83,3 +90,17 @@ def test_every_tagged_number_equals_its_source():
 def test_no_percentage_without_a_source_tag():
     untagged = [f"{doc.relative_to(ROOT)}: {p}%" for doc in DOCS for p in UNTAGGED_PERCENT.findall(hand_written(doc))]
     assert not untagged, untagged
+
+
+def test_every_python_example_in_the_docs_runs(monkeypatch):
+    """The >>> examples of each doc run in order, sharing one namespace, from the repo folder."""
+    monkeypatch.chdir(ROOT)
+    failed = []
+    for doc in DOCS:
+        examples = "\n".join(block for block in PYTHON_BLOCK.findall(doc.read_text()) if ">>>" in block)
+        if not examples:
+            continue
+        test = doctest.DocTestParser().get_doctest(examples, {}, doc.name, str(doc), 0)
+        runner = doctest.DocTestRunner(optionflags=doctest.ELLIPSIS | doctest.NORMALIZE_WHITESPACE)
+        runner.run(test, out=failed.append)
+    assert not failed, "".join(failed)
