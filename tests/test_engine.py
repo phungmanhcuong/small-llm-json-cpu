@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from smalljson.engine import AdamW, Linear, Module, ModuleList, Parameter, Tensor, clip_grad_norm, no_grad
+from smalljson.engine import AdamW, Linear, Module, ModuleList, Parameter, Tensor, clip_grad_norm, no_grad, optim
 from smalljson.engine import functions as F
 from smalljson.engine.bfloat16 import from_bfloat16, to_bfloat16
 
@@ -177,6 +177,40 @@ def test_adamw_follows_its_formula_for_two_steps():
     assert np.allclose(weight.data, expected, rtol=1e-6)
 
 
+def test_adamw_in_pieces_gives_exactly_the_same_weights(monkeypatch):
+    """The AdamW step cuts big tables into pieces of rows, so several threads can work at once. With pieces of
+    at most 5 numbers, a 7 x 3 table is cut into 7 pieces of one row; the weights must come out bit for bit the
+    same as with the table in one piece."""
+    def two_steps():
+        weights = [Parameter(np.arange(21.0).reshape(7, 3) / 10), Parameter(np.array(0.5)), Parameter(np.ones(4))]
+        optimizer = AdamW(weights, lr=0.01, betas=(0.9, 0.95))
+        for step in range(2):
+            for number, weight in enumerate(weights):
+                weight.grad = np.cos(np.arange(weight.data.size) + 3 * number + step).reshape(weight.shape)
+                weight.grad = weight.grad.astype(np.float32)
+            optimizer.step()
+        return [weight.data.copy() for weight in weights]
+    whole = two_steps()
+    monkeypatch.setattr(optim, "PIECE", 5)
+    assert len(optim.pieces(np.zeros((7, 3)), np.zeros((7, 3)))) == 7
+    assert all(np.array_equal(a, b) for a, b in zip(two_steps(), whole))
+
+
+def test_clipping_in_pieces_gives_the_same_result(monkeypatch):
+    """Clipping also works piece by piece. With pieces of at most 5 numbers, the length and the shrunk gradients
+    must be the same as with each table in one piece."""
+    def clip():
+        weights = [Parameter(np.zeros((7, 3))), Parameter(np.zeros(())), Parameter(np.zeros(4))]
+        for number, weight in enumerate(weights):
+            weight.grad = (np.sin(np.arange(weight.data.size) + number) * 3).reshape(weight.shape).astype(np.float32)
+        return clip_grad_norm(weights, 1.0), [weight.grad for weight in weights]
+    whole_length, whole = clip()
+    monkeypatch.setattr(optim, "PIECE", 5)
+    length, grads = clip()
+    assert whole_length > 1.0 and np.isclose(length, whole_length, rtol=1e-12)
+    assert all(np.array_equal(a, b) for a, b in zip(grads, whole))
+
+
 def test_clipping_shrinks_all_gradients_by_one_factor():
     a, b = Parameter(np.zeros(2)), Parameter(np.zeros(1))
     a.grad, b.grad = np.array([3.0, 0.0], dtype=np.float32), np.array([4.0], dtype=np.float32)
@@ -192,3 +226,18 @@ def test_bfloat16_rounds_exactly_like_pytorch():
     assert to_bfloat16(floats).tolist() == cases["bfloat16_bits"]
     kept = from_bfloat16(np.array(cases["bfloat16_bits"], dtype=np.uint16))
     assert to_bfloat16(kept).tolist() == cases["bfloat16_bits"]  # a bfloat16 number survives the round trip
+
+
+def test_every_weight_gets_a_gradient_array_of_its_own():
+    """Clipping shrinks gradients in place, so each weight needs its own array. Two ways that failed (found while
+    making clipping faster): a single number (like a loop gate) got a plain NumPy number, which clipping did not
+    shrink at all; and x + y gave both weights the same array, which clipping shrank twice."""
+    gate = Parameter(np.array(0.0))
+    (gate * Tensor(np.array([3.0, 4.0], dtype=np.float32))).sum().backward()  # its gradient: 3 + 4 = 7
+    assert isinstance(gate.grad, np.ndarray)
+    assert clip_grad_norm([gate], 1.0) == 7.0 and np.isclose(gate.grad, 1.0)
+    a, b = Parameter(np.ones(2)), Parameter(np.ones(2))
+    (a + b).sum().backward()
+    assert a.grad is not b.grad
+    assert clip_grad_norm([a, b], 1.0) == 2.0  # the length of [1, 1, 1, 1]
+    assert np.allclose(a.grad, 0.5) and np.allclose(b.grad, 0.5)

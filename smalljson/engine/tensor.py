@@ -114,7 +114,10 @@ class Tensor:
             if node_grad is None:
                 continue
             if node.pass_back is None:  # a weight or an input: keep its gradient
-                node.grad = node_grad if node.grad is None else node.grad + node_grad
+                # Always in an array of its own. A pass_back can hand one array to two inputs (x + y gives both the
+                # gradient it got), and a single number comes back as a plain NumPy number. Clipping changes
+                # gradients in place, so a shared array would shrink twice, and a plain number not at all.
+                node.grad = np.array(node_grad) if node.grad is None else np.asarray(node.grad + node_grad)
                 continue
             for parent, parent_grad in zip(node.parents, node.pass_back(node_grad)):
                 if parent_grad is not None and parent.requires_grad:
