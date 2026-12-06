@@ -46,11 +46,13 @@ Each file has 200 messages, and no test message appears in the training data. Th
 shows the difference:
 
 ```python
->>> from smalljson.data import JsonlFile
->>> for name in ("data/test_same.jsonl", "data/test_new.jsonl", "gemini/gemini_test.jsonl"):
-...     print(JsonlFile(name).examples()[0].message)
+>>> from smalljson.data import DatasetBuilder, JsonlFile
+>>> files = DatasetBuilder(20261206).make_files()   # the same files make_data.py writes into data/
+>>> print(files["test_same"][0].message)
 Could you take back thirteen envelopes to Bay Road at half past 7 in the evening on Monday?
+>>> print(files["test_new"][0].message)
 Good morning. Could somebody please cancel the pickup of 20 pallets at Pebble Wharf, ideally later today at 14:30? Thanks!
+>>> print(JsonlFile("gemini/gemini_test.jsonl").examples()[0].message)
 Hi, please deliver 11 boxes to Ash Grove on Saturday at 7:15 pm. Thanks.
 ```
 
