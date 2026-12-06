@@ -259,3 +259,13 @@ def test_unsigned_number_types_and_unknown_ones(tmp_path):
         SafetensorsFile(tmp_path / "f8.safetensors").read()
     with pytest.raises(ValueError, match="cannot be stored"):
         SafetensorsFile(tmp_path / "c.safetensors").write({"z": np.array([1j])})
+
+
+def test_a_name_written_twice_is_refused(tmp_path):
+    """Gemini review of the NumPy version, round 5: Python's JSON reader kept only the last of two entries with
+    the same name, so such a file was read without a word. The format does not allow it."""
+    header = (b'{"a":{"dtype":"F32","shape":[1],"data_offsets":[0,4]},'
+              b'"a":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}')
+    (tmp_path / "twice.safetensors").write_bytes(struct.pack("<Q", len(header)) + header + b"\x00" * 4)
+    with pytest.raises(ValueError, match="twice"):
+        SafetensorsFile(tmp_path / "twice.safetensors").read()

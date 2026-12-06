@@ -113,3 +113,14 @@ def test_the_evaluator_refuses_a_batch_below_1_and_a_negative_limit(tmp_path):
     JsonlFile(tests).write(DatasetBuilder(4).make_files(train=4, train_only=True)["train"])
     with pytest.raises(ValueError, match="limit"):
         Evaluator(None, tokenizer, batch=2).test_file(tests, tmp_path, limit=-1)
+
+
+def test_the_evaluator_writes_in_test_mode():
+    """Gemini review of the NumPy version, round 5: after a training step the model stayed in training mode
+    while it wrote answers."""
+    manual_seed(0)
+    model = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=1,
+                                      num_attention_heads=4, num_key_value_heads=2, head_dim=8)).train()
+    tokenizer = ByteLevelBPETokenizer.from_file(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json")
+    Evaluator(model, tokenizer, batch=2, max_new_tokens=2).answers(["Pick up 3 boxes"])
+    assert not model.training

@@ -40,7 +40,8 @@ flowchart TB
 ```
 
 - **RMSNorm** divides each token's 576 numbers by their root mean square (the square root of the average of
-  their squares), so the numbers stay near 1 in size through all 30 layers. Then it multiplies each of the
+  their squares, plus a tiny number so it never divides by 0), so the numbers stay near 1 in size through all
+  30 layers. Then it multiplies each of the
   576 by its own learned weight (the norm's 576 weights in the table below). Those weights do not undo the
   first step: they let training make some of the 576 count more than others.
 - **The "+" is a residual connection.** Each part adds its result to what came in, instead of replacing it.
@@ -48,7 +49,8 @@ flowchart TB
 - **Attention** is the only place where tokens share information.
 - **Feed-forward** works on each token alone. A weight table turns a list of numbers into a new list, where
   each new number is a weighted sum of all the old ones (more on that below). Two weight tables each widen the
-  576 numbers to 1,536: the wider list gives the token more room to work out what its numbers mean. One of
+  576 numbers to 1,536: one wide list holds possible features of the token, and the other decides how much of
+  each to let through. One of
   the two results goes through SiLU, a smooth curve that keeps big positive numbers about the same and pulls
   negative numbers close to 0. Then the two lists are multiplied number by number, so the first works like a
   dimmer on the second: a number near 0 turns its partner almost off. A third table narrows the result back
@@ -146,8 +148,9 @@ growing too big; and token 2 would compare its query only with the keys of token
 
 A rotary position turns each pair of numbers by an angle: position × a fixed speed. (Each head's 64 numbers are
 taken as 32 pairs; a pair is a point, like the tip of an arrow from the centre.) Turning two arrows by the same
-angle does not change the angle between them, so their match does not change either. Turn a query at position
-1 and a key at position 4, and their match is the same as for positions 11 and 14. Only the distance, 3, counts:
+angle does not change the angle between them, so their match does not change either. The speed is an angle per
+position, in radians (a full turn is about 6.28). Match a query at position 4 with a key at position 1 (a token
+looks back), and the match is the same as for positions 14 and 11. Only the distance, 3, counts:
 
 ```python
 >>> import math
@@ -157,12 +160,12 @@ angle does not change the angle between them, so their match does not change eit
 >>> def match(q, k):          # the dot product of two pairs
 ...     return q[0] * k[0] + q[1] * k[1]
 >>> query, key, speed = (1.0, 0.0), (0.6, 0.8), 0.3
->>> round(match(turn(query, 1 * speed), turn(key, 4 * speed)), 4)     # positions 1 and 4
--0.2537
->>> round(match(turn(query, 11 * speed), turn(key, 14 * speed)), 4)   # positions 11 and 14: the same distance
--0.2537
->>> round(match(turn(query, 1 * speed), turn(key, 2 * speed)), 4)     # positions 1 and 2: closer
-0.3368
+>>> round(match(turn(query, 4 * speed), turn(key, 1 * speed)), 4)     # query at 4, key at 1
+0.9996
+>>> round(match(turn(query, 14 * speed), turn(key, 11 * speed)), 4)   # query at 14, key at 11: the same distance
+0.9996
+>>> round(match(turn(query, 2 * speed), turn(key, 1 * speed)), 4)     # query at 2, key at 1: another distance
+0.8096
 ```
 
 In the real model, each head's 64 numbers form 32 pairs. Llama pairs number i with number i + 32, not with
@@ -234,7 +237,9 @@ head gets its own table of 7 × 64, and NumPy runs all 9 heads at once.
 
 The keys and values have only 3 heads. Query heads 1 to 3 use key/value head 1, heads 4 to 6 use head 2, and
 heads 7 to 9 use head 3. So the engine's `attention` puts the queries in 3 groups, one per key/value head: their
-shape (1, 9, 7, 64) becomes (1, 3, 21, 64), 3 heads × 7 tokens in each group. Each group then meets its own
+shape (1, 9, 7, 64) becomes (1, 3, 21, 64), 3 heads × 7 tokens in each group. (With more than two axes, `@`
+multiplies the last two, and does it once for each place on the axes before them: here once per group.) Each
+group then meets its own
 keys in one matrix multiplication: (1, 3, 21, 64) @ (1, 3, 64, 7), the keys turned on their side, gives
 (1, 3, 21, 7). That is three 7 × 7 tables of scores per group, one for each head, and the 7 × 7 "only look
 back" table is used once for each of them. No key or value is copied. The 9 outputs, of 64 numbers each, are
@@ -308,8 +313,8 @@ True
 
 `scores.data` is the NumPy array inside the result. What do its 3 positions mean? Each token may only look
 back, so position 0 has seen `[5]` and guesses the token after 5, position 1 has seen `[5, 17]` and guesses the
-token after 17, and position 2 has seen `[5, 17, 42]` and guesses the next new token. Training uses every
-position ([lesson 5](05-training.md)). Writing only needs the last one, so `generate` takes the last position's
+token after 17, and position 2 has seen `[5, 17, 42]` and guesses the next new token. Training runs every
+position at once, and scores those whose next token is part of the answer ([lesson 5](05-training.md)). Writing only needs the last one, so `generate` takes the last position's
 numbers (`[:, -1]`) and works out scores only for that position. The check above shows it: the first token
 `generate` writes is the last position's best score. (Why prompts of different lengths are padded on the left
 when they are written in one batch: [lesson 6](06-testing.md).)

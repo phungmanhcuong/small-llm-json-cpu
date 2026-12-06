@@ -131,7 +131,7 @@ class Tensor:
             node_grad = waiting.pop(id(node), None)
             if node_grad is None:
                 continue
-            if node.pass_back is None:  # a weight or an input: keep its gradient
+            if node.pass_back is None:  # a weight or an input (a "leaf" in PyTorch's words): keep its gradient
                 # Always in an array of its own. A pass_back can hand one array to two inputs (x + y gives both the
                 # gradient it got), and a single number comes back as a plain NumPy number. Clipping changes
                 # gradients in place, so a shared array would shrink twice, and a plain number not at all.

@@ -25,7 +25,8 @@ token, but only the predictions inside the answer count. So the model learns to 
 messages.
 
 The labels sit under the tokens. Under each answer token, the label is that token's own number. Under the
-prompt and the padding, it is -100 (`NOT_SCORED`): no token has that number, and the loss skips those places.
+prompt and the padding, it is -100 (`NOT_SCORED`): no token has that number, and `Trainer.losses` leaves those
+places out before it works out the loss.
 Then each position is trained to predict the label one place to its right, because a position predicts the
 next token: the last token of the prompt predicts the first token of the answer. Here is where the prompt
 ends and the answer starts, in the example of "Try it" below:
@@ -96,11 +97,15 @@ positions, each gradient is also divided by their number, because the loss is th
 
 ## How the gradients are worked out
 
+A gradient is wanted for a tensor made with `requires_grad=True`, such as a weight (a `Parameter`), and for
+everything worked out from it. Writing answers needs no gradients, so it runs inside `with no_grad():`, where
+tensors remember nothing: that saves memory and time.
+
 `loss.backward()` above found the gradient of each score. Libraries such as PyTorch do this for you; in this
 project, [`smalljson/engine/`](../../smalljson/engine/) does it, in two parts:
 
-1. Every operation (add, multiply, matrix multiply, softmax, ...) makes a new `Tensor` that remembers its inputs
-   and a small function, `pass_back`. Given the gradient of the new tensor, `pass_back` returns the gradient of
+1. Every operation (add, multiply, matrix multiply, softmax, ...) makes a new `Tensor`. When a gradient is
+   wanted, the new tensor also remembers its inputs and a small function, `pass_back`. Given the gradient of the new tensor, `pass_back` returns the gradient of
    each input. That is the chain rule from calculus, written out once for each operation. In plain words: if
    a small change to an input changes the result 3 times as much, and a small change to the result changes
    the loss 2 times as much, then a small change to the input changes the loss 3 × 2 = 6 times as much, like
@@ -129,6 +134,9 @@ flowchart RL
     P -->|"1 × b = 4"| A
     P -->|"1 × a = 3"| B["b = 4<br>gradient: 3"]
 ```
+
+Only `a` and `b` keep their gradient, in `.grad`. A tensor in between, such as `a × b`, passes its gradient on
+and keeps none, as in PyTorch.
 
 How do we know each `pass_back` formula is right? By measuring. Nudge one input a tiny bit up and down, and see
 how much the loss changes per unit of nudge. That must equal the gradient. Here for the 3 scores of the
@@ -251,7 +259,7 @@ limit shorter than one step can be passed by almost a whole step.)
 |---|---|---|
 | batch | 8 examples | small enough for a CPU step of a few seconds |
 | peak learning rate | 0.0002 | a common size for fine-tuning a small model |
-| AdamW betas | 0.9, 0.95 | AdamW keeps two running averages for each weight. Each step, the first keeps 90% of its old value and adds 10% of the new gradient, so the steps go in a steadier direction. The second does the same with the squared gradient (95% old, 5% new); a square is big whenever the gradient swings far, either way. Each weight moves by the first average divided by the square root of the second, so a weight whose gradient jumps around a lot takes smaller steps |
+| AdamW betas | 0.9, 0.95 | AdamW keeps two running averages for each weight. Each step, the first keeps 90% of its old value and adds 10% of the new gradient, so the steps go in a steadier direction. The second does the same with the squared gradient (95% old, 5% new); a square is big whenever the gradient swings far, either way, and the square root brings it back to the gradient's own size. Each weight moves by the first average divided by the square root of the second, so a weight whose gradient jumps around a lot takes smaller steps |
 | weight decay | 0 | short runs, so no need to pull weights toward zero |
 | gradient clipping | 1.0 | all the gradients together count as one long list of numbers. If its length (the square root of the sum of their squares) is above 1.0, every gradient is scaled down by the same factor, so the length becomes 1.0 and the direction stays. So one odd batch cannot move the weights too far |
 | numbers | 32-bit | the training server has no fast 16-bit math for training |

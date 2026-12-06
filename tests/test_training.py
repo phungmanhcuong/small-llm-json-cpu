@@ -246,9 +246,9 @@ def test_train_layers_counts_from_the_top_and_zero_trains_everything():
 
 def test_impossible_kind_settings_are_refused():
     """Gemini review, round 2: a negative start, a single loop, or more experts per token than experts."""
-    for kind in (Looped(start=-2), Looped(loops=1)):
+    for settings in ({"start": -2}, {"loops": 1}):  # refused when made (round 5 of the NumPy review)
         with pytest.raises(ValueError):
-            kind.apply(small_model())
+            Looped(**settings).apply(small_model())
     for settings in ({"experts": 2, "topk": 4}, {"every": 0}, {"experts": 1}):
         with pytest.raises(ValueError):
             MixtureOfExperts(**settings)
@@ -356,3 +356,11 @@ def test_endless_or_undefined_numbers_are_refused():
     for settings in (TrainingSettings(lr=float("inf")), TrainingSettings(balance_weight=float("nan"))):
         with pytest.raises(ValueError):
             Trainer(small_model(), Dense(), TOKENIZER, settings)
+
+
+def test_a_looped_kind_checks_its_settings_when_made():
+    """Gemini review of the NumPy version, round 5: Looped(loops=1) was accepted until apply(), while the MoE
+    kind checks its settings when it is made."""
+    for settings in ({"loops": 1}, {"start": -2}):
+        with pytest.raises(ValueError):
+            Looped(**settings)

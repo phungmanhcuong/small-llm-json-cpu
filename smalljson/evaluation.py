@@ -104,6 +104,7 @@ class Evaluator:
         """For each message: what the model wrote, and whether it finished by writing the end token (if not, it
         ran out of room at max_new_tokens). `finished` is saved to help read mistakes; the score looks only at the
         text, as in version 0.1, so the published scores stay comparable."""
+        self.model.eval()  # test mode, the mirror of Trainer.train_step, which switches training mode on
         prompts = [self.tokenizer.encode(self.prompt(message)) for message in messages]
         outputs = []
         for start in range(0, len(prompts), self.batch):

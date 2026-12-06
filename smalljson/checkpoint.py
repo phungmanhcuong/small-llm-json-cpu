@@ -47,7 +47,12 @@ class Checkpoint:
         # once, and loading the embedding table fills both.
         if config.tie_word_embeddings:
             assert model.lm_head.weight is model.model.embed_tokens.weight
-        missing = set(missing) - ({"lm_head.weight"} if config.tie_word_embeddings else set())
+        # A tied table is stored under one of its two names: SmolLM2 keeps model.embed_tokens.weight, other savers
+        # keep lm_head.weight. Either is fine, as long as the other one is the only name missing.
+        names = {"lm_head.weight", "model.embed_tokens.weight"}
+        if config.tie_word_embeddings and len(names & set(missing)) == 1:
+            missing = set(missing) - names
+        missing = set(missing)
         if missing or unexpected:
             raise ValueError(f"{self.folder}: the weights do not fit a {kind.name} model "
                              f"(missing {sorted(missing)[:3]}, unexpected {sorted(unexpected)[:3]})")

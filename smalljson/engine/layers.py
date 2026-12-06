@@ -25,7 +25,9 @@ class Parameter(Tensor):
 
 class Module:
     """A part of a model. Its weights (Parameters) and smaller parts (Modules) are simply its attributes, found by
-    looking at them; nothing has to be registered. Calling a module runs its forward()."""
+    looking at them; nothing has to be registered. Calling a module runs its forward(). A plain Python list of
+    modules is not looked into: its weights would be missing from parameters() and never trained. Use
+    ModuleList, as PyTorch does."""
 
     training = True  # training mode or test mode; the MoE layers make their balance loss only while training
 

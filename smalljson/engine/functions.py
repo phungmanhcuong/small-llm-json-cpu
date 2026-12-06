@@ -81,7 +81,8 @@ def softmax(x, axis=-1):
 
 
 def rotary(x, cos, sin):
-    """Turns each pair of numbers by its angle (see RotaryEmbedding): x * cos + swapped(x) * sin, where
+    """Turns each pair of numbers by its angle (see RotaryEmbedding). As in Llama, number i is paired with number
+    i + half (not with its neighbour): x * cos + swapped(x) * sin, where
     swapped turns (first half, second half) into (-second half, first half). A turn is a linear map, so the
     gradient is the turn backwards: grad * cos + unswapped(grad * sin), with unswapped (a, b) -> (b, -a).
     For one pair (a, b) turned by the angle t:
@@ -126,7 +127,7 @@ def attention(q, k, v, mask=None):
     The query heads of a group sit in one multiplication, so their key and value gradients add up in it.
 
     In SmolLM2: 9 query heads and 3 key/value heads, so group = 3. Queries (batch, 9, tokens, 64) become
-    (batch, 3, 3 * tokens, 64): in each group, head 1's tokens, then head 2's, then head 3's."""
+    (batch, 3, 3 * tokens, 64): in each group, the first head's tokens, then the second's, then the third's."""
     batch, heads, new, d = q.shape
     kv_heads, total = k.shape[1], k.shape[2]
     group = heads // kv_heads
@@ -141,7 +142,7 @@ def attention(q, k, v, mask=None):
         raise ValueError("the mask must be (new tokens, all tokens) or (batch, 1, new tokens, all tokens)")
     if not np.asarray(mask).any(-1).all():  # softmax over nothing is 0 / 0, and that NaN would reach every gradient
         raise ValueError("every token must be allowed to look at one token at least, itself for example")
-    # The rows of each group are head 1's tokens, then head 2's, then head 3's; so the mask, one row per token,
+    # The rows of each group are the first head's tokens, then the second's, and so on; so the mask, one row per token,
     # is repeated once per head of the group.
     scores = np.where(np.concatenate([mask] * group, axis=-2), scores, -np.inf)
     p = np.exp(scores - scores.max(-1, keepdims=True))
@@ -160,7 +161,11 @@ def attention(q, k, v, mask=None):
 def cross_entropy(logits, targets):
     """The mean, over the rows, of minus the log of the probability given to the right token. logits: (rows,
     vocabulary); targets: (rows,) whole numbers. Gradient of the logits: (softmax of the row, minus 1 at the right
-    token) / rows."""
+    token) / rows. Unlike PyTorch's, it skips nothing: pick the scored rows first (Trainer.losses does). A target
+    below 0, such as NOT_SCORED (-100), is refused: NumPy would read it as a place counted from the end."""
+    targets = np.asarray(targets)
+    if (targets < 0).any():
+        raise ValueError("a target below 0 is not a token number: leave out the rows that are not scored first")
     shifted = logits.data - logits.data.max(-1, keepdims=True)
     log_p = shifted - np.log(np.exp(shifted).sum(-1, keepdims=True))
     rows = np.arange(len(targets))

@@ -153,3 +153,11 @@ def test_importing_smalljson_does_not_import_numpy():
     check = subprocess.run([sys.executable, "-c", "import sys, smalljson; print('numpy' in sys.modules)"],
                            capture_output=True, text=True, cwd=ROOT, check=False)
     assert check.stdout.strip() == "False", check.stderr
+
+
+def test_evaluate_refuses_test_files_named_like_the_summary_keys(lab):
+    """Gemini review of the NumPy version, round 5: a test file called model.jsonl or before.jsonl wrote its
+    scores over the summary's own "model" or "before" entry."""
+    for name in ("model.jsonl", "before.jsonl"):
+        refused = run("evaluate.py", "--model", lab / "base", "--threads", "2", "--tests", lab / name)
+        assert refused.returncode != 0 and "other than model and before" in refused.stderr, name

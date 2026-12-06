@@ -27,7 +27,9 @@ class ExpertFeedForward(Module):
         width = feed_forward.gate_proj.weight.shape[1]
         self.experts = ModuleList(copy.deepcopy(feed_forward) for _ in range(experts))
         self.router = Linear(width, experts)
-        self.router.weight = Parameter(normal((experts, width), 0.0, 0.02))  # random, so tokens spread out
+        # Small random weights (spread 0.02, the usual start for a router), not Linear's default: the router's
+        # first scores are then close together, so the first picks are spread out over the experts.
+        self.router.weight = Parameter(normal((experts, width), 0.0, 0.02))
         self.topk = topk
         self.real = None  # set by training: which positions are real tokens (not padding)
         self.balance_loss = None  # the load-balancing loss of the last forward pass

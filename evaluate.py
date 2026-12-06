@@ -17,6 +17,7 @@ import smalljson
 if __name__ == "__main__":  # first, before NumPy is imported: it reads the number of threads only then
     smalljson.use_threads(smalljson.threads_option())
 
+# These imports load NumPy, so they must stay below the line above.
 from smalljson.checkpoint import Checkpoint
 from smalljson.data import JsonlFile
 from smalljson.evaluation import Evaluator, StrictScorer
@@ -58,9 +59,9 @@ def main():
     if not options.tests:
         cli.error("give --tests (or --rescore)")
     names = [Evaluator.output_name(test, options.limit) for test in options.tests]
-    if options.batch < 1 or options.limit < 0 or len(set(names)) < len(names):
+    if options.batch < 1 or options.limit < 0 or len(set(names)) < len(names) or {"model", "before"} & set(names):
         cli.error("--batch must be at least 1 and --limit 0 or more, and the --tests files need different names "
-                  "(their answers are saved by file name)")
+                  "(their answers are saved by file name), other than model and before (the summary uses those)")
 
     checkpoint = Checkpoint(model_folder(options.model))
     model, _ = checkpoint.load()

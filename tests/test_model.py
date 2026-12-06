@@ -293,3 +293,14 @@ def test_the_looped_backbone_is_made_of_the_dense_models_own_parts():
     dense = model.model
     ModelKind.from_dict(KINDS[1]).apply(model)
     assert all(getattr(model.model, part) is getattr(dense, part) for part in ("embed_tokens", "layers", "norm", "rotary"))
+
+
+def test_a_tied_table_stored_as_lm_head_loads(tmp_path):
+    """Gemini review of the NumPy version, round 5: a tied table can be stored under either of its names. Some
+    savers keep lm_head.weight; loading such a file was refused, although it fills the same table."""
+    Checkpoint(tmp_path).save(tiny(), ModelKind.from_dict(KINDS[0]))
+    weights = SafetensorsFile(tmp_path / "model.safetensors").read()
+    weights["lm_head.weight"] = weights.pop("model.embed_tokens.weight")
+    SafetensorsFile(tmp_path / "model.safetensors").write(weights)
+    loaded, _ = Checkpoint(tmp_path).load()
+    assert np.allclose(scores(loaded), scores(tiny()), atol=1e-6)

@@ -61,6 +61,8 @@ class Looped(ModelKind):
     name = "loop"
 
     def __init__(self, loops=2, start=None):
+        if loops < 2 or (start is not None and start < 0):  # the start's upper bound needs the model: apply() checks it
+            raise ValueError("a looped model needs loops >= 2 and a start layer of 0 or more")
         self.loops = loops  # how many times the top layers run in total
         self.start = start  # the first layer that runs again; None means the top half, worked out by apply()
         self.top_half = start is None

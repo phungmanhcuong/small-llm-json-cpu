@@ -20,6 +20,7 @@ import smalljson
 if __name__ == "__main__":  # first, before NumPy is imported: it reads the number of threads only then
     smalljson.use_threads(smalljson.threads_option())
 
+# These imports load NumPy, so they must stay below the line above.
 from smalljson.architectures import KINDS, ModelKind
 from smalljson.checkpoint import Checkpoint, count_weights
 from smalljson.data import JsonlFile

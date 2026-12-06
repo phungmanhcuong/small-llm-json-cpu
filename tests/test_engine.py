@@ -325,3 +325,10 @@ def test_backward_takes_a_tensor_or_a_plain_number_as_its_gradient():
     assert single.grad.item() == 2.0
     with pytest.raises(ValueError, match="shape"):
         (x * 3.0).backward(np.ones(3))
+
+
+def test_cross_entropy_refuses_targets_below_0():
+    """Gemini review of the NumPy version, round 5: a target of -100 (not scored) was read by NumPy as a place
+    counted from the end, so the loss was quietly wrong. PyTorch skips it; this engine asks for the scored rows."""
+    with pytest.raises(ValueError, match="below 0"):
+        F.cross_entropy(Tensor(numbers(2, 5)), np.array([1, -100]))

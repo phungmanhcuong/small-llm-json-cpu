@@ -45,13 +45,22 @@ class SafetensorsFile:
         raw = stream.read(size) if size is not None and size <= min(file_size - 8, 100_000_000) else b""
         if size is None or len(raw) != size or not raw.startswith(b"{"):  # "{": the header must be a JSON object
             raise ValueError(f"{self.path}: not a complete safetensors file")
-        header = json.loads(raw)
+        header = json.loads(raw, object_pairs_hook=self.no_repeated_names)
         metadata = header.get("__metadata__")
         if metadata is None:  # missing, or written as null: no notes (the safetensors package reads both that way)
             metadata = {}
         if not isinstance(metadata, dict) or not all(isinstance(v, str) for kv in metadata.items() for v in kv):
             raise ValueError(f"{self.path}: __metadata__ must map text to text")
         return header
+
+    @staticmethod
+    def no_repeated_names(pairs):
+        """The header as a dict, refusing a name written twice: Python's JSON reader would keep only the last one,
+        and the format does not allow it."""
+        names = [name for name, _ in pairs]
+        if len(set(names)) < len(names):
+            raise ValueError("a name appears twice in the safetensors header")
+        return dict(pairs)
 
     def read(self):
         """Every tensor of the file, as NumPy arrays. A bfloat16 tensor becomes a new 32-bit array. The others
