@@ -123,6 +123,7 @@ few seconds more.
 | before | dense | none (instructions and 2 examples in the prompt) | - | - | 1.0% | 3.5% | 2.0% |
 | r1 | dense | 3,000 code-written | 880 | 7.1 min | 96.5% | 75.5% | 89.0% |
 | r2 | dense | 3,000 code-written + 400 Gemini-written | 880 | 7.0 min | 97.5% | 89.0% | 97.0% |
+| r3 | dense | 3,000 code-written v2 (made-up places, more "quarter to") | 880 | 6.9 min | 99.0% | 92.5% | 90.0% |
 <!-- results:end -->
 
 Every number comes from the files in [`runs/`](runs/): `run.json` holds the settings, the loss at
