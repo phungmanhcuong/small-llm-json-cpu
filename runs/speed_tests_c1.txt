@@ -1,0 +1,7 @@
+model HuggingFaceTB/SmolLM2-135M-Instruct as dense: 134,515,008 weights, training 134,515,008 (top all blocks), 8 threads; loaded in 2.6 s
+SPEED 3.39 s per step of 8 examples (mean of 5 steps after the first)
+model HuggingFaceTB/SmolLM2-135M-Instruct as loop: 81,413,568 weights, training 81,413,568 (top all blocks), 8 threads; loaded in 2.7 s
+SPEED 4.33 s per step of 8 examples (mean of 5 steps after the first)
+model HuggingFaceTB/SmolLM2-135M-Instruct as moe: 253,988,928 weights, training 253,988,928 (top all blocks), 8 threads; loaded in 4.1 s
+SPEED 6.92 s per step of 8 examples (mean of 5 steps after the first)
+SPEED-DONE

@@ -1,0 +1,77 @@
+"""The docs must not drift from the repo: every link works, and every number comes from its own source.
+
+A number in the hand-written docs carries an invisible tag that names its source, for example
+`75.5%<!--r1/test_new-->`. Tags:
+
+    <run>/<test>             share of fully right answers in runs/<run>/summary_strict.json (percent)
+    <run>/<test>/<field>     share of right values for one field (percent)
+    <run>/loss@<step>        the training loss at that step, from runs/<run>/run.json
+    <run>/sec_per_step       training seconds / steps done
+    <run>/minutes            training seconds / 60
+    <run>/examples           examples seen in training
+    speed_c1/<kind>/speed    seconds per step in runs/speed_tests_c1.txt
+    speed_c1/<kind>/weights  weights in runs/speed_tests_c1.txt
+"""
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+DOCS = [ROOT / "README.md", ROOT / "CHANGELOG.md", ROOT / "gemini" / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+LINK = re.compile(r"\]\(([^)\s]+)\)")
+TAGGED = re.compile(r"(\d[\d,]*(?:\.\d+)?)(%?)<!--([\w./@-]+)-->")
+UNTAGGED_PERCENT = re.compile(r"(?<![\d.,])(\d+\.\d)%(?!<!--)")
+
+
+def hand_written(doc):
+    """The text of a doc without the results table, which make_results.py builds from runs/."""
+    return re.sub(r"<!-- results:start -->.*?<!-- results:end -->", "", doc.read_text(), flags=re.S)
+
+
+def source_value(tag):
+    """The number a tag names, written the way the docs write it."""
+    parts = tag.split("/")
+    if parts[0] == "speed_c1":
+        text = (ROOT / "runs" / "speed_tests_c1.txt").read_text()
+        blocks = re.findall(r"as (\w+): ([\d,]+) weights.*?\nSPEED ([\d.]+) s", text)
+        found = {kind: {"weights": weights, "speed": speed} for kind, weights, speed in blocks}
+        return found[parts[1]][parts[2]]
+    run_dir = ROOT / "runs" / parts[0]
+    if len(parts) == 2 and parts[1].startswith("loss@"):
+        step = int(parts[1].removeprefix("loss@"))
+        log = json.loads((run_dir / "run.json").read_text())["log"]
+        return f"{next(row['loss'] for row in log if row['step'] == step):.4f}"
+    if len(parts) == 2 and parts[1] in ("sec_per_step", "minutes", "examples"):
+        run = json.loads((run_dir / "run.json").read_text())
+        return {"sec_per_step": f"{run['training_seconds'] / run['steps_done']:.2f}",
+                "minutes": f"{run['training_seconds'] / 60:.1f}",
+                "examples": f"{run['examples_seen']:,}"}[parts[1]]
+    result = json.loads((run_dir / "summary_strict.json").read_text())[parts[1]]
+    value = result["exact"] if len(parts) == 2 else result["fields"][parts[2]]
+    return f"{100 * value:.1f}"
+
+
+def test_every_relative_link_points_to_a_file_in_the_repo():
+    broken = []
+    for doc in DOCS:
+        for target in LINK.findall(doc.read_text()):
+            if target.startswith(("http://", "https://", "#", "mailto:")):
+                continue
+            if not (doc.parent / target.split("#")[0]).exists():
+                broken.append(f"{doc.relative_to(ROOT)} -> {target}")
+    assert not broken, broken
+
+
+def test_every_tagged_number_equals_its_source():
+    wrong = []
+    for doc in DOCS:
+        for number, _, tag in TAGGED.findall(hand_written(doc)):
+            expected = source_value(tag)
+            if number != expected:
+                wrong.append(f"{doc.relative_to(ROOT)}: {number} tagged {tag}, but the source says {expected}")
+    assert not wrong, wrong
+
+
+def test_no_percentage_without_a_source_tag():
+    untagged = [f"{doc.relative_to(ROOT)}: {p}%" for doc in DOCS for p in UNTAGGED_PERCENT.findall(hand_written(doc))]
+    assert not untagged, untagged
