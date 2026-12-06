@@ -30,10 +30,11 @@ def main():
     cli.add_argument("--tests", nargs="+", default=[])
     cli.add_argument("--rescore", nargs="+", default=[], help="folders with predictions_*.jsonl to score again")
     cli.add_argument("--train", default="data/train.jsonl", help="where the 2 examples for --before come from")
-    cli.add_argument("--out", default=None, help="folder for predictions and the summary (default: the model)")
+    cli.add_argument("--out", default=None, help="folder for predictions and the summary (default: the model "
+                     "folder; results_before for --before or for the downloaded model)")
     cli.add_argument("--batch", type=int, default=32)
-    cli.add_argument("--threads", type=int, default=8, help="CPU cores for the matrix math (set on the "
-                     "first lines, see smalljson.use_threads)")
+    cli.add_argument("--threads", type=int, default=smalljson.DEFAULT_THREADS, help="CPU cores for the matrix "
+                     "math. The script's first lines already used it, before NumPy loads (see smalljson.use_threads)")
     cli.add_argument("--limit", type=int, default=0, help="test only the first N rows of each file")
     options = cli.parse_args()
     if options.rescore:
@@ -44,12 +45,19 @@ def main():
         return
     if not options.tests:
         cli.error("give --tests (or --rescore)")
+    names = [Evaluator.output_name(test, options.limit) for test in options.tests]
+    if options.batch < 1 or options.limit < 0 or len(set(names)) < len(names):
+        cli.error("--batch must be at least 1 and --limit 0 or more, and the --tests files need different names "
+                  "(their answers are saved by file name)")
 
     checkpoint = Checkpoint(model_folder(options.model))
     model, _ = checkpoint.load()
     shots = JsonlFile(options.train).examples()[:2] if options.before else []  # worked examples: untrained only
     evaluator = Evaluator(model, checkpoint.tokenizer(), options.batch, shots=shots)
-    out = Path(options.out or (options.model if Path(options.model).is_dir() else "results_before"))
+    # A --before run never writes into a model folder (it would replace the trained model's answers), and a trial
+    # run (--limit) gets its own file names, so it never replaces the full results either.
+    into_model_folder = Path(options.model).is_dir() and not options.before
+    out = Path(options.out or (options.model if into_model_folder else "results_before"))
     out.mkdir(parents=True, exist_ok=True)
 
     summary = {"model": options.model, "before": options.before}
@@ -59,8 +67,8 @@ def main():
         fields = "  ".join(f"{k} {v:.0%}" for k, v in result["fields"].items())
         print(f"{name}: exact {result['exact']:.1%} of {result['rows']} | valid JSON "
               f"{result['valid_json']:.0%} | {fields} | {result['seconds']} s", flush=True)
-    name = "summary_before.json" if options.before else "summary.json"
-    (out / name).write_text(json.dumps(summary, indent=1) + "\n")
+    name = ("summary_before" if options.before else "summary") + (f"_first{options.limit}" if options.limit else "")
+    (out / f"{name}.json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

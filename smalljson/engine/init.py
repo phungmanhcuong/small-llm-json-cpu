@@ -20,11 +20,12 @@ def manual_seed(seed):
 def no_random_weights():
     """Inside it, new weight tables start at 0 instead of random. Loading a model uses it: its weights are about
     to be read from a file, so drawing 135 million random numbers first would only waste time."""
+    before = _skipping[0]  # so that one inside another does not switch the outer one off when it ends
     _skipping[0] = True
     try:
         yield
     finally:
-        _skipping[0] = False
+        _skipping[0] = before
 
 
 def uniform(shape, low, high):

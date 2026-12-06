@@ -114,12 +114,10 @@ class MixtureOfExperts(ModelKind):
             part.real = np.asarray(real).reshape(-1).astype(bool)
         try:
             hidden = model.hidden_states(ids)
-        finally:  # cleared even after an error, so an old mask can never reach a later pass
-            for part in parts:
-                part.real = None
-        losses = [part.balance_loss for part in parts if part.balance_loss is not None]
-        for part in parts:
-            part.balance_loss = None  # read once, so it is counted once and its computation graph is let go
+            losses = [part.balance_loss for part in parts if part.balance_loss is not None]
+        finally:  # cleared even after an error: an old mask can never reach a later pass, each loss is read once
+            for part in parts:  # (so it is counted once), and its computation graph is let go
+                part.real = part.balance_loss = None
         if not losses:
             return hidden, Tensor(np.zeros((), dtype=np.float32))
         total = losses[0]

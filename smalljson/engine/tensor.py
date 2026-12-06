@@ -104,12 +104,17 @@ class Tensor:
         """Sends gradients from this tensor (usually a loss: one number) back to every tensor it came from.
         Each tensor that requires a gradient and was not made by an operation (a weight) collects its gradient
         in .grad, added to any gradient already there."""
+        if not self.requires_grad:
+            raise RuntimeError("backward() needs a tensor that leads back to weights; this one was made without "
+                               "gradients (inside no_grad(), by detach(), or from plain numbers only)")
         if grad is None:
             if self.data.size != 1:
                 raise ValueError("backward() needs a gradient unless the tensor is one number")
             grad = np.ones_like(self.data)
         waiting = {id(self): grad}  # gradients that reached a tensor, not yet passed on
-        for node in reversed(self.in_order()):  # from the loss back toward the weights
+        # From the loss back toward the weights. In this order, every use of a tensor has passed its gradient into
+        # `waiting` before the tensor passes the total on to its own parents.
+        for node in reversed(self.in_order()):
             node_grad = waiting.pop(id(node), None)
             if node_grad is None:
                 continue
@@ -125,8 +130,9 @@ class Tensor:
                     waiting[key] = parent_grad if key not in waiting else waiting[key] + parent_grad
 
     def in_order(self):
-        """Every tensor that led here and needs a gradient, each one after all the tensors it was made from.
-        (A loop, not recursion: a 30-layer model makes thousands of tensors.)"""
+        """Every tensor that led here and needs a gradient, each one after all the tensors it was made from (an
+        order of this kind is called a "topological order"). A loop, not recursion: a 30-layer model makes
+        thousands of tensors."""
         order, seen, stack = [], set(), [(self, False)]
         while stack:
             node, finished = stack.pop()

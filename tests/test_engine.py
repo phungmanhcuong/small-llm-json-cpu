@@ -14,6 +14,7 @@ import pytest
 from smalljson.engine import AdamW, Linear, Module, ModuleList, Parameter, Tensor, clip_grad_norm, no_grad, optim
 from smalljson.engine import functions as F
 from smalljson.engine.bfloat16 import from_bfloat16, to_bfloat16
+from smalljson.engine.init import no_random_weights
 
 REFERENCE = Path(__file__).resolve().parent / "fixtures" / "torch_reference" / "reference.json"
 rng = np.random.default_rng(0)
@@ -241,3 +242,44 @@ def test_every_weight_gets_a_gradient_array_of_its_own():
     assert a.grad is not b.grad
     assert clip_grad_norm([a, b], 1.0) == 2.0  # the length of [1, 1, 1, 1]
     assert np.allclose(a.grad, 0.5) and np.allclose(b.grad, 0.5)
+
+
+def test_each_weight_counts_its_own_adamw_steps():
+    """Gemini review of the NumPy version, round 1: one step count for all weights gave a weight that skipped a
+    step (an expert that got no tokens) the wrong corrections. PyTorch (2.15) counts each weight's own steps: a
+    weight whose first gradient comes at the optimizer's second step goes from 1.0 to 0.9, as on a first step."""
+    first, second = Parameter(np.array([1.0])), Parameter(np.array([1.0]))
+    optimizer = AdamW([first, second], lr=0.1)
+    first.grad, second.grad = np.array([1.0], dtype=np.float32), None
+    optimizer.step()
+    first.grad, second.grad = None, np.array([1.0], dtype=np.float32)
+    optimizer.step()
+    assert np.allclose([first.data[0], second.data[0]], [0.9, 0.9], atol=1e-6)
+
+
+def test_backward_needs_a_tensor_that_leads_to_weights():
+    """Gemini review of the NumPy version, round 1: a loss made inside no_grad() has no way back to the weights.
+    backward() on it did nothing, without a word, so training would not learn; PyTorch raises an error."""
+    weight = Parameter(np.array([2.0]))
+    with no_grad():
+        loss = (weight * 3.0).sum()
+    with pytest.raises(RuntimeError, match="leads back to weights"):
+        loss.backward()
+    assert weight.grad is None
+
+
+def test_no_random_weights_inside_another():
+    """Gemini review of the NumPy version, round 1: leaving an inner `with no_random_weights():` switched random
+    weights back on, although the outer one was still open."""
+    with no_random_weights():
+        with no_random_weights():
+            pass
+        assert not Linear(3, 2).weight.data.any()  # still zeros, not random
+
+
+def test_attention_refuses_a_mask_of_another_shape():
+    """Gemini review of the NumPy version, round 1: a (batch, new, total) mask was lined up with the heads instead
+    of the rows, which goes wrong without a word when the batch has as many rows as there are key/value heads."""
+    q, k = Tensor(numbers(2, 4, 3, 4)), Tensor(numbers(2, 2, 3, 4))
+    with pytest.raises(ValueError, match="mask"):
+        F.attention(q, k, k, np.ones((2, 3, 3), dtype=bool))

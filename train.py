@@ -52,7 +52,7 @@ def main():
     cli.add_argument("--extra", nargs="*", default=[], help="more training files, e.g. gemini/gemini_train.jsonl")
     cli.add_argument("--out", default="model")
     cli.add_argument("--model", default=BASE_MODEL, help=f"the model to start from: a folder, or {BASE_MODEL}")
-    cli.add_argument("--arch", choices=list(KINDS), default="dense", help="dense, loop or moe (smalljson/kinds.py)")
+    cli.add_argument("--arch", choices=list(KINDS), default="dense", help="dense, loop or moe (smalljson/architectures/)")
     cli.add_argument("--loops", type=int, default=2, help="loop: how many times the top layers run")
     cli.add_argument("--loop-start", type=int, default=None, help="loop: first layer that runs again (default: top half)")
     cli.add_argument("--experts", type=int, default=4, help="moe: experts per MoE layer")
@@ -70,8 +70,8 @@ def main():
                      help="steps: the rate falls to 10%% by the last planned step; time: it falls to 10%% at "
                           "--minutes, and training runs until then (--steps is only an upper bound)")
     cli.add_argument("--train-layers", type=int, default=0, help="train only the top N layers (0 = all)")
-    cli.add_argument("--threads", type=int, default=8, help="CPU cores for the matrix math (set on the "
-                     "first lines, see smalljson.use_threads)")
+    cli.add_argument("--threads", type=int, default=smalljson.DEFAULT_THREADS, help="CPU cores for the matrix "
+                     "math. The script's first lines already used it, before NumPy loads (see smalljson.use_threads)")
     cli.add_argument("--seed", type=int, default=0)
     cli.add_argument("--speedtest", type=int, default=0, help="time this many steps, then stop; saves nothing")
     options = cli.parse_args()

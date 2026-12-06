@@ -101,3 +101,15 @@ def test_saved_answers_say_whether_the_model_finished(tmp_path):
     evaluator.test_file(tests, tmp_path)
     saved = JsonlFile(tmp_path / "predictions_test_tiny.jsonl").rows()
     assert [row["finished"] for row in saved] == [True, False, True, False]
+
+
+def test_the_evaluator_refuses_a_batch_below_1_and_a_negative_limit(tmp_path):
+    """Gemini review of the NumPy version, round 1: batch 0 crashed with a confusing error, and limit -1 tested
+    every row but the last."""
+    tokenizer = ByteLevelBPETokenizer.from_file(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json")
+    with pytest.raises(ValueError, match="batch"):
+        Evaluator(None, tokenizer, batch=0)
+    tests = tmp_path / "test_tiny.jsonl"
+    JsonlFile(tests).write(DatasetBuilder(4).make_files(train=4, train_only=True)["train"])
+    with pytest.raises(ValueError, match="limit"):
+        Evaluator(None, tokenizer, batch=2).test_file(tests, tmp_path, limit=-1)

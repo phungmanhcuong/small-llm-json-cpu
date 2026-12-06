@@ -29,7 +29,10 @@ class ModelKind:
     def training_pass(self, model, ids, real):
         """The last layer's numbers for a training batch, and the kind's extra loss, which training adds to the
         answer loss. real is True where a token is real, not padding: the prompt as well as the answer (the
-        labels are what score only the answer). Only the MoE kind needs it."""
+        labels are what score only the answer). Only the MoE kind needs it.
+
+        Training batches are padded on the right (training.Batcher), so the padding comes after the text and no
+        real token ever looks at it. Writing answers pads on the left instead (LeftPaddedBatch), with a mask."""
         return model.hidden_states(ids), Tensor(np.zeros((), dtype=np.float32))
 
     def to_dict(self):

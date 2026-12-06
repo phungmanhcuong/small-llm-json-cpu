@@ -311,3 +311,18 @@ def test_one_training_step_uses_training_mode():
     model = small_model(MixtureOfExperts()).eval()
     Trainer(model, MixtureOfExperts(), TOKENIZER, TrainingSettings()).train_step(*a_batch(), lr=2e-4)
     assert model.training
+
+
+def test_the_moe_losses_are_cleared_after_an_error_midway():
+    """Gemini review of the NumPy version, round 1: when a training pass failed halfway, the expert parts that had
+    already run kept their balance loss (and its computation graph)."""
+    model = small_model(MixtureOfExperts()).train()
+    parts = MixtureOfExperts.expert_parts(model)
+
+    def fail(x):
+        raise ZeroDivisionError
+    parts[1].forward = fail  # the second expert part fails; the first one has made its loss by then
+    ids, _, real = a_batch()
+    with pytest.raises(ZeroDivisionError):
+        MixtureOfExperts().training_pass(model, ids, real)
+    assert all(part.balance_loss is None and part.real is None for part in parts)

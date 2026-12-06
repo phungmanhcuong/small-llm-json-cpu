@@ -1,11 +1,13 @@
 """The command-line scripts, end to end, on a tiny random model that uses the real tokenizer (no download)."""
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
+import smalljson
 from smalljson.architectures import Dense, LanguageModel, ModelConfig
 from smalljson.checkpoint import Checkpoint
 from smalljson.data import DatasetBuilder, JsonlFile
@@ -91,3 +93,36 @@ def test_evaluate_writes_answers_and_scores(lab):
     summary = json.loads((lab / "results" / "summary.json").read_text())
     assert summary["test_same"]["rows"] == 4
     assert len(JsonlFile(lab / "results" / "predictions_test_same.jsonl").rows()) == 4
+
+
+def test_evaluate_refuses_bad_options(lab):
+    """Gemini review of the NumPy version, round 1: --batch 0 crashed only after the model had loaded, --limit -1
+    tested every row but the last, and two test files with the same name saved their answers over each other."""
+    test = lab / "data" / "test_same.jsonl"
+    for bad in (["--tests", test, "--batch", "0"], ["--tests", test, "--limit", "-1"],
+                ["--tests", test, lab / "copy" / "test_same.jsonl"]):
+        refused = run("evaluate.py", "--model", lab / "base", "--threads", "2", *bad)
+        assert refused.returncode != 0 and "--batch must be at least 1" in refused.stderr, bad
+
+
+def test_a_trial_or_before_run_keeps_the_full_results(lab):
+    """Gemini review of the NumPy version, round 1: a trial run (--limit) wrote its summary over the model
+    folder's full summary.json, and a --before run wrote the untrained answers over the trained model's ones."""
+    folder = lab / "trial"
+    shutil.copytree(lab / "base", folder)
+    test = lab / "data" / "test_same.jsonl"
+    assert run("evaluate.py", "--model", folder, "--tests", test, "--threads", "2").returncode == 0
+    full = {name: (folder / name).read_bytes() for name in ("summary.json", "predictions_test_same.jsonl")}
+    assert run("evaluate.py", "--model", folder, "--tests", test, "--limit", "2", "--threads", "2").returncode == 0
+    before = subprocess.run([sys.executable, ROOT / "evaluate.py", "--model", folder, "--tests", test, "--before",
+                             "--threads", "2"], capture_output=True, text=True, cwd=lab, check=False)  # in lab/
+    assert before.returncode == 0, before.stderr
+    assert {name: (folder / name).read_bytes() for name in full} == full
+    assert (folder / "summary_first2.json").exists() and (lab / "results_before" / "summary_before.json").exists()
+
+
+def test_threads_must_be_at_least_1():
+    """Gemini review of the NumPy version, round 1: --threads 0 went through to the thread settings."""
+    with pytest.raises(SystemExit):
+        smalljson.threads_option(["--threads", "0"])
+    assert smalljson.threads_option(["--data", "x", "--threads", "3"]) == 3

@@ -19,7 +19,8 @@ from .engine.bfloat16 import from_bfloat16, to_bfloat16
 # The number types of the format. "BF16" (bfloat16) has no NumPy type: its 16-bit patterns are read as whole
 # numbers (uint16) and turned into 32-bit floats exactly (engine/bfloat16.py).
 DTYPES = {"F64": np.float64, "F32": np.float32, "F16": np.float16, "BF16": np.uint16, "I64": np.int64,
-          "I32": np.int32, "I16": np.int16, "I8": np.int8, "U8": np.uint8, "BOOL": np.bool_}
+          "I32": np.int32, "I16": np.int16, "I8": np.int8, "U64": np.uint64, "U32": np.uint32, "U16": np.uint16,
+          "U8": np.uint8, "BOOL": np.bool_}
 NAMES = {np.dtype(kind): name for name, kind in DTYPES.items() if name != "BF16"}
 
 
@@ -71,6 +72,9 @@ class SafetensorsFile:
         """1. Each tensor's place fits its number type and shape. 2. In file order, each tensor starts exactly
         where the last one ended, and together they fill the data."""
         for name, info in places.items():
+            if info.get("dtype") not in DTYPES:
+                raise ValueError(f"{self.path}: tensor {name} has the number type {info.get('dtype')!r}, "
+                                 "which this reader does not know")
             begin, end = info["data_offsets"]
             item = np.dtype(DTYPES[info["dtype"]]).itemsize
             if min(info["shape"], default=0) < 0 or not 0 <= begin <= end <= size or \
@@ -111,6 +115,8 @@ class SafetensorsFile:
             values = np.asarray(values)
             if bfloat16 and np.issubdtype(values.dtype, np.floating):
                 stored[name] = ("BF16", to_bfloat16(values))
+            elif values.dtype not in NAMES:
+                raise ValueError(f"{name}: numbers of type {values.dtype} cannot be stored in a safetensors file")
             else:
                 stored[name] = (NAMES[values.dtype], np.asarray(values, order="C"))  # one block (not
                 # np.ascontiguousarray, which turns a single number, shape (), into a list, shape (1,))
@@ -144,9 +150,12 @@ class SafetensorsFile:
         Where does an array's last byte sit? A (3, 4) table of 4-byte numbers has "strides" (16, 4): the next row
         starts 16 bytes later, the next column 4 bytes later. Its last number is 2 * 16 + 3 * 4 = 44 bytes after
         its first, so the table covers bytes 0 to 47."""
+        # Every value is turned into an array first, and all are kept until the end. A value that is not an array
+        # yet (a list, or a single number) becomes a new, temporary array; once freed, its memory could go to the
+        # next one, at the same address, and the two would look shared.
+        arrays = [(name, np.asarray(values)) for name, values in tensors.items()]
         spans = []  # (first byte, one past the last byte, name) of every array
-        for name, values in tensors.items():
-            values = np.asarray(values)
+        for name, values in arrays:
             if values.size:
                 start = values.__array_interface__["data"][0]
                 steps = [(size - 1) * stride for size, stride in zip(values.shape, values.strides)]

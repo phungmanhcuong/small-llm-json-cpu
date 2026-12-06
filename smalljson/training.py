@@ -47,7 +47,7 @@ class StepSchedule:
     (the fall starts at once), and step 59, the last, gives 0.1."""
 
     def __init__(self, planned, warmup):
-        self.planned, self.warm = planned, max(1, warmup)
+        self.planned, self.warm = planned, max(1, warmup)  # with no warm-up (0), step 0 gives (0 + 1) / 1 = 1.0
 
     def scale(self, step, elapsed):
         if step < self.warm:
@@ -156,7 +156,8 @@ class Trainer:
 
     def losses(self, ids, labels, real):
         """The answer loss (cross-entropy on the answer tokens) and the kind's extra loss, for one batch. The
-        output layer runs only where a token is scored."""
+        output layer runs only where a token is scored: that saves working out 49,152 scores for every prompt and
+        padding token, which the loss would ignore."""
         hidden, extra = self.kind.training_pass(self.model, ids, real)
         hidden, labels = hidden[:, :-1], labels[:, 1:]  # position t predicts token t + 1
         scored = labels != NOT_SCORED

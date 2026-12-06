@@ -39,6 +39,11 @@ ends and the answer starts, in the example of "Try it" below:
 In the code this shift is one line of `Trainer.losses`: `hidden[:, :-1]` (every position but the last) is
 paired with `labels[:, 1:]` (every label but the first).
 
+Training sees the whole example at once: prompt and answer go through the model in one pass, and every
+position predicts its next token at the same time. That is allowed because each position only looks back
+([lesson 4](04-the-model.md)), so it never sees the token it must predict. Writing an answer cannot work that
+way: each new token depends on the one before it, so it goes one token at a time, with the key/value cache.
+
 "The other way" in the diagram: if making a weight bigger would make the loss bigger (a positive gradient),
 AdamW makes that weight a little smaller, and the other way round. So the loss goes down.
 
@@ -79,8 +84,10 @@ One step, with small numbers. The model gives 3 possible tokens a score each, an
 ([2.34, 0.76, 0.0], 0.26)
 ```
 
-The right token's score went up, the others went down, and the loss fell from 0.42 to 0.26. Training does
-the same for all 135 million weights at once, with a much smaller learning rate.
+The right token's gradient is negative (-0.34): raising its score would lower the loss. So the step against
+the gradient raised it. The wrong tokens' gradients are positive, so their scores went down. The loss fell
+from 0.42 to 0.26. Training does the same for all 135 million weights at once, with a much smaller learning
+rate.
 
 ## How the gradients are worked out
 
@@ -89,7 +96,10 @@ project, [`smalljson/engine/`](../../smalljson/engine/) does it, in two parts:
 
 1. Every operation (add, multiply, matrix multiply, softmax, ...) makes a new `Tensor` that remembers its inputs
    and a small function, `pass_back`. Given the gradient of the new tensor, `pass_back` returns the gradient of
-   each input. That is the chain rule from calculus, written out once for each operation.
+   each input. That is the chain rule from calculus, written out once for each operation. In plain words: if
+   a small change to an input changes the result 3 times as much, and a small change to the result changes
+   the loss 2 times as much, then a small change to the input changes the loss 3 × 2 = 6 times as much, like
+   two gears in a row.
 2. `backward()` starts at the loss and visits every tensor that led to it, in reverse order, back to the
    weights. A tensor used twice gets the sum of both gradients.
 
@@ -102,6 +112,17 @@ amount (once through a × b, once through + a). If b grows, y grows by a = 3 tim
 >>> y.backward()
 >>> a.grad.item(), b.grad.item()
 (5.0, 3.0)
+```
+
+The backward pass of that example, drawn. Each arrow carries a gradient back from the loss's end, `y`; `a` is
+used twice, so its two gradients add up:
+
+```mermaid
+flowchart RL
+    Y["y = a × b + a = 15<br>its gradient: 1"] -->|"1"| P["a × b = 12<br>its gradient: 1"]
+    Y -->|"1"| A["a = 3<br>gradient: 4 + 1 = 5"]
+    P -->|"1 × b = 4"| A
+    P -->|"1 × a = 3"| B["b = 4<br>gradient: 3"]
 ```
 
 How do we know each `pass_back` formula is right? By measuring. Nudge one input a tiny bit up and down, and see
@@ -200,7 +221,7 @@ limit shorter than one step can be passed by almost a whole step.)
 |---|---|---|
 | batch | 8 examples | small enough for a CPU step of a few seconds |
 | peak learning rate | 0.0002 | a common size for fine-tuning a small model |
-| AdamW betas | 0.9, 0.95 | AdamW keeps two running averages for each weight. Each step, the first keeps 90% of its old value and adds 10% of the new gradient, so the steps go in a steadier direction. The second does the same with the squared gradient (95% old, 5% new), so a weight whose gradient jumps around a lot takes smaller steps |
+| AdamW betas | 0.9, 0.95 | AdamW keeps two running averages for each weight. Each step, the first keeps 90% of its old value and adds 10% of the new gradient, so the steps go in a steadier direction. The second does the same with the squared gradient (95% old, 5% new). Each step is divided by the square root of that second average, so a weight whose gradient jumps around a lot takes smaller steps |
 | weight decay | 0 | short runs, so no need to pull weights toward zero |
 | gradient clipping | 1.0 | all the gradients together count as one long list of numbers. If its length (the square root of the sum of their squares) is above 1.0, every gradient is scaled down by the same factor, so the length becomes 1.0 and the direction stays. So one odd batch cannot move the weights too far |
 | numbers | 32-bit | the training server has no fast 16-bit math for training |

@@ -46,7 +46,9 @@ flowchart TB
 - **The "+" is a residual connection.** Each part adds its result to what came in, instead of replacing it.
   Information can flow straight through many layers, which makes deep models trainable.
 - **Attention** is the only place where tokens share information.
-- **Feed-forward** works on each token alone. Two weight tables each widen the 576 numbers to 1,536. One of
+- **Feed-forward** works on each token alone. A weight table turns a list of numbers into a new list, where
+  each new number is a weighted sum of all the old ones (more on that below). Two weight tables each widen the
+  576 numbers to 1,536: the wider list gives the token more room to work out what its numbers mean. One of
   the two results goes through SiLU, a smooth curve that keeps big positive numbers about the same and pulls
   negative numbers close to 0. Then the two lists are multiplied number by number, so the first works like a
   dimmer on the second: a number near 0 turns its partner almost off. A third table narrows the result back
@@ -162,7 +164,9 @@ and a key at position 4, and their match is the same as for positions 11 and 14.
 
 In the real model, each head's 64 numbers form 32 pairs. Llama pairs number i with number i + 32, not with
 its neighbour (`RotaryEmbedding` in the code). Each pair turns at its own speed: the fast pairs tell nearby
-tokens apart, and the slow pairs keep track of longer distances.
+tokens apart, and the slow pairs keep track of longer distances. Think of a clock: the second hand moves a lot
+in one second, so it tells two nearby moments apart, but it is back in the same place every minute. The hour
+hand barely moves in a second, but it tells hours apart.
 
 ## What a weight table does
 
@@ -200,15 +204,18 @@ So a table from 576 numbers to 1,536 numbers holds 576 × 1,536 weights, and the
 
 The output layer, in plain words: to score a token, take the dot product of the last hidden state (576
 numbers) with that token's row of the embedding table. A row that points the same way as the hidden state
-gets a high score, just as a key that matches a query does in attention. These scores are raw numbers,
-called logits: they can be negative or bigger than 1. Only softmax turns them into probabilities.
+gets a high score, just as a key that matches a query does in attention. "Points the same way" means that
+where one list has a big positive number, so does the other, and the same for negative numbers: then the
+products are positive and add up to a big score. Opposite signs give negative products. These scores are raw
+numbers, called logits: they can be negative or bigger than 1. Only softmax turns them into probabilities,
+and for softmax only the gaps between the scores matter.
 
 ## The shapes of the numbers
 
-The model keeps its numbers in NumPy arrays (inside `Tensor`s). Their shapes, for one message of 7 tokens. The first number,
-1, is the batch size: how many messages go through together. For the heads, each token's 576 numbers are cut
-into 9 pieces of 64, and then the order changes from (tokens, heads) to (heads, tokens). So each head gets its
-own table of 7 × 64, and NumPy runs all 9 heads at once.
+The model keeps its numbers in NumPy arrays (inside `Tensor`s). Their shapes, for one message of 7 tokens:
+the first number, 1, is the batch size, how many messages go through together. For the heads, each token's 576
+numbers are cut into 9 pieces of 64, and then the order changes from (tokens, heads) to (heads, tokens). So each
+head gets its own table of 7 × 64, and NumPy runs all 9 heads at once.
 
 | Step | Shape | Meaning |
 |---|---|---|
@@ -220,10 +227,11 @@ own table of 7 × 64, and NumPy runs all 9 heads at once.
 | after the last layer | (1, 7, 576) | back to 576 numbers per token |
 | scores | (1, 7, 49152) | a score for every possible token, at every position |
 
-The keys and values have only 3 heads. Before the queries are compared with them, each key/value head is
-copied 3 times (`np.repeat` in the engine's `attention`). So query heads 1 to 3 use key/value head 1, heads 4 to 6
-use head 2, and heads 7 to 9 use head 3. The 9 outputs, of 64 numbers each, are then put side by side
-(576 numbers) and go through one more table, `o_proj`:
+The keys and values have only 3 heads. Query heads 1 to 3 use key/value head 1, heads 4 to 6 use head 2, and
+heads 7 to 9 use head 3. So the engine's `attention` puts the queries in 3 groups, one per key/value head: their
+shape (1, 9, 7, 64) becomes (1, 3, 21, 64), 3 heads × 7 tokens in each group. Each group then meets its own
+keys (1, 3, 7, 64) in one matrix multiplication, and no key or value is copied. The 9 outputs, of 64 numbers
+each, are then put side by side (576 numbers) and go through one more table, `o_proj`:
 
 ```mermaid
 flowchart LR

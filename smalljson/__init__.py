@@ -27,6 +27,7 @@ import os
 import sys
 
 __version__ = "0.2.0"
+DEFAULT_THREADS = 8  # the scripts' --threads when it is not given: the training server has 8 cores
 
 # NumPy hands matrix multiplication to a math library. That library reads its number of threads once, when
 # NumPy is first imported, from one of these settings: OpenBLAS (in NumPy's Linux and Windows downloads), Apple's
@@ -45,9 +46,13 @@ def use_threads(count):
         os.environ[setting] = str(count)
 
 
-def threads_option(arguments=None, default=8):
-    """The --threads number of the command line. The scripts need it before they read their other options,
-    because by then NumPy is imported."""
+def threads_option(arguments=None, default=DEFAULT_THREADS):
+    """The --threads number of the command line. The scripts need it on their first lines, before they read
+    their other options, because by then NumPy is imported. (They list --threads again with those options, so
+    that --help shows it and the run record keeps it.)"""
     early = argparse.ArgumentParser(add_help=False)
     early.add_argument("--threads", type=int, default=default)
-    return early.parse_known_args(arguments)[0].threads
+    count = early.parse_known_args(arguments)[0].threads
+    if count < 1:
+        early.error("--threads must be at least 1")
+    return count

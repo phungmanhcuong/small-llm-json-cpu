@@ -80,6 +80,8 @@ class Evaluator:
     token: LanguageModel.generate does."""
 
     def __init__(self, model, tokenizer, batch=32, max_new_tokens=72, shots=(), prompt_format=None):
+        if batch < 1:
+            raise ValueError("batch must be at least 1")
         self.model, self.tokenizer = model, tokenizer
         self.batch, self.max_new_tokens = batch, max_new_tokens
         self.shots = list(shots)  # worked examples, for the untrained model only
@@ -120,7 +122,10 @@ class Evaluator:
         return Path(path).stem + (f"_first{limit}" if limit else "")
 
     def test_file(self, path, out_folder, limit=0):
-        """Answers the messages of a test file, saves predictions_<name>.jsonl, and returns the scores."""
+        """Answers the messages of a test file, saves predictions_<name>.jsonl, and returns the scores. limit 0 means
+        every row; a positive limit, the first `limit` rows."""
+        if limit < 0:
+            raise ValueError("limit must be 0 (every row) or more")
         examples = JsonlFile(path).examples()[:limit or None]
         started = time.monotonic()
         outputs = self.answers_and_endings([e.message for e in examples])

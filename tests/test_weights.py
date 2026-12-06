@@ -233,3 +233,29 @@ def test_metadata_written_as_null_means_no_metadata(tmp_path):
     header = b'{"__metadata__":null}'
     (tmp_path / "null.safetensors").write_bytes(struct.pack("<Q", len(header)) + header)
     assert SafetensorsFile(tmp_path / "null.safetensors").read() == {}
+
+
+def test_lists_and_single_numbers_are_not_seen_as_shared(tmp_path):
+    """Gemini review of the NumPy version, round 1: values that were not arrays yet became temporary arrays, one
+    after another; a freed one's memory went to the next, so write() said "a and b share memory" every time."""
+    for values in ({"a": np.float32(1.0), "b": np.float32(2.0), "c": np.float32(3.0)},
+                   {"a": [1.0, 2.0], "b": [3.0, 4.0], "c": [5.0, 6.0]}):
+        SafetensorsFile(tmp_path / "w.safetensors").write(values)
+        back = SafetensorsFile(tmp_path / "w.safetensors").read()
+        assert all(np.array_equal(back[name], np.asarray(value)) for name, value in values.items())
+
+
+def test_unsigned_number_types_and_unknown_ones(tmp_path):
+    """Gemini review of the NumPy version, round 1: the format's U16, U32 and U64 types gave a KeyError. They are
+    read and written now; a type this reader does not know gets a clear message."""
+    tensors = {kind: np.array([1, 2, 65535], dtype=kind) for kind in (np.uint16, np.uint32, np.uint64)}
+    names = {f"u{8 * np.dtype(kind).itemsize}": values for kind, values in tensors.items()}
+    SafetensorsFile(tmp_path / "u.safetensors").write(names)
+    back = SafetensorsFile(tmp_path / "u.safetensors").read()
+    assert all(back[name].dtype == values.dtype and np.array_equal(back[name], values) for name, values in names.items())
+    header = json.dumps({"x": {"dtype": "F8_E4M3", "shape": [1], "data_offsets": [0, 1]}}).encode()
+    (tmp_path / "f8.safetensors").write_bytes(struct.pack("<Q", len(header)) + header + b"\x00")
+    with pytest.raises(ValueError, match="does not know"):
+        SafetensorsFile(tmp_path / "f8.safetensors").read()
+    with pytest.raises(ValueError, match="cannot be stored"):
+        SafetensorsFile(tmp_path / "c.safetensors").write({"z": np.array([1j])})

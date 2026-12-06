@@ -88,7 +88,11 @@ class Attention(Module):
 
 
 class FeedForward(Module):
-    """Works on each token alone: widen (two ways), let one way gate the other, narrow again ("SwiGLU")."""
+    """Works on each token alone: widen (two ways), let one way gate the other, narrow again ("SwiGLU"):
+
+        down_proj(silu(gate_proj(x)) * up_proj(x))
+
+    gate_proj's numbers go through SiLU and then act as dimmers on up_proj's numbers, one by one."""
 
     def __init__(self, hidden_size, inner_size):
         self.gate_proj = Linear(hidden_size, inner_size)

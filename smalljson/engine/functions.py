@@ -25,7 +25,7 @@ def linear(x, weight):
 
     The tokens of every row are first stacked into one table (all tokens, inputs). Then NumPy does one big matrix
     multiplication, on all cores, instead of one small one per row: when 32 answers are written at once, one new
-    token each, that is 32 times fewer multiplications."""
+    token each, that is one call instead of 32 (the number of products to work out stays the same)."""
     flat_x = x.data.reshape(-1, x.shape[-1])
 
     def pass_back(g):
@@ -84,6 +84,9 @@ def rotary(x, cos, sin):
     """Turns each pair of numbers by its angle (see RotaryEmbedding): x * cos + swapped(x) * sin, where
     swapped turns (first half, second half) into (-second half, first half). A turn is a linear map, so the
     gradient is the turn backwards: grad * cos + unswapped(grad * sin), with unswapped (a, b) -> (b, -a).
+    For one pair (a, b) turned by the angle t:
+        forward:   (a cos t - b sin t,   b cos t + a sin t)
+        backward:  (ga cos t + gb sin t, gb cos t - ga sin t)   the same turn by -t, for the gradients (ga, gb)
 
     x: (batch, heads, length, numbers per head); cos and sin: NumPy arrays (batch, length, numbers per head)."""
     cos, sin = cos[:, None], sin[:, None]  # the same angles for every head
@@ -104,8 +107,9 @@ def attention(q, k, v, mask=None):
     `group` query heads in a row: query heads 0 to 2 use key/value head 0, and so on. So the queries are first
     put in groups, one per key/value head: (batch, key/value heads, group * new tokens, d). Each group then meets
     its keys in one matrix multiplication, and the keys and values are never copied for every query head.
-    mask: True where a token may look, shape (..., new tokens, all tokens): the same for every head. None means
-    "causal": each token sees itself and every token before it.
+    mask: True where a token may look, the same for every head: (new tokens, all tokens) for every row alike, or
+    (batch, 1, new tokens, all tokens), one per row. None means "causal": each token sees itself and every token
+    before it.
 
         scores = q @ k.T / sqrt(d)    how well each query matches each key
         p      = softmax(scores)      masked places get 0
@@ -128,6 +132,8 @@ def attention(q, k, v, mask=None):
     scores = (queries @ k.data.swapaxes(-1, -2)) * scale  # (batch, key/value heads, group * new, total)
     if mask is None:
         mask = np.tri(new, total, total - new, dtype=bool)  # each new token sees every earlier token, and itself
+    elif np.ndim(mask) not in (2, 4):  # a (batch, new, total) mask would line up its rows with the heads instead
+        raise ValueError("the mask must be (new tokens, all tokens) or (batch, 1, new tokens, all tokens)")
     scores = np.where(np.concatenate([mask] * group, axis=-2), scores, -np.inf)  # the same mask for each head
     p = np.exp(scores - scores.max(-1, keepdims=True))
     p /= p.sum(-1, keepdims=True)

@@ -40,6 +40,7 @@ def clip_grad_norm(weights, max_length):
     so the length becomes max_length and the direction stays. Returns the length before shrinking. The squares
     are added up as 64-bit numbers, so that adding millions of them loses no precision."""
     work = [piece for weight in weights if weight.grad is not None for piece in pieces(weight.grad)]
+    # Two passes: the shrink factor needs the length, and the length needs the squares of every piece first.
     squares = on_all_cores(lambda grad: float(np.square(grad, dtype=np.float64).sum()), work)
     length = float(np.sqrt(sum(squares)))
     factor = max_length / (length + 1e-6)  # the 1e-6 avoids dividing by 0, as in PyTorch
@@ -63,7 +64,7 @@ class AdamW:
         self.weights, self.lr, self.betas, self.eps, self.weight_decay = list(weights), lr, betas, eps, weight_decay
         self.m = [np.zeros_like(weight.data) for weight in self.weights]
         self.v = [np.zeros_like(weight.data) for weight in self.weights]
-        self.steps = 0
+        self.steps = [0] * len(self.weights)  # each weight's own count of steps, as in PyTorch
 
     def zero_grad(self):
         """Forget the gradients of the last step (they would otherwise add up)."""
@@ -71,14 +72,19 @@ class AdamW:
             weight.grad = None
 
     def step(self):
-        """Moves every weight that has a gradient, piece by piece, on all cores."""
-        self.steps += 1
+        """Moves every weight that has a gradient, piece by piece, on all cores. A weight without a gradient (an
+        expert that got no tokens this time) skips the step, and so does its count of steps: as in PyTorch, its
+        first real step then gets the corrections of a first step."""
         beta1, beta2 = self.betas
-        step_size = self.lr / (1 - beta1 ** self.steps)
-        root_correction = np.sqrt(1 - beta2 ** self.steps)
-        work = [piece for weight, m, v in zip(self.weights, self.m, self.v) if weight.grad is not None
-                for piece in pieces(weight.data, weight.grad, m, v)]
-        on_all_cores(lambda data, grad, m, v: self.update(data, grad, m, v, step_size, root_correction), work)
+        work = []
+        for number, (weight, m, v) in enumerate(zip(self.weights, self.m, self.v)):
+            if weight.grad is None:
+                continue
+            self.steps[number] += 1
+            step_size = self.lr / (1 - beta1 ** self.steps[number])
+            root_correction = np.sqrt(1 - beta2 ** self.steps[number])
+            work += [(*piece, step_size, root_correction) for piece in pieces(weight.data, weight.grad, m, v)]
+        on_all_cores(self.update, work)
 
     def update(self, data, grad, m, v, step_size, root_correction):
         """One piece of the step, worked out in place, in the same order as PyTorch:

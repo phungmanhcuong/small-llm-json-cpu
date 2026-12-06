@@ -4,6 +4,10 @@ weight table), Linear, Embedding and ModuleList. They do what PyTorch's torch.nn
 A model's weight names come from its attribute names, part by part: the attribute `model` of the language model,
 its `layers`, the layer number, `self_attn`, `q_proj`, `weight` give "model.layers.0.self_attn.q_proj.weight".
 Those are the names in the weight files, so a file made by Hugging Face loads straight into these classes.
+
+A weight can have two names: the tied output layer is the embedding table. So there are two lists. named_weights()
+gives every name, a shared weight under each of its names: that is what weight files use. named_parameters() gives
+every weight once: that is what the optimizer uses, so that a shared weight moves once per step, not twice.
 """
 import numpy as np
 
