@@ -1,0 +1,92 @@
+"""The checker must keep a message that says its answer and drop one that gets any fact wrong."""
+import hashlib
+import json
+from pathlib import Path
+
+from smalljson.data import JsonlFile
+from smalljson.gemini import GeminiPromptBuilder, GeminiReplies, MessageChecker
+from smalljson.task import Answer
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXTURES = ROOT / "tests" / "fixtures"
+CHECKER = MessageChecker()
+ANSWER = Answer("pickup", "parcel", 11, "tomorrow", "13:45", "Castle Street", True)
+GOOD = "hey can u grab 11 parcels from Castle Street tmrw at 1:45 pm? it's urgent"
+
+
+def test_a_right_message_is_kept():
+    assert CHECKER.problems(GOOD, ANSWER) == []
+    assert CHECKER.problems("Please collect eleven big parcels at Castle Street tomorrow, quarter to 2 in the "
+                            "afternoon. ASAP!", ANSWER) == []
+
+
+def test_each_wrong_fact_is_caught():
+    cases = {
+        "place": GOOD.replace("Castle Street", "Castle Road"),
+        "quantity": GOOD.replace("11 parcels", "12 parcels"),
+        "time": GOOD.replace("1:45 pm", "1:45 am"),
+        "day": GOOD.replace("tmrw", "on Friday"),
+        "action": GOOD.replace("grab", "deliver").replace("from", "to"),
+        "urgent": GOOD.replace(" it's urgent", " no rush"),
+    }
+    for fact, message in cases.items():
+        assert CHECKER.problems(message, ANSWER) == [fact], (fact, message)
+
+
+def test_two_days_is_wrong():
+    assert "day" in CHECKER.problems(GOOD.replace("tmrw", "tmrw or on Friday"), ANSWER)
+
+
+def test_ways_of_writing_that_the_first_checker_wrongly_dropped():
+    # Found by reading the 31 messages the first checker dropped: all said their answer.
+    base = {"item": "box", "quantity": 7, "day": "Tuesday", "place": "Hill Street", "urgent": False}
+    kept = [
+        ("deliver 7 boxes to Hill Street on Tue at 4:00pm", {"action": "delivery", "time": "16:00"}),
+        ("cancel 7 boxes at Hill Street on Tuesday at quarter to 5 in the afternoon", {"action": "cancel", "time": "16:45"}),
+        ("we need 7 boxes delivered to Hill Street on Tue at 9:00 am", {"action": "delivery", "time": "09:00"}),
+        ("7 boxes need picking up at Hill Street on Tuesday at 10:45 am", {"action": "pickup", "time": "10:45"}),
+        ("7 boxes need returning from Hill Street on Tue at 1:15 pm", {"action": "return", "time": "13:15"}),
+    ]
+    for message, extra in kept:
+        assert CHECKER.problems(message, Answer.from_dict({**base, **extra})) == [], message
+
+
+def test_same_verdicts_as_before_the_refactor():
+    """All 600 Gemini messages with their own answer (kept), and with another message's answer (dropped)."""
+    recorded = json.loads((FIXTURES / "checker_verdicts.json").read_text())
+    examples = JsonlFile(ROOT / "gemini" / "gemini_train.jsonl").examples()
+    examples += JsonlFile(ROOT / "gemini" / "gemini_test.jsonl").examples()
+    assert [CHECKER.problems(e.message, e.answer) for e in examples] == recorded["own"]
+    wrong = [CHECKER.problems(e.message, Answer.from_dict(a)) for e, a in zip(examples, recorded["wrong_answers"])]
+    assert wrong == recorded["wrong_pair"]
+
+
+def test_prompts_are_the_ones_that_were_sent(tmp_path):
+    GeminiPromptBuilder().write(tmp_path)
+    digest = hashlib.sha256((tmp_path / "answers.jsonl").read_bytes()).hexdigest()
+    assert digest == "6f515787cfb2a5958e330c665322f3803ca336d768869cfa72977cfa9265ef5f"
+    first = (tmp_path / "prompts" / "slj_r1_data1_u0.md").read_bytes()
+    assert hashlib.sha256(first).hexdigest() == "0049a64f7e905d6f0cce4e1a46592b96b955d7969469b61136c2b0afef996294"
+
+
+def test_replies_are_checked_and_split(tmp_path):
+    GeminiPromptBuilder(per_send=2).write(tmp_path, sends=2)
+    answers = {row["id"]: Answer.from_dict(row["answer"]) for row in JsonlFile(tmp_path / "answers.jsonl").rows()}
+
+    def say(answer):  # a message that states every fact plainly
+        verb = {"pickup": "pick up", "delivery": "deliver", "return": "return", "cancel": "cancel"}[answer.action]
+        plural = CHECKER.book.item_word(answer.item, answer.quantity)
+        return (f"please {verb} {answer.quantity} {plural} at {answer.place} {answer.day} at {answer.time}"
+                + (" urgent" if answer.urgent else ""))
+
+    reply = tmp_path / "reply.md"
+    reply.write_text("```\n"
+                     f"g1_001\t{say(answers['g1_001'])}\n"
+                     f"g1_001\tthis second copy is ignored\n"
+                     f"g1_002\t{say(answers['g1_002']).replace(answers['g1_002'].place, 'Nowhere Lane')}\n"
+                     f"g2_001\t{say(answers['g2_001'])}\n"
+                     "```\n")
+    kept, report = GeminiReplies(tmp_path / "answers.jsonl").check([reply], train_sends=1)
+    assert [e.id for e in kept["train"]] == ["g1_001"] and [e.id for e in kept["test"]] == ["g2_001"]
+    assert report["lines"] == 3 and report["kept"] == 2 and report["missing"] == 1
+    assert report["dropped"] == {"place": 1}

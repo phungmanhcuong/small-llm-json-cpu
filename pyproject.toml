@@ -1,0 +1,8 @@
+# Settings for the two development tools. The project itself needs only PyTorch: see dependencies.txt.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
