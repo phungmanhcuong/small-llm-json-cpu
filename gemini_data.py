@@ -132,7 +132,8 @@ def write_prompts(options):
 
 def check(options):
     out = Path(options.out)
-    answers = {row["id"]: row for row in map(json.loads, open(out / "answers.jsonl"))}
+    with open(out / "answers.jsonl") as stream:
+        answers = {row["id"]: row for row in map(json.loads, stream)}
     kept = {"train": [], "test": []}
     report = {"replies": 0, "lines": 0, "kept": 0, "missing": 0, "dropped": {}}
     seen = set()
