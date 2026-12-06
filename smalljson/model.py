@@ -1,0 +1,238 @@
+"""The transformer: SmolLM2's design (the "Llama" design), written out in plain PyTorch.
+
+Read it top to bottom:
+    LanguageModel    token numbers in; a score for every possible next token out
+      Backbone       token embeddings, then the layers one after another, then a final norm
+        Block        one layer: attention (each token looks at the tokens before it), then a feed-forward part
+          Attention    with rotary positions, and a key/value cache for writing an answer token by token
+          FeedForward  the "SwiGLU" design
+The weight names match Hugging Face's Llama model, so its weight files load directly.
+"""
+import json
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+
+@dataclass
+class ModelConfig:
+    """The model's sizes. The defaults are SmolLM2-135M's."""
+
+    vocab_size: int = 49152  # how many different tokens exist
+    hidden_size: int = 576  # numbers per token between the layers
+    intermediate_size: int = 1536  # width inside the feed-forward part
+    num_hidden_layers: int = 30
+    num_attention_heads: int = 9  # query heads
+    num_key_value_heads: int = 3  # key/value heads; each one is shared by 3 query heads ("grouped-query attention")
+    head_dim: int = 64  # numbers per head
+    rms_norm_eps: float = 1e-5
+    rope_theta: float = 100000.0  # sets how fast the rotary angles turn
+    max_position_embeddings: int = 8192
+    tie_word_embeddings: bool = True  # the output layer reuses the input embeddings
+
+    @classmethod
+    def from_file(cls, path):
+        values = json.loads(Path(path).read_text())
+        rope = values.get("rope_parameters") or {}
+        unsupported = (values.get("rope_scaling") or rope.get("rope_type", "default") != "default"
+                       or values.get("hidden_act", "silu") != "silu"
+                       or values.get("attention_bias") or values.get("mlp_bias"))
+        if unsupported:
+            raise ValueError(f"{path}: this model uses settings that smalljson's Llama does not support")
+        values.setdefault("rope_theta", rope.get("rope_theta"))  # newer files keep it under rope_parameters
+        values.setdefault("head_dim", values["hidden_size"] // values["num_attention_heads"])
+        known = {field.name for field in fields(cls)}
+        return cls(**{key: value for key, value in values.items() if key in known})
+
+    def save(self, path):
+        """Hugging Face's format, so a saved dense model also loads in the transformers library."""
+        data = {"architectures": ["LlamaForCausalLM"], "model_type": "llama", "hidden_act": "silu", **asdict(self)}
+        Path(path).write_text(json.dumps(data, indent=1) + "\n")
+
+
+class RMSNorm(nn.Module):
+    """Rescales each token's numbers so that their root mean square is 1, then multiplies them by learned weights."""
+
+    def __init__(self, size, eps):
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(size))
+        self.eps = eps
+
+    def forward(self, x):
+        dtype = x.dtype
+        x = x.float()
+        x = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps)
+        return self.weight * x.to(dtype)
+
+
+class RotaryEmbedding(nn.Module):
+    """Rotary positions (RoPE). Each query and key is cut into pairs of numbers, and each pair is turned by an
+    angle that grows with the token's position. Then the score between two tokens depends on how far apart they
+    are. Pair i turns at its own speed: theta ** (-2i / head_dim) radians per position."""
+
+    def __init__(self, head_dim, theta):
+        super().__init__()
+        speeds = 1.0 / (theta ** (torch.arange(0, head_dim, 2, dtype=torch.int64).float() / head_dim))
+        self.register_buffer("speeds", speeds, persistent=False)
+
+    def forward(self, positions):
+        """positions: (batch, time) -> cos and sin of every angle: (batch, time, head_dim)."""
+        angles = positions[..., None].float() * self.speeds
+        angles = torch.cat((angles, angles), dim=-1)  # the two numbers of a pair sit half a head apart
+        return angles.cos(), angles.sin()
+
+    @staticmethod
+    def rotate(x, cos, sin):
+        """Turn every pair (a, b) by its angle: (a cos - b sin, b cos + a sin)."""
+        half = x.shape[-1] // 2
+        swapped = torch.cat((-x[..., half:], x[..., :half]), dim=-1)
+        return x * cos + swapped * sin
+
+
+class KVCache:
+    """The keys and values of every token so far, one entry per layer pass ("slot"). With it, each new token of
+    an answer needs one short step through the model, not a run over the whole text again."""
+
+    def __init__(self):
+        self.keys, self.values = {}, {}
+
+    def add(self, slot, keys, values):
+        if slot in self.keys:
+            keys = torch.cat((self.keys[slot], keys), dim=2)
+            values = torch.cat((self.values[slot], values), dim=2)
+        self.keys[slot], self.values[slot] = keys, values
+        return keys, values
+
+
+class Attention(nn.Module):
+    """Each token makes a query, a key and a value. A token's output is a mix of the values of the tokens before
+    it, weighted by how well its query matches their keys."""
+
+    def __init__(self, config):
+        super().__init__()
+        self.heads, self.kv_heads, self.head_dim = (config.num_attention_heads, config.num_key_value_heads,
+                                                    config.head_dim)
+        self.q_proj = nn.Linear(config.hidden_size, self.heads * self.head_dim, bias=False)
+        self.k_proj = nn.Linear(config.hidden_size, self.kv_heads * self.head_dim, bias=False)
+        self.v_proj = nn.Linear(config.hidden_size, self.kv_heads * self.head_dim, bias=False)
+        self.o_proj = nn.Linear(self.heads * self.head_dim, config.hidden_size, bias=False)
+
+    def forward(self, x, cos, sin, mask=None, cache=None, slot=0):
+        batch, time, _ = x.shape
+        q = self.q_proj(x).view(batch, time, self.heads, self.head_dim).transpose(1, 2)
+        k = self.k_proj(x).view(batch, time, self.kv_heads, self.head_dim).transpose(1, 2)
+        v = self.v_proj(x).view(batch, time, self.kv_heads, self.head_dim).transpose(1, 2)
+        cos, sin = cos[:, None], sin[:, None]  # the same angles for every head
+        q, k = RotaryEmbedding.rotate(q, cos, sin), RotaryEmbedding.rotate(k, cos, sin)
+        if cache is not None:
+            k, v = cache.add(slot, k, v)
+        share = self.heads // self.kv_heads  # each key/value head serves this many query heads
+        k, v = k.repeat_interleave(share, dim=1), v.repeat_interleave(share, dim=1)
+        # Without a mask, a token sees itself and the tokens before it ("causal"). Padding comes after the text
+        # in training, so it is never seen. Generation passes a mask that also hides the padding.
+        out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=mask is None and time > 1)
+        return self.o_proj(out.transpose(1, 2).reshape(batch, time, self.heads * self.head_dim))
+
+
+class FeedForward(nn.Module):
+    """Works on each token alone: widen (two ways), let one way gate the other, narrow again ("SwiGLU")."""
+
+    def __init__(self, hidden_size, inner_size):
+        super().__init__()
+        self.gate_proj = nn.Linear(hidden_size, inner_size, bias=False)
+        self.up_proj = nn.Linear(hidden_size, inner_size, bias=False)
+        self.down_proj = nn.Linear(inner_size, hidden_size, bias=False)
+
+    def forward(self, x):
+        return self.down_proj(F.silu(self.gate_proj(x)) * self.up_proj(x))
+
+
+class Block(nn.Module):
+    """One layer. Each part adds its result to the running numbers (a "residual" connection)."""
+
+    def __init__(self, config):
+        super().__init__()
+        self.input_layernorm = RMSNorm(config.hidden_size, config.rms_norm_eps)
+        self.self_attn = Attention(config)
+        self.post_attention_layernorm = RMSNorm(config.hidden_size, config.rms_norm_eps)
+        self.mlp = FeedForward(config.hidden_size, config.intermediate_size)
+
+    def forward(self, x, cos, sin, mask=None, cache=None, slot=0):
+        x = x + self.self_attn(self.input_layernorm(x), cos, sin, mask, cache, slot)
+        return x + self.mlp(self.post_attention_layernorm(x))
+
+
+class Backbone(nn.Module):
+    """Token embeddings, the layers in order, and a final norm. Hugging Face calls this part "model"."""
+
+    def __init__(self, config):
+        super().__init__()
+        self.embed_tokens = nn.Embedding(config.vocab_size, config.hidden_size)
+        self.layers = nn.ModuleList(Block(config) for _ in range(config.num_hidden_layers))
+        self.norm = RMSNorm(config.hidden_size, config.rms_norm_eps)
+        self.rotary = RotaryEmbedding(config.head_dim, config.rope_theta)
+        self.extra_passes = nn.ModuleList()  # empty, except in the looped kind (kinds.py)
+
+    def forward(self, ids, positions, mask=None, cache=None):
+        x = self.embed_tokens(ids)
+        cos, sin = self.rotary(positions)
+        for slot, layer in enumerate(self.layers):
+            x = layer(x, cos, sin, mask, cache, slot)
+        for extra in self.extra_passes:  # each extra pass runs one of the layers again
+            x = extra(self.layers[extra.layer_index], x, cos, sin, mask, cache)
+        return self.norm(x)
+
+
+class LanguageModel(nn.Module):
+    """The whole model. forward() gives scores ("logits") for the next token at every position."""
+
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+        self.model = Backbone(config)
+        self.lm_head = nn.Linear(config.hidden_size, config.vocab_size, bias=False)
+        if config.tie_word_embeddings:
+            self.lm_head.weight = self.model.embed_tokens.weight
+
+    def hidden_states(self, ids, positions=None, mask=None, cache=None):
+        """The last layer's numbers for every token. Training uses this, then scores only the answer tokens."""
+        if positions is None:
+            positions = torch.arange(ids.shape[1]).expand(ids.shape[0], -1)
+        return self.model(ids, positions, mask, cache)
+
+    def forward(self, ids):
+        return self.lm_head(self.hidden_states(ids))
+
+    @torch.no_grad()
+    def generate(self, prompts, end_id, pad_id, max_new_tokens=72):
+        """Greedy writing: at each step take the token with the highest score. Works on a batch of prompts
+        (lists of token numbers) at once. Returns the new tokens of each prompt, up to and including end_id.
+
+        The prompts are padded on the left, so every row's next token is at the same place. A mask stops real
+        tokens from looking at the padding, and positions count only real tokens."""
+        width = max(map(len, prompts))
+        ids = torch.full((len(prompts), width), pad_id)
+        real = torch.zeros(len(prompts), width, dtype=torch.bool)
+        for row, prompt in enumerate(prompts):
+            ids[row, width - len(prompt):] = torch.tensor(prompt)
+            real[row, width - len(prompt):] = True
+        positions = (real.long().cumsum(-1) - 1).clamp(min=0)
+        mask = torch.ones(width, width, dtype=torch.bool).tril() & real[:, None, :]  # the past, real tokens only
+        mask |= torch.eye(width, dtype=torch.bool)  # a padding row sees itself, so no row is completely empty
+        cache, written = KVCache(), [[] for _ in prompts]
+        done = torch.zeros(len(prompts), dtype=torch.bool)
+        last = self.model(ids, positions, mask[:, None], cache)[:, -1]
+        for step in range(max_new_tokens):
+            next_ids = self.lm_head(last).argmax(-1)
+            for row in (~done).nonzero().flatten().tolist():
+                written[row].append(next_ids[row].item())
+            done |= next_ids == end_id
+            if done.all() or step == max_new_tokens - 1:
+                break
+            real = torch.cat((real, torch.ones(len(prompts), 1, dtype=torch.bool)), dim=1)
+            positions = positions[:, -1:] + 1
+            last = self.model(next_ids[:, None], positions, real[:, None, None, :], cache)[:, -1]
+        return written

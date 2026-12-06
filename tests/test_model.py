@@ -1,0 +1,163 @@
+"""The model, its three kinds, and saving and loading, checked on a tiny random model (no download needed)."""
+import json
+from pathlib import Path
+
+import pytest
+import torch
+
+from smalljson.checkpoint import Checkpoint, count_weights
+from smalljson.kinds import GatedPass, Looped, MixtureOfExperts, ModelKind
+from smalljson.model import KVCache
+from smalljson.weights import SafetensorsFile
+
+TINY = Path(__file__).resolve().parent / "fixtures" / "tiny_llama"
+EXPECTED = json.loads((TINY / "expected.json").read_text())
+PROMPT = torch.randint(3, 96, (2, 12), generator=torch.Generator().manual_seed(1))
+KINDS = [{"arch": "dense"}, {"arch": "loop", "loops": 2, "start": None},
+         {"arch": "moe", "experts": 4, "topk": 2, "every": 2}]
+
+
+def tiny(kind=None):
+    model, _ = Checkpoint(TINY).load()
+    if kind:
+        torch.manual_seed(0)  # the MoE router starts random
+        ModelKind.from_dict(kind).apply(model)
+    return model
+
+
+def scores(model, ids=PROMPT):
+    with torch.no_grad():
+        return model(ids)
+
+
+def as_if_trained(model):
+    """Set every loop gate to 0.5, as training might: with gates at 0 the extra passes change nothing, so a test
+    could not tell whether they work."""
+    with torch.no_grad():
+        for module in model.modules():
+            if isinstance(module, GatedPass):
+                module.gate.fill_(0.5)
+    return model
+
+
+def test_same_scores_as_hugging_face():
+    got = scores(tiny(), torch.tensor(EXPECTED["input_ids"]))
+    assert (got - torch.tensor(EXPECTED["logits"])).abs().max() < 1e-5
+
+
+def test_same_greedy_answer_as_hugging_face():
+    prompt = EXPECTED["greedy_prompt"][0]
+    written = tiny().generate([prompt], end_id=-1, pad_id=0, max_new_tokens=10)  # -1: never stop early
+    assert prompt + written[0] == EXPECTED["greedy_output"][0]
+
+
+def test_the_check_can_fail():
+    """Turning the rotary angles at another speed must break the match: the score test has teeth."""
+    model = tiny()
+    model.model.rotary.speeds *= 1.01
+    got = scores(model, torch.tensor(EXPECTED["input_ids"]))
+    assert (got - torch.tensor(EXPECTED["logits"])).abs().max() > 1e-3
+
+
+@pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
+def test_a_batch_with_padding_writes_what_each_prompt_writes_alone(kind):
+    model = as_if_trained(tiny(kind))
+    prompts = [[5, 17, 42, 9, 77, 3], [60, 2, 33], [8, 91, 14, 72, 5, 46, 39, 27, 11]]
+    alone = [model.generate([p], end_id=-1, pad_id=0, max_new_tokens=8)[0] for p in prompts]
+    assert model.generate(prompts, end_id=-1, pad_id=0, max_new_tokens=8) == alone
+
+
+@pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
+def test_same_scores_with_and_without_the_cache(kind):
+    # Each pass needs its own cache slot; sharing one mixes up the keys and values. Comparing generated tokens
+    # missed that once (the tiny model's choices did not change). Comparing the scores themselves catches it.
+    model = as_if_trained(tiny(kind))
+    with torch.no_grad():
+        full = model(PROMPT[:1])[0, -1]
+        cache = KVCache()
+        model.hidden_states(PROMPT[:1, :-1], cache=cache)
+        last = model.hidden_states(PROMPT[:1, -1:], torch.tensor([[PROMPT.shape[1] - 1]]), cache=cache)
+        step = model.lm_head(last)[0, -1]
+    assert torch.allclose(full, step, atol=1e-5)
+
+
+def test_moe_starts_with_the_dense_answers():
+    before = scores(tiny())
+    moe = tiny(KINDS[2])
+    assert torch.allclose(scores(moe), before, atol=1e-5)
+    assert float(MixtureOfExperts().extra_loss(moe)) > 0
+
+
+def test_moe_sends_only_real_tokens_to_the_experts():
+    moe, kind = tiny(KINDS[2]), MixtureOfExperts()
+    real = torch.ones(PROMPT.shape, dtype=torch.bool)
+    real[:, -4:] = False  # the last 4 positions of each row are padding
+    part, rows = kind.expert_parts(moe)[0], []
+    for expert in part.experts:  # count the token rows each expert really receives
+        expert.register_forward_hook(lambda module, args, out: rows.append(args[0].shape[0]))
+    kind.mark_real_tokens(moe, real)
+    scores(moe)
+    kind.mark_real_tokens(moe, None)
+    assert sum(rows) == 2 * int(real.sum())  # every real token goes to exactly 2 experts, padding to none
+    assert part.real is None
+
+
+def test_loop_starts_with_the_dense_answers_and_runs_the_top_half_again():
+    dense = tiny()
+    before, weights = scores(dense), count_weights(dense)
+    loop = tiny(KINDS[1])
+    assert torch.allclose(scores(loop), before, atol=1e-6)
+    passes = loop.model.extra_passes
+    assert [(p.layer_index, p.slot) for p in passes] == [(2, 4), (3, 5)]  # 4 layers, then the top 2 again
+    assert count_weights(loop) == weights + 2  # only one gate number per extra pass
+    assert not torch.allclose(scores(as_if_trained(loop)), before, atol=1e-3)  # the extra passes do count
+
+
+@pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
+def test_save_and_load_keep_the_answers(tmp_path, kind):
+    model = as_if_trained(tiny(kind))
+    before = scores(model)
+    Checkpoint(tmp_path).save(model, ModelKind.from_dict(kind))
+    loaded, loaded_kind = Checkpoint(tmp_path).load()
+    assert loaded_kind.to_dict()["arch"] == kind["arch"]
+    assert torch.allclose(scores(loaded), before, atol=1e-6)
+
+
+@pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
+def test_16_bit_export_loses_only_the_rounding(tmp_path, kind):
+    """The release stores weights at 16 bits (bfloat16) to halve the download. Loading turns them back into
+    32-bit numbers, which must equal the original weights rounded to 16 bits: the file loses nothing else."""
+    model = as_if_trained(tiny(kind))
+    Checkpoint(tmp_path).save(model, ModelKind.from_dict(kind), dtype=torch.bfloat16)
+    loaded, _ = Checkpoint(tmp_path).load()
+    assert next(loaded.parameters()).dtype == torch.float32
+    with torch.no_grad():
+        for weight in model.parameters():
+            weight.copy_(weight.to(torch.bfloat16).float())
+    assert torch.allclose(scores(loaded), scores(model), atol=1e-6)
+
+
+def test_load_refuses_weights_of_another_kind(tmp_path):
+    Checkpoint(tmp_path).save(tiny(KINDS[2]), MixtureOfExperts())
+    (tmp_path / "arch.json").write_text('{"arch": "loop", "loops": 2}')
+    with pytest.raises(ValueError, match="do not fit"):
+        Checkpoint(tmp_path).load()
+
+
+def test_reads_a_looped_model_saved_by_version_0_1(tmp_path):
+    """Version 0.1 wrapped every layer ("model.layers.3.layer.mlp...") and stored the gates as extra layers."""
+    model = as_if_trained(tiny(KINDS[1]))
+    Checkpoint(tmp_path).save(model, Looped(start=2))
+    new_names = SafetensorsFile(tmp_path / "model.safetensors").read()
+    old_names = {}
+    for name, tensor in new_names.items():
+        if name.startswith("model.extra_passes."):
+            old_names[f"model.layers.{4 + int(name.split('.')[2])}.gate"] = tensor
+        elif name.startswith("model.layers."):
+            parts = name.split(".")
+            old_names[".".join(parts[:3] + ["layer"] + parts[3:])] = tensor
+        else:
+            old_names[name] = tensor
+    SafetensorsFile(tmp_path / "model.safetensors").write(old_names)
+    loaded, _ = Checkpoint(tmp_path).load()
+    assert torch.allclose(scores(loaded), scores(model), atol=1e-6)
