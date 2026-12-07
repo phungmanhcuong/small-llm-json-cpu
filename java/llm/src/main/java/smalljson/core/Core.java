@@ -38,15 +38,17 @@ import smalljson.text.PythonFloat;
  *   scores       the output layer turns them into a score for each of     loss(); only where a token is
  *                the 49,152 possible next tokens                           scored, to save work
  *   loss         how wrong those scores were, on the answer's tokens       loss()
- *   gradients    loss.backward(): for every weight, which way the loss     math.Tensor
- *                goes up
- *   new weights  AdamW moves every weight a little the other way, by       step(), parts.training.AdamW,
- *                this step's learning rate (it rises, then falls)          Schedule
+ *   gradients    loss.backward(): for every weight being trained, which    math.Tensor
+ *                way the loss goes up
+ *   new weights  AdamW moves each weight being trained a little the        step(), parts.training.AdamW,
+ *                other way, by this step's learning rate (it rises,        Schedule
+ *                then falls)
  *   kinds        a kind changes the model once, when it is built; in       parts.kinds
  *                training, MoE also adds a small balance loss
  * TESTING: the model writes each answer one token at a time (answers, write); an answer counts only if all 7
  * fields are exactly right (score, parts.evaluation.StrictScorer)
  * Loading and saving models, files and the command line: smalljson.support, the jobs that call this page.
+ * The sizes here (30 layers, 576 numbers, 49,152 tokens) are SmolLM2-135M's; the code reads them from the model.
  * </pre>
  */
 public final class Core {
@@ -150,7 +152,8 @@ public final class Core {
 
     /**
      * Examples as one training batch: each row is the prompt's tokens, then the answer's tokens. Only the answer's
-     * tokens are scored: the model learns to write answers, not to repeat requests.
+     * tokens are scored: the model learns to write answers, not to repeat requests. Short rows are padded on the
+     * right, after the text, where no real token looks at them.
      */
     public static Batch encode(List<Example> examples, ByteLevelBpeTokenizer tokenizer) {
         List<int[]> rows = new ArrayList<>();

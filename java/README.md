@@ -29,8 +29,8 @@ Turn this request into JSON: Hi! Please grab eleven parcels from Castle Street. 
 The text is cut into tokens: pieces of words, of which the model knows 49,152. Each token becomes a number.
 
 **How the loss reads a row.** At each place, the model guesses the next token (in `loss`: the guess at place t
-is checked against token t + 1). Take a row of 5 tokens: 2 from the prompt, then 2 from the answer, then the end
-token:
+is checked against token t + 1). Only the guesses of answer tokens are checked, so the first one is made at the
+prompt's last place. Take a row of 5 tokens: 2 from the prompt, then 2 from the answer, then the end token:
 
 | Place | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
@@ -42,8 +42,8 @@ flowchart TD
     E["an example: a message and its JSON answer"] --> B["encode: the prompt's tokens, then the answer's"]
     B --> M["the model: a score for every possible next token"]
     M --> L["loss: how wrong the scores were, on the answer's tokens only"]
-    L --> G["backward: a gradient for every weight"]
-    G --> W["clip, then AdamW: every weight moves a little"]
+    L --> G["backward: a gradient for every trained weight"]
+    G --> W["clip, then AdamW: every trained weight moves a little"]
     W -->|the next step| B
     T["testing: a message as a prompt"] --> R["write: one token at a time"]
     R --> S["score: are all 7 fields exactly right?"]
@@ -52,7 +52,7 @@ flowchart TD
 | On the page | What it does | The details, one level down |
 |---|---|---|
 | `fineTune` | the training loop: step after step until the planned steps are done or the time is up; the learning rate rises over the first 5 steps (the default), then falls | `Batcher`, `Schedule`, `RunLog` |
-| `step` | one step: forget the old gradients, measure the loss, find the gradients, clip them, move every weight | `AdamW`, `math.Tensor` |
+| `step` | one step: forget the old gradients, measure the loss, find the gradients, clip them, move every weight being trained | `AdamW`, `math.Tensor` |
 | `loss` | the model's output at place t is its guess for token t + 1; only the answer's tokens count | `LanguageModel`, `ModelKind`, `Functions.crossEntropy` |
 | `encode` | an example as a row of tokens: the prompt, then the answer; only the answer counts | `PromptFormat`, `ByteLevelBpeTokenizer`, `Batch.pad` |
 | `answers`, `write` | testing: the model writes each answer one token at a time, keeping a cache of what it has read | `LeftPaddedBatch`, `KVCache` |
@@ -65,15 +65,16 @@ flowchart TD
 - A *tensor* is a block of numbers with a shape. For example, (8, 90, 576) is 8 rows (examples) of 90 places
   (tokens), and each place holds 576 numbers. A tensor also remembers how it was made, which `backward()` uses.
 - *Inside the model*, each token becomes a list of 576 numbers (its row in a table learned in pretraining). Then
-  30 layers change those numbers, one layer after the other. In each layer, attention mixes in what the earlier
-  tokens hold, and the feed-forward part works on each token alone. At the end, the output layer turns a token's
-  576 numbers into 49,152 scores, one for each token that could come next. The page computes these scores only
-  where it needs them: in training, at each place whose next token belongs to the answer; when writing, at the
-  last place.
-- The *loss* says how wrong the guesses were. The 49,152 scores become chances that add up to 1 (softmax). For one
-  token, the loss is minus the natural log (ln) of the chance given to the right token: about 0.01 when that chance
-  is 0.99, and 4.6 when it is 0.01. A step's loss is the average over all the answer tokens in the batch (MoE adds a
-  second, small loss; see below). This loss is called cross-entropy.
+  30 layers change those numbers, one layer after the other. In each layer, attention lets each token take in what
+  the earlier tokens hold (so the answer's quantity can draw on "eleven" in the message), and the feed-forward part
+  works on each token alone. At the end, the output layer turns a token's 576 numbers into 49,152 scores, one for
+  each token that could come next. The page computes these scores only where it needs them: in training, at each
+  place whose next token belongs to the answer; when writing, at the last place.
+- The *loss* says how wrong the guesses were. The 49,152 scores become chances that add up to 1 (softmax: a bigger
+  score gets a much bigger chance). For one token, the loss is minus the natural log (ln) of the chance given to the
+  right token: about 0.01 when that chance is 0.99, and 4.6 when it is 0.01. Lower is better, and 0 would be
+  perfect. A step's loss is the average over all the answer tokens in the batch (MoE adds a second, small loss; see
+  below). This loss is called cross-entropy.
 - A *gradient* says, for one weight, which way the loss goes up, and how steeply. Each step moves the weight a
   little the other way. `backward()` goes back through the steps that made the loss and finds the gradients of all
   the weights ([lesson 5](../docs/learn/05-training.md) shows how).
@@ -86,10 +87,11 @@ flowchart TD
   AdamW has seen only a few gradients; then it falls, so the last steps make only small changes. With
   `--schedule time`, the fall follows the clock instead of the step count. Either way, the loop stops before a step
   that would end past the time limit (`--minutes`), judging by how long the last step took.
-- *Padding*: all rows of a batch must be the same length, so short rows are filled up. A token looks only at itself
-  and the tokens before it. In training, the padding goes at the end of a row, where no real token looks at it. In
-  testing, it goes at the start, so the last token of every prompt lines up in the last column, where the next
-  token is read. There the padding sits before real tokens, which do look back, so a mask hides it.
+- *Padding*: all rows of a batch must be the same length (a tensor is a rectangular block), so short rows are
+  filled up. A token looks only at itself and the tokens before it. In training, the padding goes at the end of a
+  row, where no real token looks at it. In testing, it goes at the start, so the last token of every prompt lines up
+  in the last column, where the next token is read. There the padding sits before real tokens, which do look back,
+  so a mask tells attention to skip those places.
 - *Writing* (testing): at each step the model takes the token with the highest score (no randomness), so the same
   prompt always gives the same answer. It stops at the end token, or after 72 tokens.
 - A *cache* keeps what the model worked out for the tokens it has already read, so each new token costs one short
@@ -98,6 +100,8 @@ flowchart TD
   copies, the experts, and a small router sends each token to 2 of them. In training, MoE adds a second, small
   loss, the *balance loss*, which keeps the router from sending every token to the same expert. That loss is made
   only in training mode, so `fineTune` always switches the model back to test mode at the end, even after an error.
+- A *kind* (dense, looped or MoE) changes the model once, when it is built, so testing needs no kind. Training
+  still goes through the kind, so that MoE can add its balance loss.
 
 The page is real code that runs: the train, evaluate and try jobs call it, and the tests check it against
 PyTorch's numbers.
@@ -115,9 +119,9 @@ The code reads from the top down: the page, then the parts it connects, then the
 
 Two checks keep the levels honest. The build: a module sees only the modules it lists, so math code cannot use
 the language model. And `LevelsTest`: the core and the parts never use support or files; the parts never use the
-core; and inside the parts the way runs one way: layers, then the model, then the kinds.
+core; and inside the parts, the kinds may use the model and the model may use the layers, never the other way round.
 
-**The parts**, from the example to the score:
+**The parts**, from the example to the score (after the page, read them in this order):
 
 | Package | What it holds |
 |---|---|

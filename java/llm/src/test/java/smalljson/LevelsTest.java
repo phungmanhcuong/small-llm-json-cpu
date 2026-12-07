@@ -24,11 +24,16 @@ import org.junit.jupiter.api.Test;
 class LevelsTest {
     private static final Path MAIN = Repo.path("java/llm/src/main/java");
 
-    /** The classes that read or write files (in java.util: Formatter, and the zip, jar and logging packages), and the
-     *  wildcard imports that could hide them. */
+    /**
+     * The classes that read or write files, and the wildcard imports that could hide them: java.io (File also matches
+     * FileReader and the like), java.nio, java.util's Formatter, zip, jar and logging, and java.net (a file: address
+     * opens a file too). The rules guard against mistakes; they are not a sandbox: reflection, native code or running
+     * another program are not checked.
+     */
     private static final String FILES = "java\\s*\\.\\s*nio\\s*\\.\\s*(file|channels|\\*)"
         + "|java\\s*\\.\\s*io\\s*\\.\\s*(File|RandomAccessFile|PrintWriter|PrintStream|\\*)"
-        + "|java\\s*\\.\\s*util\\s*\\.\\s*(Formatter|zip|jar|logging|\\*)";
+        + "|java\\s*\\.\\s*util\\s*\\.\\s*(Formatter|zip|jar|logging|\\*)"
+        + "|java\\s*\\.\\s*net\\b";
     /** The jobs and files (support or Main), named in any way: a space or a comment may sit around a dot. */
     private static final String SUPPORT = "smalljson\\s*\\.\\s*(support\\s*\\.|Main\\b|\\*)";
 
@@ -89,6 +94,8 @@ class LevelsTest {
         assertEquals(1, broken("smalljson/core/X.java", "import java.io.PrintWriter;").size());
         assertEquals(1, broken("smalljson/core/X.java", "import java.util.zip.ZipFile;").size());
         assertEquals(1, broken("smalljson/core/X.java", "import java.util.*;").size());
+        assertEquals(1, broken("smalljson/parts/data/X.java", "import java.net.URI;").size());
+        assertEquals(1, broken("smalljson/core/X.java", "class X { Object u = java.net.URI.create(\"x\"); }").size());
         assertEquals(1, broken("smalljson/parts/data/X.java", "class X { Object f = smalljson.support/* */.X.class; }").size());
         assertEquals(1, broken("smalljson/parts/data/X.java", "import smalljson.*;").size());
         assertEquals(1, broken("smalljson/parts/data/X.java", "import java.io.*;").size());
