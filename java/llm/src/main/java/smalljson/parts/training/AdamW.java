@@ -114,6 +114,8 @@ public final class AdamW {
      * Numbers start to end of one weight, worked out in the same order as PyTorch and the Python version:
      * m = m + (1 - beta1) * (grad - m); v = beta2 * v + (1 - beta2) * grad * grad;
      * data -= step_size * m / (sqrt(v) / root_correction + eps).
+     * This is the update of the class comment, rearranged: m + (1 - beta1) * (grad - m) equals
+     * beta1 * m + (1 - beta1) * grad, and step_size and root_correction hold the two bias corrections.
      */
     static void plainUpdate(float[] data, float[] grad, float[] m, float[] v, int start, int end, boolean decay,
                             float keep, float oneMinusBeta1, float oneMinusBeta2, float beta2, float rootCorrection, float eps,

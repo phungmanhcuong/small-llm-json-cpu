@@ -62,26 +62,30 @@ flowchart TD
 
 - A *weight* is one of the model's numbers: 134.5 million in the dense kind (the model as it was pretrained), 15
   more in the looped kind, and 254 million in the MoE kind.
-- *Inside the model*, each token becomes a list of 576 numbers. Then 30 layers change those numbers, one layer
-  after the other. In each layer, attention mixes in what the earlier tokens hold, and the feed-forward part works
-  on each token alone. At the end, the output layer turns a token's 576 numbers into 49,152 scores, one for each
-  token that could come next. The page computes these scores only where it needs them: at the answer's places in
-  training, and at the last place when writing.
+- A *tensor* is a block of numbers with a shape. For example, (8, 90, 576) is 8 rows (examples) of 90 places
+  (tokens), and each place holds 576 numbers. A tensor also remembers how it was made, which `backward()` uses.
+- *Inside the model*, each token becomes a list of 576 numbers (its row in a table learned in pretraining). Then
+  30 layers change those numbers, one layer after the other. In each layer, attention mixes in what the earlier
+  tokens hold, and the feed-forward part works on each token alone. At the end, the output layer turns a token's
+  576 numbers into 49,152 scores, one for each token that could come next. The page computes these scores only
+  where it needs them: in training, at each place whose next token belongs to the answer; when writing, at the
+  last place.
 - The *loss* says how wrong the guesses were. The 49,152 scores become chances that add up to 1 (softmax). For one
   token, the loss is minus the natural log (ln) of the chance given to the right token: about 0.01 when that chance
   is 0.99, and 4.6 when it is 0.01. A step's loss is the average over all the answer tokens in the batch (MoE adds a
   second, small loss; see below). This loss is called cross-entropy.
 - A *gradient* says, for one weight, which way the loss goes up, and how steeply. Each step moves the weight a
-  little the other way. `backward()` finds the gradients of all the weights ([lesson 5](../docs/learn/05-training.md)
-  shows how).
+  little the other way. `backward()` goes back through the steps that made the loss and finds the gradients of all
+  the weights ([lesson 5](../docs/learn/05-training.md) shows how).
 - *Clipping*: take all the gradients as one long list of numbers and measure its size (the square root of the sum
   of the squares). If the size is above 1, every gradient is shrunk by the same factor, so one odd batch cannot
   throw training off.
-- *AdamW* then moves every weight. Each weight gets a step size of its own, based on its recent gradients.
+- *AdamW* then moves every weight that is being trained: all of them, unless `--train-layers` picks only the top
+  layers. Each weight gets a step size of its own, based on its recent gradients.
 - The *learning rate* sets how big the steps are. It rises over the first steps, so the steps stay small while
-  AdamW has seen only a few gradients; then it falls, so the last steps make only small changes. With a time limit,
-  the fall follows the clock instead of the step count, and the loop stops before a step that would end past the
-  limit, judging by how long the last step took.
+  AdamW has seen only a few gradients; then it falls, so the last steps make only small changes. With
+  `--schedule time`, the fall follows the clock instead of the step count. Either way, the loop stops before a step
+  that would end past the time limit (`--minutes`), judging by how long the last step took.
 - *Padding*: all rows of a batch must be the same length, so short rows are filled up. A token looks only at itself
   and the tokens before it. In training, the padding goes at the end of a row, where no real token looks at it. In
   testing, it goes at the start, so the last token of every prompt lines up in the last column, where the next
@@ -253,7 +257,8 @@ On the training server (8 ARM cores, the one all runs used):
 
 - **The MoE router's random start.** Only the MoE router starts from random numbers (everything else is the
   downloaded model). The Java version uses Java's own random number generator for it, so for the same seed the
-  router starts with other numbers than NumPy's, as NumPy's differed from PyTorch's.
+  router starts with other numbers than NumPy's, as NumPy's differed from PyTorch's. The order of the training
+  examples does use Python's generator (`math.random.PythonRandom`), so the batches are the same.
 - **The last bits of the math.** The Java loops add numbers in another order than NumPy's library, and use fused
   multiply-adds. The results agree to about 6 digits, but a training run changes the weights hundreds of times,
   and lesson 8 shows that such tiny differences can move a run's test score by several points. So a Java run is

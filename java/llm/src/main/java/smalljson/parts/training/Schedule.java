@@ -34,7 +34,8 @@ public interface Schedule {
     /**
      * Like {@link Steps}, but the fall follows the clock: the rate falls with the time since training started and
      * reaches 10% at the time limit. Warm-up still counts steps, not seconds: the length of a step is not known before
-     * it runs, and this way every kind warms up over the same 5 steps.
+     * it runs, and this way every kind warms up over the same 5 steps. So right after warm-up the rate drops to where
+     * the clock says: about 0.95 after 30 seconds of an 8.5-minute run.
      */
     final class Time implements Schedule {
         private final double limit;

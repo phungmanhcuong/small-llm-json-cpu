@@ -98,7 +98,8 @@ public final class Core {
 
     /**
      * AdamW as this project uses it: its two running averages keep 0.9 (of the gradient) and 0.95 (of its square) of
-     * their old value at each step; 1e-8 keeps it from dividing by zero; no weight decay.
+     * their old value at each step. The first gives each weight's direction, the second the size of its step: a
+     * weight whose gradient keeps flipping sign moves less. 1e-8 keeps it from dividing by zero; no weight decay.
      */
     public static AdamW optimizer(List<Parameter> weights, double lr) {
         return new AdamW(weights, lr, 0.9, 0.95, 1e-8, 0.0);
@@ -176,15 +177,17 @@ public final class Core {
     }
 
     /**
-     * Greedy writing, one token at a time, for a batch of prompts. The model reads the prompts once and keeps each
-     * layer's keys and values in a cache; then, again and again, the highest-scoring token is written, and the model
-     * reads only that new token. Returns each prompt's new tokens, up to and including endId.
+     * Greedy writing, one token at a time, for a batch of prompts. The model reads the prompts once and keeps what
+     * each layer worked out for them (attention's keys and values) in a cache; then, again and again, the
+     * highest-scoring token is written, and the model reads only that new token. Returns each prompt's new tokens,
+     * up to and including endId.
      */
     public static List<List<Integer>> write(LanguageModel model, List<int[]> prompts, int endId, int padId,
                                             int maxNewTokens) {
         model.eval();  // test mode, as in answers()
         try (var off = Tensor.noGrad()) {  // writing needs no gradients
-            LeftPaddedBatch batch = new LeftPaddedBatch(prompts, padId);  // short prompts padded on the left
+            // Short prompts are padded on the left, so every row's newest token is in the last column (lastPlace).
+            LeftPaddedBatch batch = new LeftPaddedBatch(prompts, padId);
             KVCache cache = new KVCache();
             List<List<Integer>> written = new ArrayList<>();
             for (int i = 0; i < prompts.size(); i++) {
@@ -245,7 +248,9 @@ public final class Core {
             throw new IllegalArgumentException("batch must be at least 1");
         }
         int end = tokenizer.tokenId(PromptFormat.END);
-        int pad = end;  // SmolLM2 has no padding token, so the end token pads; the mask hides the padding
+        // SmolLM2 has no padding token, so the end token pads. That is safe: the mask hides the padding, and only
+        // newly written tokens are checked for the end token.
+        int pad = end;
         List<int[]> ids = new ArrayList<>();
         for (String prompt : prompts) {
             ids.add(ints(tokenizer.encode(prompt)));
