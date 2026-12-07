@@ -82,10 +82,10 @@ library, and lessons with diagrams.
 
 - **No PyTorch.** [`dependencies.txt`](dependencies.txt) lists only NumPy, so a fresh install needs only 2
   packages (NumPy and pip), down from 10 with PyTorch and 40 in version 0.1. What PyTorch did is written in
-  [`smalljson/engine/`](smalljson/engine/): numbers that remember how they were made (so `backward()` can find
+  `smalljson/engine/` (since 0.3.0: [`math/`](smalljson/math/) and [`parts/layers/`](smalljson/parts/layers/)): numbers that remember how they were made (so `backward()` can find
   every gradient), the model's operations with their gradient formulas, weight tables, AdamW, gradient
   clipping, and 16-bit weights.
-- **One folder per kind of model.** In [`smalljson/architectures/`](smalljson/architectures/), `common/` holds
+- **One folder per kind of model.** In `smalljson/architectures/` (since 0.3.0: [`parts/model/`](smalljson/parts/model/) and [`parts/kinds/`](smalljson/parts/kinds/)), `common/` holds
   the transformer that all three kinds share, and `dense/`, `looped/` and `moe/` hold one kind each.
 - **Classes, one job each.** The code moved into the `smalljson/` package; see the
   [code tour](docs/code-tour.md). The scripts keep their names and options.
