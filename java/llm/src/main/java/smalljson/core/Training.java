@@ -127,7 +127,9 @@ public final class Training {
     }
 
     /**
-     * The loss of one batch. The model's output at place t is its guess for the token at t + 1, and only the
+     * The loss of one batch. Training needs no writing loop: the model reads the whole row once and guesses the next
+     * token at every place at the same time; it cannot peek, because a token never looks ahead (Model.hiddenStates).
+     * The model's output at place t is its guess for the token at t + 1, and only the
      * answer's tokens count. The output layer runs only where a token is scored, which saves 49,152 scores for
      * every prompt or padding token.
      */

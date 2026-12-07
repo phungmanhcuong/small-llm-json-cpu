@@ -17,7 +17,7 @@ import numpy as np
 from smalljson.math.bfloat16 import from_bfloat16, to_bfloat16
 
 # The number types of the format. "BF16" (bfloat16) has no NumPy type: its 16-bit patterns are read as whole
-# numbers (uint16) and turned into 32-bit floats exactly (engine/bfloat16.py).
+# numbers (uint16) and turned into 32-bit floats exactly (math/bfloat16.py).
 DTYPES = {"F64": np.float64, "F32": np.float32, "F16": np.float16, "BF16": np.uint16, "I64": np.int64,
           "I32": np.int32, "I16": np.int16, "I8": np.int8, "U64": np.uint64, "U32": np.uint32, "U16": np.uint16,
           "U8": np.uint8, "BOOL": np.bool_}

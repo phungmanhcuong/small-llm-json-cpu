@@ -18,9 +18,10 @@ import smalljson.parts.model.LeftPaddedBatch;
  * token numbers                        one whole number per token (parts.tokenizer)
  *   -> embedding                       each token's row of 576 numbers        parts.layers.Embedding
  *   -> the layers, one after another   30 in SmolLM2-135M; each is a block:   block() below
- *        attention                       a token takes in what the tokens     parts.model.Attention
- *                                        before it hold
- *        feed-forward                    then each token is worked on alone   parts.model.FeedForward
+ *         x = x + attention(norm(x))       a token takes in what the tokens     parts.model.Attention
+ *                                          before it hold (rotary positions
+ *                                          say where each token stands)
+ *         x = x + feed-forward(norm(x))    then each token is worked on alone   parts.model.FeedForward
  *   -> a final norm                    the "hidden states": 576 numbers per token
  *   -> the output layer                a score for each of the 49,152 tokens that could come next   scores()
  * writing                              take the best-scoring token, add it, run again                write()
@@ -104,7 +105,8 @@ public final class Model {
                 written.add(new ArrayList<>());
             }
             boolean[] done = new boolean[prompts.size()];
-            // The output layer runs only on the last place: 49,152 scores for that one, none for the prompt.
+            // First the whole prompt, once; the cache keeps what attention worked out for it. The output layer
+            // runs only on the last place: 49,152 scores for that one, none for the prompt.
             Tensor last = lastPlace(hiddenStates(model, batch.ids, batch.positions, batch.firstMask(), cache));
             for (int step = 0; step < maxNewTokens; step++) {  // rows that are done keep stepping (the batch stays
                 int[] next = scores(model, last).argmax();  // one block); their extra tokens are never kept
@@ -119,7 +121,7 @@ public final class Model {
                 if (allDone || step == maxNewTokens - 1) {
                     break;
                 }
-                boolean[][] mask = batch.nextStep();
+                boolean[][] mask = batch.nextStep();  // then only the new token of each row
                 int[][] nextIds = new int[next.length][];
                 for (int row = 0; row < next.length; row++) {
                     nextIds[row] = new int[] {next[row]};

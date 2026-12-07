@@ -30,7 +30,7 @@ class Attention(Module):
         q, k = RotaryEmbedding.rotate(q, cos, sin), RotaryEmbedding.rotate(k, cos, sin)
         if cache is not None:  # the keys and values of the earlier tokens, then these
             k, v = cache.add(k, v)
-        # More query heads than key/value heads: attention (engine/functions.py) puts the query heads in groups,
+        # More query heads than key/value heads: attention (parts/layers/functions.py) puts the query heads in groups,
         # one group per key/value head. Without a mask, each token sees itself and the tokens before it.
         out = F.attention(q, k, v, mask)  # (batch, heads, length, head_dim)
         return self.o_proj(out.transpose(1, 2).reshape(batch, length, self.heads * self.head_dim))  # (batch, ..., 576)

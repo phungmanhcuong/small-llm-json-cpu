@@ -30,6 +30,7 @@ def imported(tree):
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names += [alias.name for alias in node.names]
+            names += ["RENAMED" for alias in node.names if alias.asname and alias.name.split(".")[0] == "os"]
         elif isinstance(node, ast.ImportFrom):
             if node.level:  # a relative import could hide where it leads
                 names.append("RELATIVE")
@@ -52,6 +53,8 @@ def broken(path, text):
         # `import os` is allowed for the number of CPU cores only (os.cpu_count, os.environ)
         if any(isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "os"
                and node.attr not in ("environ", "cpu_count") for node in ast.walk(tree)):
+            found.append("no reading or writing of files here")
+        if "RENAMED" in modules:  # `import os as o` would slip past the check above
             found.append("no reading or writing of files here")
         if "RELATIVE" in modules:
             found.append("imports are written in full here, so that the rules can be checked")
@@ -79,6 +82,7 @@ def test_the_check_catches_what_it_should():
     assert len(broken("smalljson/parts/data/x.py", "import os.path\n")) == 1
     assert len(broken("smalljson/parts/data/x.py", "import os\nos.remove('a')\n")) == 1
     assert len(broken("smalljson/parts/data/x.py", "from os import remove\n")) == 1
+    assert len(broken("smalljson/core/x.py", "import os as o\no.remove('a')\n")) == 1
     assert broken("smalljson/parts/training/x.py", "import os\nn = os.cpu_count()\n") == []
     assert len(broken("smalljson/parts/kinds/x.py", "from ..model import Block\n")) == 1
     assert len(broken("smalljson/math/x.py", "from smalljson.parts.layers import Linear\n")) == 1

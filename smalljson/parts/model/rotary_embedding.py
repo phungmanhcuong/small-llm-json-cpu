@@ -32,9 +32,9 @@ class RotaryEmbedding(Module):
     @staticmethod
     def rotate(x, cos, sin):
         """Turn every pair (a, b) by its angle: (a cos - b sin, b cos + a sin). x: (batch, heads, length, 64);
-        cos and sin: (batch, length, 64), the same for every head (the engine adds the heads axis).
+        cos and sin: (batch, length, 64), the same for every head (the rotary function adds the heads axis).
 
         With 4 numbers x = [a0, a1, b0, b1], the pairs are (a0, b0) and (a1, b1), and swapped = [-b0, -b1, a0, a1].
         So x * cos + swapped * sin = [a0 cos - b0 sin, a1 cos - b1 sin, b0 cos + a0 sin, b1 cos + a1 sin].
-        (The engine's rotary function does this, and works out its gradient.)"""
+        (The rotary function in parts/layers/functions.py does this, and works out its gradient.)"""
         return F.rotary(x, cos, sin)

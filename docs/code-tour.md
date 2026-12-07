@@ -41,7 +41,7 @@ the model and the model may use the layers, never the other way round.
 | Block | the weights of one layer: attention, feed-forward, two norms | [`model/block.py`](../smalljson/parts/model/block.py) | `model.Block` | [4](learn/04-the-model.md) |
 | Backbone | the embedding, the layers in order, the final norm; the steps of a run | [`model/backbone.py`](../smalljson/parts/model/backbone.py) | `model.Backbone`, `LayerStep` | [4](learn/04-the-model.md) |
 | LanguageModel | the whole model's weights; which weights to train | [`model/language_model.py`](../smalljson/parts/model/language_model.py) | `model.LanguageModel` | [4](learn/04-the-model.md) |
-| Model sizes | read from `config.json` | [`model/config.py`](../smalljson/parts/model/config.py) | `model.ModelConfig` | [4](learn/04-the-model.md) |
+| Model sizes | the sizes that a `config.json` holds (support reads the file) | [`model/config.py`](../smalljson/parts/model/config.py) | `model.ModelConfig` | [4](learn/04-the-model.md) |
 | Key/value cache | what attention worked out for the tokens already read | [`model/kv_cache.py`](../smalljson/parts/model/kv_cache.py) | `model.KVCache` | [4](learn/04-the-model.md) |
 | Left padding | prompts of different lengths as one block, for writing | [`model/left_padded_batch.py`](../smalljson/parts/model/left_padded_batch.py) | `model.LeftPaddedBatch` | [4](learn/04-the-model.md) |
 | The kinds | dense (the model as it comes); looped (the top half of the layers runs again, through gates); MoE (experts and a router in every second layer) | [`kinds/`](../smalljson/parts/kinds/) | `kinds.dense`, `kinds.looped`, `kinds.moe` | [7](learn/07-model-kinds.md) |
@@ -173,7 +173,7 @@ sequenceDiagram
         M-->>T: the last layer's numbers
         K-->>T: the kind's extra loss (0 unless MoE)
         T->>M: scores, only where an answer token comes next
-        T->>T: the answer loss, backward pass, clip, AdamW step
+        T->>T: the answer loss (plus MoE's small extra loss), backward pass, clip, AdamW step
     end
     T-->>S: the run record: loss, time and learning rate of every step
     S->>C: save(model, kind) into the --out folder
@@ -199,7 +199,7 @@ flowchart LR
     C["Checkpoint.load"] --> E["support/evaluating.py:<br>test_file"]
     F["JsonlFile:<br>test messages"] --> E
     E --> P["PromptFormat:<br>build each prompt"]
-    P --> A["core/training.py: answers<br>(tokenizer: encode, 32 at a time)"]
+    P --> A["core/training.py: answers<br>(tokenizer: encode; then 32 prompts at a time)"]
     A --> G["core/model.py: write"]
     G --> D["tokenizer: decode"]
     D --> S["score<br>(StrictScorer)"]

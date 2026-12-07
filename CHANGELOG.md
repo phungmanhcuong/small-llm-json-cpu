@@ -13,7 +13,7 @@ as before.
   [`Training.java`](java/llm/src/main/java/smalljson/core/Training.java) (`Core.java` until now) show how the model
   learns: the loop, one step, the loss, an example as tokens; then answers and scoring.
 - **One file per idea** below the pages (`parts`): attention, feed-forward, RMSNorm, rotary positions, block,
-  cache, batch, schedule, AdamW, and so on. These classes hold the weights; the pages run them.
+  cache, batch, schedule, AdamW, and so on. The model's classes hold the weights; the pages run them.
 - **The Python package has the Java version's levels:** `smalljson/core/`, `parts/`, `support/` and `math/`. The
   scripts keep their names, options and output files. Imports changed: for example
   `from smalljson.core.training import fine_tune` replaces `Trainer`, and `write(model, ...)` from

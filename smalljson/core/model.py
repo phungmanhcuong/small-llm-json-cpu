@@ -3,9 +3,10 @@
     token numbers                        one whole number per token (parts/tokenizer)
       -> embedding                       each token's row of 576 numbers        parts/layers (Embedding)
       -> the layers, one after another   30 in SmolLM2-135M; each is a block:   block() below
-           attention                       a token takes in what the tokens     parts/model/attention.py
-                                           before it hold
-           feed-forward                    then each token is worked on alone   parts/model/feed_forward.py
+            x = x + attention(norm(x))       a token takes in what the tokens     parts/model/attention.py
+                                             before it hold (rotary positions
+                                             say where each token stands)
+            x = x + feed-forward(norm(x))    then each token is worked on alone   parts/model/feed_forward.py
       -> a final norm                    the "hidden states": 576 numbers per token
       -> the output layer                a score for each of the 49,152 tokens that could come next   scores()
     writing                              take the best-scoring token, add it, run again                write()
@@ -65,6 +66,7 @@ def write(model, prompts, *, end_id, pad_id, max_new_tokens=72):
         batch = LeftPaddedBatch(prompts, pad_id)  # padded on the left: every row's newest token is in the last column
         cache, written = KVCache(), [[] for _ in prompts]
         done = np.zeros(len(prompts), dtype=bool)
+        # First the whole prompt, once; the cache keeps what attention worked out for it.
         last = hidden_states(model, batch.ids, batch.positions, batch.first_mask(), cache)[:, -1]
         # The output layer runs only on the last position: 49,152 scores for that one, none for the prompt.
         for step in range(max_new_tokens):  # rows that are done keep stepping (the batch stays one block);
@@ -74,6 +76,6 @@ def write(model, prompts, *, end_id, pad_id, max_new_tokens=72):
             done |= next_ids == end_id
             if done.all() or step == max_new_tokens - 1:
                 break
-            positions, mask = batch.next_step()
+            positions, mask = batch.next_step()  # then only the new token of each row
             last = hidden_states(model, next_ids[:, None], positions, mask, cache)[:, -1]
     return written

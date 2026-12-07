@@ -145,7 +145,7 @@ core; and inside the parts, the kinds may use the model and the model may use th
 | `parts.data` | the task (7 fields), one example (a message and its answer), the prompt text |
 | `parts.tokenizer` | text to token numbers and back: SmolLM2's byte-level BPE |
 | `parts.training` | batches (which examples go together, and padding), the learning-rate schedule, AdamW, the settings, the run log |
-| `parts.model` | the transformer's weights, one file per idea: `Attention`, `FeedForward`, `RMSNorm`, `RotaryEmbedding`, `Block` (one layer), `Backbone` (embeddings, 30 blocks, a final norm), `LanguageModel` (with the output layer), `KVCache`, `LeftPaddedBatch` |
+| `parts.model` | the transformer, one file per idea: `Attention`, `FeedForward`, `RMSNorm`, `RotaryEmbedding`, `Block` (one layer), `Backbone` (embeddings, 30 blocks, a final norm), `LanguageModel` (with the output layer), `KVCache`, `LeftPaddedBatch` |
 | `parts.layers` | weight tables and the model operations (linear, attention, softmax, ...), each with its gradient |
 | `parts.kinds` | the three kinds of model, one folder each: `dense` (the model as it was pretrained), `looped` (the top 15 layers run a second time; each second pass adds gate × its change to every token's numbers, where the gate is one learned number that starts at 0, so at first the looped model gives the same results as the dense one), `moe` (in every second layer, the feed-forward part becomes 4 copies, the experts, and a small router picks 2 of them for each token) |
 | `parts.evaluation` | strict scoring of written answers |

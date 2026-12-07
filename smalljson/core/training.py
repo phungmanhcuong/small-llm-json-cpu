@@ -95,6 +95,9 @@ def step(model, kind, adamw, batch, lr, balance_weight):
 def loss(model, kind, batch):
     """The answer loss (cross-entropy on the answer's tokens) and the kind's extra loss, for one batch.
 
+    Training needs no writing loop: the model reads the whole row once and guesses the next token at every place
+    at the same time. It cannot peek, because a token never looks ahead (core/model.py).
+
     The shift: the model's numbers at place t are its guess for token t + 1. So hidden[:, :-1] is paired with
     labels[:, 1:], and the prompt's last place is the one that guesses the answer's first token. The output layer
     runs only where a token is scored: that saves 49,152 scores for every prompt and padding token."""

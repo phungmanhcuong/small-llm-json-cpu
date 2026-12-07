@@ -9,14 +9,9 @@ import smalljson.parts.layers.Module;
 import smalljson.parts.layers.Parameter;
 
 /**
- * The whole model: token numbers in, a score for every possible next token out (Python:
- * parts/model/language_model.py). Two ways in; the core page writes answers with it:
- *
- * <pre>
- *   forward(ids)        scores ("logits") for the next token at every position of whole texts
- *   hiddenStates(ids)   the last layer's numbers for every token; training uses it and scores only the answer
- *   Model.write(...)     writes answers token by token with a key/value cache; it calls hiddenStates too
- * </pre>
+ * The weights of the whole model: the backbone (embeddings, layers, final norm) and the output layer (Python:
+ * parts/model/language_model.py). The model page, core.Model, has what the model does with them: hiddenStates,
+ * scores and write.
  *
  * The output layer (lm_head) gives a score to each of the 49,152 tokens. With tied weights it reuses the embedding
  * table: a token's score is how well the last layer's numbers match that token's row.

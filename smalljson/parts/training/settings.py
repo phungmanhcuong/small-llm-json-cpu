@@ -28,9 +28,9 @@ class TrainingSettings:
         if self.schedule not in ("steps", "time"):
             raise ValueError(f"unknown schedule {self.schedule!r}: use \"steps\" or \"time\"")
         finite = all(math.isfinite(number) for number in (self.minutes, self.lr, self.balance_weight))
-        if not finite or self.minutes <= 0 or self.lr <= 0 or self.warmup < 0 or \
+        if not finite or self.minutes <= 0 or self.lr <= 0 or self.warmup < 0 or self.train_layers < 0 or \
                 self.balance_weight < 0 or self.batch < 1 or (self.steps is not None and self.steps < 1):
-            raise ValueError("minutes (a real number) and lr must be above 0, warmup and balance_weight 0 or more, "
-                             "batch and steps at least 1")
+            raise ValueError("minutes (a real number) and lr must be above 0, warmup, balance_weight and "
+                             "train_layers 0 or more, batch and steps at least 1")
         if speedtest < 0:
             raise ValueError("speedtest must be 0 (train for real) or more")
