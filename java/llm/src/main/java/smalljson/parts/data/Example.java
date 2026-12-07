@@ -25,6 +25,10 @@ public record Example(String message, Answer answer, String id) {
 
     @SuppressWarnings("unchecked")
     public static Example fromMap(Map<String, Object> row) {
+        // Python stops when the message is missing; this also stops when it is null or not text.
+        if (!(row.get("message") instanceof String)) {
+            throw new IllegalArgumentException("the example has no \"message\"");
+        }
         return new Example((String) row.get("message"), Answer.fromMap((Map<String, Object>) row.get("answer")),
                            (String) row.get("id"));
     }

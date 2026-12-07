@@ -6,7 +6,7 @@ import smalljson.math.Tensor;
  * A weight table from {@code inputs} numbers to {@code outputs} numbers: each output is a weighted sum of all the
  * inputs. It starts with random weights between -1/sqrt(inputs) and 1/sqrt(inputs), as in PyTorch, unless it is given
  * a weight table to share (the tied output layer shares the embedding table). Llama's tables have no extra "bias"
- * numbers, so this one has none either.
+ * numbers, so this one has none either. The table is stored as [outputs, inputs], as in PyTorch.
  */
 public final class Linear extends Module {
     private Parameter weight;

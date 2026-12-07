@@ -38,9 +38,12 @@ import smalljson.text.PythonFloat;
  *   scores       the output layer turns them into a score for each of     loss(); only where a token is
  *                the 49,152 possible next tokens                           scored, to save work
  *   loss         how wrong those scores were, on the answer's tokens       loss()
- *   gradients    loss.backward(): for every weight, which way is downhill  math.Tensor
- *   new weights  AdamW moves every weight a little, by this step's         step(), parts.training.AdamW,
- *                learning rate (it rises for a few steps, then falls)      Schedule
+ *   gradients    loss.backward(): for every weight, which way the loss     math.Tensor
+ *                goes up
+ *   new weights  AdamW moves every weight a little the other way, by       step(), parts.training.AdamW,
+ *                this step's learning rate (it rises, then falls)          Schedule
+ *   kinds        a kind changes the model once, when it is built; in       parts.kinds
+ *                training, MoE also adds a small balance loss
  * TESTING: the model writes each answer one token at a time (answers, write); an answer counts only if all 7
  * fields are exactly right (score, parts.evaluation.StrictScorer)
  * Loading and saving models, files and the command line: smalljson.support, the jobs that call this page.
@@ -134,7 +137,7 @@ public final class Core {
         List<Integer> targets = new ArrayList<>();
         for (int b = 0; b < rows; b++) {
             for (int t = 0; t + 1 < length; t++) {  // place t guesses token t + 1
-                if (batch.labels()[b][t + 1] != Batch.NOT_SCORED) {
+                if (batch.labels()[b][t + 1] != Batch.NOT_SCORED) {  // NOT_SCORED: prompt or padding
                     scored.add(b * length + t);  // the place, counted across all rows
                     targets.add(batch.labels()[b][t + 1]);
                 }
@@ -166,9 +169,9 @@ public final class Core {
 
     /** Testing: the answer the model writes for each prompt, a batch of prompts at a time. */
     public static List<WrittenAnswer> answers(LanguageModel model, ByteLevelBpeTokenizer tokenizer,
-                                              List<String> prompts, int batch, int maxNewTokens) {
+                                              List<String> prompts, int batchSize, int maxNewTokens) {
         model.eval();  // test mode, the mirror of step(). No kind is needed: it changed the model when it was built
-        return answersFrom((ids, end, pad, most) -> write(model, ids, end, pad, most), tokenizer, prompts, batch,
+        return answersFrom((ids, end, pad, most) -> write(model, ids, end, pad, most), tokenizer, prompts, batchSize,
                            maxNewTokens);
     }
 
@@ -237,8 +240,8 @@ public final class Core {
 
     /** The same with any writer. An answer stops at the end token; finished says whether the writer wrote one. */
     public static List<WrittenAnswer> answersFrom(AnswerWriter writer, ByteLevelBpeTokenizer tokenizer,
-                                                  List<String> prompts, int batch, int maxNewTokens) {
-        if (batch < 1) {
+                                                  List<String> prompts, int batchSize, int maxNewTokens) {
+        if (batchSize < 1) {
             throw new IllegalArgumentException("batch must be at least 1");
         }
         int end = tokenizer.tokenId(PromptFormat.END);
@@ -248,8 +251,8 @@ public final class Core {
             ids.add(ints(tokenizer.encode(prompt)));
         }
         List<WrittenAnswer> answers = new ArrayList<>();
-        for (int start = 0; start < ids.size(); start += batch) {
-            List<int[]> part = ids.subList(start, Math.min(ids.size(), start + batch));
+        for (int start = 0; start < ids.size(); start += batchSize) {
+            List<int[]> part = ids.subList(start, Math.min(ids.size(), start + batchSize));
             List<List<Integer>> written = writer.generate(part, end, pad, maxNewTokens);
             if (written.size() != part.size()) {
                 throw new IllegalStateException("one answer per prompt was expected");
@@ -264,13 +267,13 @@ public final class Core {
 
     /** The last place of every row: x[:, -1] in NumPy, for x of shape (batch, length, width). */
     private static Tensor lastPlace(Tensor x) {
-        int batch = x.dim(0);
+        int batchSize = x.dim(0);
         int length = x.dim(1);
-        int[] rows = new int[batch];
-        for (int b = 0; b < batch; b++) {
+        int[] rows = new int[batchSize];
+        for (int b = 0; b < batchSize; b++) {
             rows[b] = b * length + length - 1;
         }
-        return x.reshape(batch * length, x.dim(2)).rows(rows);
+        return x.reshape(batchSize * length, x.dim(2)).rows(rows);
     }
 
     private static int[] ints(List<Integer> values) {

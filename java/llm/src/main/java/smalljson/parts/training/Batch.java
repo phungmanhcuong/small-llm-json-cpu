@@ -27,7 +27,8 @@ public record Batch(int[][] ids, int[][] labels, boolean[][] real) {
      * Token rows (each a prompt, then its answer) as one batch, padded on the right with padId. A row's labels are its
      * tokens from answerStart on, and NOT_SCORED before (the prompt) and after its end (the padding). The padding is
      * the end token, which also appears inside real text: so the labels and real are built from each row's length,
-     * never from "ids != pad", which would also hide the answer's own end token.
+     * never from "ids != pad", which would also hide the answer's own end token. Core.loss then checks the guess at
+     * place t against the label at t + 1: the guess at the prompt's last place against the answer's first token.
      */
     public static Batch pad(List<int[]> rows, List<Integer> answerStarts, int padId) {
         int width = 0;

@@ -1,8 +1,10 @@
 package smalljson.parts.data;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -12,6 +14,7 @@ class PromptFormatTest {
     void anAnswerSurvivesTheTripThroughAMap() {  // toMap() keeps the quantity as an Integer; JSON gives a Long
         Answer answer = new Answer("pickup", "box", 2, "today", "09:00", "North Gate", false);
         assertEquals(answer, Answer.fromMap(answer.toMap()));
+        assertThrows(IllegalArgumentException.class, () -> Example.fromMap(Map.of("answer", answer.toMap())));
     }
 
     private final PromptFormat format = new PromptFormat();

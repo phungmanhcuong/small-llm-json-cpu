@@ -173,8 +173,8 @@ public final class Evaluate {
 
     /**
      * Scores the saved answers of a folder again (no model needed; StrictScorer, as Core.score uses it) and writes
-     * summary_strict.json. Each file gets its
-     * own entry, so a short trial run's file is never mixed into the whole test's score.
+     * summary_strict.json. Each file gets its own entry, so a short trial run's file is never mixed into the whole
+     * test's score.
      */
     @SuppressWarnings("unchecked")
     public static Map<String, Object> rescore(Path folder) {
@@ -216,8 +216,8 @@ public final class Evaluate {
     /** The name a test's answers are saved under: the file name without .jsonl, and _firstN for a trial run. */
     static String outputName(String path, int limit) {
         String name = Path.of(path).getFileName().toString();
-        int dot = name.lastIndexOf('.');  // as Python's Path.stem: a name like .test keeps its dot
-        String stem = dot > 0 ? name.substring(0, dot) : name;
+        int dot = name.lastIndexOf('.');  // as Python's Path.stem: names like .test and test. keep their dots
+        String stem = dot > 0 && dot < name.length() - 1 ? name.substring(0, dot) : name;
         return stem + (limit > 0 ? "_first" + limit : "");
     }
 }

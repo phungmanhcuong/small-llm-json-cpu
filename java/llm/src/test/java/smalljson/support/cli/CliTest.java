@@ -186,6 +186,7 @@ class CliTest {
         assertEquals("test_new", Evaluate.outputName("data/test_new.jsonl", 0));
         assertEquals("test_new_first10", Evaluate.outputName("data/test_new.jsonl", 10));
         assertEquals(".test", Evaluate.outputName("data/.test", 0));  // a name that starts with a dot keeps it
+        assertEquals("test.", Evaluate.outputName("data/test.", 0));  // and one that ends with a dot
     }
 
     @Test

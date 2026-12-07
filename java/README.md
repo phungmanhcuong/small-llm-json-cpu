@@ -54,14 +54,23 @@ flowchart TD
 | `answers`, `write` | testing: the model writes each answer one token at a time, keeping a cache of what it has read | `LeftPaddedBatch`, `KVCache` |
 | `score` | an answer counts only if all 7 fields are exactly right | `StrictScorer` |
 
-**The words on the page.** A weight is one of the model's 135 million numbers. The loss says how wrong the model's
-guesses were. A gradient says, for one weight, which way to move it to make the loss smaller; `backward()` finds
-them all ([lesson 5](../docs/learn/05-training.md) shows how). Clipping keeps one step from being too big, and AdamW
-moves every weight a little. When testing, a cache keeps what the model has already read, so each new token costs
-one short pass instead of reading the whole prompt again; short prompts are padded on the left, so that every row's
-newest token sits in the last column. MoE adds a second, small loss, the balance loss: it keeps the router from
-sending every token to the same expert. That loss is made only in training mode, so `fineTune` always switches the
-model back to test mode at the end, even after an error.
+**The words on the page.**
+
+- A *weight* is one of the model's 135 million numbers.
+- The *loss* says how wrong the guesses were. It is the cross-entropy: the 49,152 scores become chances that add
+  up to 1, and the loss is minus the log of the chance given to the right token. It is near 0 when the model is sure
+  and right, and large when it is wrong.
+- A *gradient* says, for one weight, which way the loss goes up; each step moves the weight a little the other way.
+  `backward()` finds all of them ([lesson 5](../docs/learn/05-training.md) shows how).
+- *Clipping* caps the length of all the gradients together at 1, so one odd batch cannot throw training off.
+  *AdamW* then moves every weight, each by a step size of its own.
+- *Padding.* In training it goes on the right, after the text, where no real token looks at it. In testing, short
+  prompts are padded on the left, so that every prompt ends in the last column, where the next token is read; a
+  *cache* keeps what the model has already read, so each new token costs one short pass.
+- *MoE* (mixture of experts) is one of the three kinds: a small router sends each token to 2 of 4 experts. In
+  training it adds a second, small loss, the *balance loss*, which keeps the router from sending every token to the
+  same expert. That loss is made only in training mode, so `fineTune` switches the model back to test mode at the
+  end, even after an error.
 
 The page is real code that runs: the train, evaluate and try jobs call it, and the tests check it against
 PyTorch's numbers.
@@ -90,7 +99,7 @@ core; and inside the parts the way runs one way: layers, then the model, then th
 | `parts.training` | batches (which examples go together, and padding), the learning-rate schedule, AdamW, the settings, the run log |
 | `parts.model` | the transformer: token embeddings, 30 blocks of attention and feed-forward, a final norm, the output layer |
 | `parts.layers` | weight tables and the model operations (linear, attention, softmax, ...), each with its gradient |
-| `parts.kinds` | the three kinds of model, one folder each: `dense` (the model as it was pretrained), `looped` (the top layers run a second time; each extra pass goes through a learned gate that starts at 0, so the looped model starts out the same as the dense one), `moe` (in every second layer, the feed-forward part becomes 4 copies, the experts, and a small router picks 2 of them for each token) |
+| `parts.kinds` | the three kinds of model, one folder each: `dense` (the model as it was pretrained), `looped` (the top layers run a second time; each extra pass adds gate × change to the numbers, and the gate is learned and starts at 0, so at first it adds nothing and the looped model starts out the same as the dense one), `moe` (in every second layer, the feed-forward part becomes 4 copies, the experts, and a small router picks 2 of them for each token) |
 | `parts.evaluation` | strict scoring of written answers |
 
 **Support:**
@@ -126,6 +135,10 @@ for the MoE kind.
 | `try` | `try_model.py` | try a model on your own messages |
 | `export` | `export_model.py` | pack a model for a release, with 16-bit weights |
 | `make-results` | `make_results.py` | rebuild the results tables and charts from `runs/` (`--check` to compare) |
+
+To try it quickly: `java/smalljson.sh make-data` writes the practice data into `data/` (the Gemini-written files
+are already in `gemini/`); the base model, about 270 MB, downloads on first use into `~/.cache/smalljson`; and a
+speed test of 2 steps checks the setup: `JAVA_OPTS=-Xmx8g java/smalljson.sh train --data data --speedtest 2`.
 
 For example, one run of comparison 3:
 
@@ -163,8 +176,8 @@ rounding rule). Where a test missed one, a new test was added until it was caugh
 
 Some differences between Python and Java needed care:
 
-- **Regular expressions.** Python reads `\w`, `\s`, `\d` and `\b` as letters, spaces and digits of any language;
-  Java reads them as plain English characters only. `text.PyRegex` writes them out as explicit lists, so the
+- **Regular expressions.** In Python, `\w`, `\s` and `\d` match letters, spaces and digits of any language (and
+  `\b`, the edge of a word, uses the same idea of a letter); in Java, by default, only the plain English ones. `text.PyRegex` writes them out as explicit lists, so the
   checker's patterns mean the same in both.
 - **Characters.** Java keeps an emoji (and some rare letters) as two halves; Python as one character. The
   tokenizer works on whole characters, as Python does.
@@ -231,14 +244,14 @@ On the training server (8 ARM cores, the one all runs used):
 | Python | Java |
 |---|---|
 | `training.py` | `core.Core` (the loop, the step, the loss, the batch rows), `parts.training` (batches, schedule, settings, run log) |
-| `evaluation.py` | `core.Core` (writing and scoring answers), `parts.evaluation.StrictScorer`, `support.cli.Evaluate` (test files) |
+| `evaluation.py` | `core.Core` (the answer loop and scoring), `parts.evaluation.StrictScorer`, `support.cli.Evaluate` (test files) |
 | `task.py`, `prompt.py` | `parts.data` |
 | `tokenizer.py` | `parts.tokenizer` (reading `tokenizer.json`: `support.storage.Checkpoint`) |
 | `engine/tensor.py` | `math.Tensor`, with `MatMul`, `VectorMatMul` and `Broadcast` |
 | `engine/bfloat16.py` | `math.numbers.BFloat16` |
 | `engine/functions.py`, `engine/layers.py`, `engine/init.py` | `parts.layers` (random numbers: `math.random.SeededRandom`) |
 | `engine/optim.py` | `parts.training.AdamW`, with `VectorAdamW` |
-| `architectures/common/` | `parts.model`; `ModelKind` is in `parts.kinds` |
+| `architectures/common/` | `parts.model`; `ModelKind` is in `parts.kinds`; writing answers token by token (`generate`) is `core.Core.write` |
 | `architectures/dense/`, `looped/`, `moe/` | `parts.kinds.dense`, `parts.kinds.looped`, `parts.kinds.moe` |
 | `checkpoint.py`, `weights.py`, `hub.py` | `support.storage` |
 | `data.py`, `phrasing.py` | `support.practicedata` (the `.jsonl` files: `support.storage.JsonlFile`) |

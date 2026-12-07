@@ -79,10 +79,10 @@ public final class LanguageModel extends Module {
     }
 
     /**
-     * The weights that training moves: every weight (topLayers 0), or only the top topLayers layers and the final
-     * norm. With topLayers above 0, the embedding table, and so the tied output layer, stays frozen. For the dense
-     * kind only: TrainingSettings.check refuses train_layers for the others, whose own new parts (the loop gates,
-     * the MoE routers) would stay frozen.
+     * The weights that training moves: every weight (topLayers 0), or only the top topLayers layers (with all they
+     * hold) and the final norm. With topLayers above 0 everything else stays frozen: the embedding table, the output
+     * layer (tied or not) and the lower layers. For the dense kind only: TrainingSettings.check refuses train_layers
+     * for the others, whose new parts would stay frozen: the loop gates, and the MoE routers of the lower layers.
      */
     public List<Parameter> weightsToTrain(int topLayers) {
         int count = model.layers().size();

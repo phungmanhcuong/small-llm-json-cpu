@@ -9,7 +9,7 @@ import smalljson.parts.kinds.ModelKind;
 public final class TrainingSettings {
     /** Planned optimizer steps; null means 60 for schedule "steps" and no limit for "time". */
     public Integer steps = null;
-    /** Hard limit for the training loop. */
+    /** The time budget in minutes: the loop stops before a step that would end past it, judged by the last step. */
     public double minutes = 9.5;
     /** Examples per step. */
     public int batch = 8;
