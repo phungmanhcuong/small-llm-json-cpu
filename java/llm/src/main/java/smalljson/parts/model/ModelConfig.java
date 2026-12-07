@@ -1,20 +1,13 @@
 package smalljson.parts.model;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import smalljson.text.Json;
-
 /**
- * The model's sizes, and reading them from a Hugging Face config.json (Python: architectures/common/config.py). The
- * defaults are SmolLM2-135M's. Reading a config.json is different: like Hugging Face, {@link #fromFile} fills any
- * setting the file leaves out with Llama's own default.
+ * The model's sizes, as a Hugging Face config.json gives them (Python: architectures/common/config.py). The
+ * defaults are SmolLM2-135M's. Building from a config.json's settings is different: like Hugging Face,
+ * {@link #fromMap} fills any setting the file leaves out with Llama's own default.
  */
 public final class ModelConfig {
     public int vocabSize = 49152;  // how many different tokens exist
@@ -36,15 +29,11 @@ public final class ModelConfig {
         "num_attention_heads", 32L, "rms_norm_eps", 1e-6, "max_position_embeddings", 2048L,
         "tie_word_embeddings", false);
 
-    /** Settings missing from the file get the defaults of Hugging Face's Llama, not SmolLM2's. */
-    @SuppressWarnings("unchecked")
-    public static ModelConfig fromFile(Path path) {
-        Map<String, Object> values;
-        try {
-            values = (Map<String, Object>) Json.parse(Files.readString(path, StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    /**
+     * The settings of a config.json, already read (support.storage reads the file); source names the file in error
+     * messages. Settings missing from it get the defaults of Hugging Face's Llama, not SmolLM2's.
+     */
+    public static ModelConfig fromMap(Map<String, Object> values, String source) {
         for (Map.Entry<String, Object> setting : LLAMA_DEFAULTS.entrySet()) {
             if (values.get(setting.getKey()) == null) {
                 values.put(setting.getKey(), setting.getValue());
@@ -59,7 +48,7 @@ public final class ModelConfig {
             || !"silu".equals(firstSet(values.get("hidden_act"), "silu"))
             || truthy(values.get("attention_bias")) || truthy(values.get("mlp_bias"));
         if (unsupported) {
-            throw new IllegalArgumentException(path + ": this model uses settings that smalljson's Llama does not "
+            throw new IllegalArgumentException(source + ": this model uses settings that smalljson's Llama does not "
                                                + "support");
         }
         if (values.get("rope_theta") == null) {  // newer files keep it under rope_parameters; Llama's default is 10,000
@@ -110,8 +99,8 @@ public final class ModelConfig {
         return ((Number) value).intValue();
     }
 
-    /** Hugging Face's format, so a saved dense model also loads in the transformers library. */
-    public void save(Path path) {
+    /** The settings in Hugging Face's format, so a saved dense model also loads in the transformers library. */
+    public Map<String, Object> toMap() {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("architectures", List.of("LlamaForCausalLM"));
         data.put("model_type", "llama");
@@ -127,10 +116,6 @@ public final class ModelConfig {
         data.put("rope_theta", ropeTheta);
         data.put("max_position_embeddings", maxPositionEmbeddings);
         data.put("tie_word_embeddings", tieWordEmbeddings);
-        try {
-            Files.writeString(path, Json.indent(data, 1) + "\n", StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return data;
     }
 }

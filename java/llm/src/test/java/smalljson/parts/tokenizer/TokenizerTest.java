@@ -24,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 import smalljson.Repo;
 import smalljson.parts.data.Example;
 import smalljson.support.practicedata.DatasetBuilder;
+import smalljson.support.storage.Checkpoint;
 import smalljson.support.storage.JsonlFile;
 import smalljson.text.Json;
 
@@ -43,8 +44,8 @@ class TokenizerTest {
     @BeforeAll
     @SuppressWarnings("unchecked")
     static void load() {
-        tokenizer = ByteLevelBpeTokenizer.fromFile(Repo.path(FILE), null);
-        likeTransformers = ByteLevelBpeTokenizer.fromFile(Repo.path(FILE), false);
+        tokenizer = Checkpoint.readTokenizer(Repo.path(FILE), null);
+        likeTransformers = Checkpoint.readTokenizer(Repo.path(FILE), false);
         cases = (Map<String, Object>) Repo.json("tests/fixtures/tokenizer_cases.json");
     }
 
@@ -133,7 +134,7 @@ class TokenizerTest {
         merges.remove(200);
         Path broken = tmp.resolve("tokenizer.json");
         Files.writeString(broken, Json.dumps(spec), StandardCharsets.UTF_8);
-        ByteLevelBpeTokenizer missingOne = ByteLevelBpeTokenizer.fromFile(broken, null);
+        ByteLevelBpeTokenizer missingOne = Checkpoint.readTokenizer(broken, null);
         List<List<Integer>> tokenLists = new ArrayList<>();
         for (String message : allMessages()) {
             tokenLists.add(missingOne.encode(message));
@@ -222,13 +223,13 @@ class TokenizerTest {
         List<Object> steps = (List<Object>) asMap(spec.get("pre_tokenizer")).get("pretokenizers");
         asMap(steps.get(steps.size() - 1)).put("use_regex", false);
         Path path = write(spec);
-        assertThrows(IllegalArgumentException.class, () -> ByteLevelBpeTokenizer.fromFile(path, null));
+        assertThrows(IllegalArgumentException.class, () -> Checkpoint.readTokenizer(path, null));
 
         spec = loadSpec();
         asMap(((List<Object>) spec.get("added_tokens")).get(0)).put("single_word", true);
         Path flagged = write(spec);
         IllegalArgumentException wrong = assertThrows(IllegalArgumentException.class,
-                                                      () -> ByteLevelBpeTokenizer.fromFile(flagged, null));
+                                                      () -> Checkpoint.readTokenizer(flagged, null));
         assertTrue(wrong.getMessage().contains("not supported"));
 
         Object[][] changes = {{"model", "unk_token", "<unk>"}, {"model", "dropout", 0.1},
@@ -239,7 +240,7 @@ class TokenizerTest {
             Map<String, Object> changed = loadSpec();
             (change[0] == null ? changed : asMap(changed.get((String) change[0]))).put((String) change[1], change[2]);
             Path file = write(changed);
-            wrong = assertThrows(IllegalArgumentException.class, () -> ByteLevelBpeTokenizer.fromFile(file, null));
+            wrong = assertThrows(IllegalArgumentException.class, () -> Checkpoint.readTokenizer(file, null));
             assertTrue(wrong.getMessage().contains((String) change[1]), wrong.getMessage());
         }
     }
@@ -255,7 +256,7 @@ class TokenizerTest {
         Map<String, Object> spec = loadSpec();
         spec.put("post_processor", justTheText);
         Path path = write(spec);
-        assertEquals(tokenizer.encode("Pick up 3 boxes"), ByteLevelBpeTokenizer.fromFile(path, null)
+        assertEquals(tokenizer.encode("Pick up 3 boxes"), Checkpoint.readTokenizer(path, null)
             .encode("Pick up 3 boxes"));
         Map<String, Object> withAStartToken = new LinkedHashMap<>(justTheText);
         withAStartToken.put("single", List.of(Map.of("SpecialToken", Map.of("id", "<|im_start|>", "type_id", 0)),
@@ -265,7 +266,7 @@ class TokenizerTest {
         spec.put("post_processor", withAStartToken);
         Path refused = write(spec);
         IllegalArgumentException wrong = assertThrows(IllegalArgumentException.class,
-                                                      () -> ByteLevelBpeTokenizer.fromFile(refused, null));
+                                                      () -> Checkpoint.readTokenizer(refused, null));
         assertTrue(wrong.getMessage().contains("post_processor"));
     }
 

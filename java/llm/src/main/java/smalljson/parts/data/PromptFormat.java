@@ -30,6 +30,11 @@ public final class PromptFormat {
     }
 
     /** The "before" prompt: instructions, then worked examples, then the message. */
+    /** The prompt for a message, with worked examples before it when there are any (for the untrained model). */
+    public String prompt(String message, List<Example> shots) {
+        return shots.isEmpty() ? prompt(message) : promptWithExamples(message, shots);
+    }
+
     public String promptWithExamples(String message, List<Example> shots) {
         StringBuilder text = new StringBuilder(INSTRUCTIONS);
         for (Example shot : shots) {

@@ -103,6 +103,15 @@ public class Module {
         return found;
     }
 
+    /** How many numbers the weights hold. A shared weight (the tied output layer, a looped layer) counts once. */
+    public long countWeights() {
+        long count = 0;
+        for (Parameter weight : parameters()) {
+            count += weight.size();
+        }
+        return count;
+    }
+
     /** {name: weight} for every weight name, shared weights under each of their names (as in PyTorch). */
     public Map<String, Parameter> stateDict() {
         Map<String, Parameter> state = new LinkedHashMap<>();

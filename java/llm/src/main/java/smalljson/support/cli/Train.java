@@ -10,13 +10,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import smalljson.Main;
+import smalljson.core.Core;
 import smalljson.math.Threads;
 import smalljson.parts.data.Example;
 import smalljson.parts.kinds.ModelKind;
+import smalljson.parts.kinds.ModelKinds;
 import smalljson.parts.layers.Parameter;
 import smalljson.parts.model.LanguageModel;
-import smalljson.parts.training.Trainer;
+import smalljson.parts.tokenizer.ByteLevelBpeTokenizer;
 import smalljson.parts.training.TrainingSettings;
 import smalljson.support.storage.Checkpoint;
 import smalljson.support.storage.JsonlFile;
@@ -104,7 +105,7 @@ public final class Train {
             o.put("steps", defaults.plannedSteps());
         }
         Threads.use((Integer) o.get("threads"));
-        Main.noteSpeed();
+        Speed.note();
 
         long loading = System.nanoTime();
         Checkpoint base = new Checkpoint(ModelFiles.modelFolder((String) o.get("model")));
@@ -122,7 +123,7 @@ public final class Train {
                 wanted.put("topk", ((Integer) o.get("topk")).longValue());
                 wanted.put("every", ((Integer) o.get("moe_every")).longValue());
             }
-            kind = ModelKind.fromMap(wanted);
+            kind = ModelKinds.fromMap(wanted);
             kind.convert(model, (Integer) o.get("seed"));
         } else if (!kind.name().equals(arch)) {
             throw new Arguments.UsageError(o.get("model") + " is already a " + kind.name() + " model: give --arch "
@@ -141,15 +142,16 @@ public final class Train {
         settings.balanceWeight = balance;
         settings.trainLayers = (Integer) o.get("train_layers");
         settings.seed = (Integer) o.get("seed");
-        Trainer trainer = new Trainer(model, kind, base.tokenizer(null), settings);
+        ByteLevelBpeTokenizer tokenizer = base.tokenizer(null);
+        settings.check(kind, (Integer) o.get("speedtest"));
         long trainable = 0;
-        for (Parameter weight : trainer.weights()) {
+        for (Parameter weight : model.weightsToTrain(settings.trainLayers)) {
             trainable += weight.size();
         }
         String trained = settings.trainLayers != 0
             ? "top " + settings.trainLayers + " layers; the embeddings stay frozen" : "all";
         System.out.println("model " + o.get("model") + " as " + arch + ": "
-            + PythonFormat.thousands(Checkpoint.countWeights(model)) + " weights, training "
+            + PythonFormat.thousands(model.countWeights()) + " weights, training "
             + PythonFormat.thousands(trainable) + " (" + trained + "), " + o.get("threads") + " threads; loaded in "
             + PythonFormat.fixed((System.nanoTime() - loading) / 1e9, 1) + " s");
 
@@ -159,7 +161,7 @@ public final class Train {
             examples.addAll(new JsonlFile(Path.of((String) extra)).examples());
         }
         int speedtest = (Integer) o.get("speedtest");
-        Map<String, Object> run = trainer.train(examples, speedtest);
+        Map<String, Object> run = Core.fineTune(model, kind, tokenizer, examples, settings, speedtest);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> log = (List<Map<String, Object>>) run.get("log");
         if (speedtest > 0) {

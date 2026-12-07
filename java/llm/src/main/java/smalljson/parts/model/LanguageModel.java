@@ -6,15 +6,16 @@ import java.util.List;
 import smalljson.math.Tensor;
 import smalljson.parts.layers.Linear;
 import smalljson.parts.layers.Module;
+import smalljson.parts.layers.Parameter;
 
 /**
- * The whole model: token numbers in, a score for every possible next token out; and writing answers with it (Python:
- * architectures/common/language_model.py). Three ways in:
+ * The whole model: token numbers in, a score for every possible next token out (Python:
+ * architectures/common/language_model.py). Two ways in; the core page writes answers with it:
  *
  * <pre>
  *   forward(ids)        scores ("logits") for the next token at every position of whole texts
  *   hiddenStates(ids)   the last layer's numbers for every token; training uses it and scores only the answer
- *   generate(prompts)   writes answers token by token with a key/value cache; it calls hiddenStates too
+ *   Core.write(...)     writes answers token by token with a key/value cache; it calls hiddenStates too
  * </pre>
  *
  * The output layer (lm_head) gives a score to each of the 49,152 tokens. With tied weights it reuses the embedding
@@ -71,53 +72,36 @@ public final class LanguageModel extends Module {
         return lmHead.forward(hiddenStates(ids));
     }
 
-    /** The last position of every row: x[:, -1] in NumPy, for x of shape (batch, length, width). */
-    static Tensor lastPosition(Tensor x) {
-        int batch = x.dim(0);
-        int length = x.dim(1);
-        int[] rows = new int[batch];
-        for (int b = 0; b < batch; b++) {
-            rows[b] = b * length + length - 1;
-        }
-        return x.reshape(batch * length, x.dim(2)).rows(rows);
-    }
-
     /**
-     * Greedy writing: at each step take the token with the highest score. Works on a batch of prompts at once.
-     * Returns the new tokens of each prompt, up to and including endId, and nothing after it.
+     * The weights that training moves: every weight (topLayers 0), or only the top topLayers layers and the final
+     * norm. With topLayers above 0, the embedding table, and so the tied output layer, stays frozen.
      */
-    public List<List<Integer>> generate(List<int[]> prompts, int endId, int padId, int maxNewTokens) {
-        try (var off = Tensor.noGrad()) {  // writing needs no gradients
-            LeftPaddedBatch batch = new LeftPaddedBatch(prompts, padId);
-            KVCache cache = new KVCache();
-            List<List<Integer>> written = new ArrayList<>();
-            for (int i = 0; i < prompts.size(); i++) {
-                written.add(new ArrayList<>());
-            }
-            boolean[] done = new boolean[prompts.size()];
-            // The output layer runs only on the last position: 49,152 scores for that one, none for the prompt.
-            Tensor last = lastPosition(hiddenStates(batch.ids, batch.positions, batch.firstMask(), cache));
-            for (int step = 0; step < maxNewTokens; step++) {  // rows that are done keep stepping (the batch stays
-                int[] next = lmHead.forward(last).argmax();  // one block); their extra tokens are never kept
-                boolean allDone = true;
-                for (int row = 0; row < done.length; row++) {
-                    if (!done[row]) {
-                        written.get(row).add(next[row]);
-                    }
-                    done[row] |= next[row] == endId;
-                    allDone &= done[row];
-                }
-                if (allDone || step == maxNewTokens - 1) {
-                    break;
-                }
-                boolean[][] mask = batch.nextStep();
-                int[][] nextIds = new int[next.length][];
-                for (int row = 0; row < next.length; row++) {
-                    nextIds[row] = new int[] {next[row]};
-                }
-                last = lastPosition(hiddenStates(nextIds, batch.positions, mask, cache));
-            }
-            return written;
+    public List<Parameter> weightsToTrain(int topLayers) {
+        int count = model.layers().size();
+        if (topLayers < 0 || topLayers > count) {
+            throw new IllegalArgumentException("train_layers must be from 0 (every weight) to " + count);
         }
+        for (Parameter weight : parameters()) {
+            weight.setRequiresGrad(topLayers == 0);
+        }
+        if (topLayers > 0) {
+            List<Module> parts = new ArrayList<>();
+            for (int i = count - topLayers; i < count; i++) {
+                parts.add(model.layers().get(i));
+            }
+            parts.add(model.norm());
+            for (Module part : parts) {
+                for (Parameter weight : part.parameters()) {
+                    weight.setRequiresGrad(true);
+                }
+            }
+        }
+        List<Parameter> trainable = new ArrayList<>();
+        for (Parameter weight : parameters()) {
+            if (weight.requiresGrad()) {
+                trainable.add(weight);
+            }
+        }
+        return trainable;
     }
 }

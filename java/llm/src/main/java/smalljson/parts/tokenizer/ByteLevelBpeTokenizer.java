@@ -1,11 +1,7 @@
 package smalljson.parts.tokenizer;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -15,8 +11,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import smalljson.text.Json;
 
 /**
  * Text to token numbers and back, the way SmolLM2's tokenizer works: "byte-level BPE", the design GPT-2 introduced
@@ -77,20 +71,15 @@ public final class ByteLevelBpeTokenizer {
     }
 
     /**
-     * A tokenizer from a Hugging Face tokenizer.json file. {@code splitDigits} null follows the file; false copies
-     * the transformers library (version 5), which skips the file's digit step, so "12" stays one piece.
+     * A tokenizer from the contents of a Hugging Face tokenizer.json, already read (support.storage reads the file);
+     * {@code source} names the file in error messages. {@code splitDigits} null follows the file; false copies the
+     * transformers library (version 5), which skips the file's digit step, so "12" stays one piece.
      */
     @SuppressWarnings("unchecked")
-    public static ByteLevelBpeTokenizer fromFile(Path path, Boolean splitDigits) {
-        Map<String, Object> spec;
-        try {
-            spec = (Map<String, Object>) Json.parse(Files.readString(path, StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    public static ByteLevelBpeTokenizer fromSpec(Map<String, Object> spec, Boolean splitDigits, String source) {
         Map<String, Object> model = (Map<String, Object>) spec.get("model");
         if (!"BPE".equals(model.get("type")) || truthy(spec.get("normalizer")) || truthy(model.get("byte_fallback"))) {
-            throw new IllegalArgumentException(path + ": only byte-level BPE without a normalizer is supported "
+            throw new IllegalArgumentException(source + ": only byte-level BPE without a normalizer is supported "
                                                + "(SmolLM2's kind)");
         }
         Map<String, Object> pre = (Map<String, Object>) spec.get("pre_tokenizer");
@@ -104,11 +93,11 @@ public final class ByteLevelBpeTokenizer {
         Object useRegex = last.containsKey("use_regex") ? last.get("use_regex") : Boolean.TRUE;
         if (!(names.equals(List.of("ByteLevel")) || names.equals(List.of("Digits", "ByteLevel")))
                 || truthy(last.get("add_prefix_space")) || !truthy(useRegex)) {
-            throw new IllegalArgumentException(path + ": unsupported pre-tokenizer steps " + names);
+            throw new IllegalArgumentException(source + ": unsupported pre-tokenizer steps " + names);
         }
         boolean digitStep = names.get(0).equals("Digits");
         if (digitStep && !truthy(steps.get(0).get("individual_digits"))) {
-            throw new IllegalArgumentException(path + ": the Digits step must split every digit");
+            throw new IllegalArgumentException(source + ": the Digits step must split every digit");
         }
         // Settings that change the token numbers or the decoded text in Hugging Face, and that this class does not
         // copy. SmolLM2's file has none of them.
@@ -127,7 +116,7 @@ public final class ByteLevelBpeTokenizer {
             unsupported.add("decoder");
         }
         if (!unsupported.isEmpty()) {
-            throw new IllegalArgumentException(path + ": settings this tokenizer does not support: "
+            throw new IllegalArgumentException(source + ": settings this tokenizer does not support: "
                                                + String.join(", ", unsupported));
         }
         List<List<String>> merges = new ArrayList<>();
@@ -140,7 +129,7 @@ public final class ByteLevelBpeTokenizer {
             Map<String, Object> token = (Map<String, Object>) one;
             for (String flag : flags) {
                 if (truthy(token.get(flag))) {
-                    throw new IllegalArgumentException(path + ": special tokens with " + String.join(", ", flags)
+                    throw new IllegalArgumentException(source + ": special tokens with " + String.join(", ", flags)
                                                        + " are not supported");
                 }
             }

@@ -14,6 +14,7 @@ import java.util.TreeSet;
 
 import smalljson.math.Tensor;
 import smalljson.parts.kinds.ModelKind;
+import smalljson.parts.kinds.ModelKinds;
 import smalljson.parts.kinds.dense.Dense;
 import smalljson.parts.layers.Init;
 import smalljson.parts.layers.Module;
@@ -57,19 +58,39 @@ public final class Checkpoint {
             return new Dense();
         }
         try {
-            return ModelKind.fromMap((Map<String, Object>) Json.parse(Files.readString(path, StandardCharsets.UTF_8)));
+            return ModelKinds.fromMap((Map<String, Object>) Json.parse(Files.readString(path, StandardCharsets.UTF_8)));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
     public ByteLevelBpeTokenizer tokenizer(Boolean splitDigits) {
-        return ByteLevelBpeTokenizer.fromFile(folder.resolve("tokenizer.json"), splitDigits);
+        return readTokenizer(folder.resolve("tokenizer.json"), splitDigits);
+    }
+
+    /** A tokenizer from a Hugging Face tokenizer.json file; splitDigits as in ByteLevelBpeTokenizer.fromSpec. */
+    @SuppressWarnings("unchecked")
+    public static ByteLevelBpeTokenizer readTokenizer(Path path, Boolean splitDigits) {
+        return ByteLevelBpeTokenizer.fromSpec((Map<String, Object>) readJson(path), splitDigits, path.toString());
+    }
+
+    /** The model's sizes from a Hugging Face config.json file. */
+    @SuppressWarnings("unchecked")
+    public static ModelConfig readConfig(Path path) {
+        return ModelConfig.fromMap((Map<String, Object>) readJson(path), path.toString());
+    }
+
+    private static Object readJson(Path path) {
+        try {
+            return Json.parse(Files.readString(path, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Returns the model (32-bit numbers, in test mode) and its kind. */
     public Loaded load() {
-        ModelConfig config = ModelConfig.fromFile(folder.resolve("config.json"));
+        ModelConfig config = readConfig(folder.resolve("config.json"));
         ModelKind kind = kind();
         LanguageModel model;
         try (var zeros = Init.noRandomWeights()) {  // every weight is read from the file below
@@ -109,7 +130,8 @@ public final class Checkpoint {
     public void save(LanguageModel model, ModelKind kind, Path tokenizerFile, boolean half) {
         try {
             Files.createDirectories(folder);
-            model.config().save(folder.resolve("config.json"));
+            Files.writeString(folder.resolve("config.json"), Json.indent(model.config().toMap(), 1) + "\n",
+                              StandardCharsets.UTF_8);
             boolean tied = model.config().tieWordEmbeddings;
             Map<String, StoredTensor> weights = new LinkedHashMap<>();
             for (Map.Entry<String, Parameter> weight : model.stateDict().entrySet()) {
@@ -148,14 +170,5 @@ public final class Checkpoint {
             }
         }
         return renamed;
-    }
-
-    /** Every weight once: a shared weight (the tied output layer, a looped layer) counts once. */
-    public static long countWeights(Module model) {
-        long count = 0;
-        for (Parameter weight : model.parameters()) {
-            count += weight.size();
-        }
-        return count;
     }
 }

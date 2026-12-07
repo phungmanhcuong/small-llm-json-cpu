@@ -11,11 +11,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
-import smalljson.Main;
 import smalljson.math.Threads;
 import smalljson.parts.data.Example;
-import smalljson.parts.evaluation.Evaluator;
+import smalljson.core.Core;
+import smalljson.math.numbers.Rounding;
+import smalljson.parts.data.PromptFormat;
+import smalljson.parts.model.LanguageModel;
+import smalljson.parts.tokenizer.ByteLevelBpeTokenizer;
 import smalljson.parts.evaluation.StrictScorer;
 import smalljson.support.storage.Checkpoint;
 import smalljson.support.storage.JsonlFile;
@@ -73,7 +78,7 @@ public final class Evaluate {
         Threads.use(threads);
         if (!rescore.isEmpty()) {
             for (String folder : rescore) {
-                for (Map.Entry<String, Object> result : new StrictScorer().rescore(Path.of(folder)).entrySet()) {
+                for (Map.Entry<String, Object> result : rescore(Path.of(folder)).entrySet()) {
                     if (result.getValue() instanceof Map) {
                         Map<?, ?> scores = (Map<?, ?>) result.getValue();
                         System.out.println(folder + " " + result.getKey() + ": exact "
@@ -98,11 +103,11 @@ public final class Evaluate {
                 + "different names (their answers are saved by file name), other than model and before (the summary "
                 + "uses those)");
         }
-        Main.noteSpeed();
+        Speed.note();
         Checkpoint checkpoint = new Checkpoint(ModelFiles.modelFolder(modelName));
         Checkpoint.Loaded loaded = checkpoint.load();
         List<Example> shots = before ? new JsonlFile(Path.of(train)).examples().subList(0, 2) : List.of();
-        Evaluator evaluator = new Evaluator(loaded.model(), checkpoint.tokenizer(null), batch, 72, shots);
+        ByteLevelBpeTokenizer tokenizer = checkpoint.tokenizer(null);
         Path out = outputFolder(modelName, before, outOption);  // a trial run (--limit) gets its own file names
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("model", modelName);
@@ -111,7 +116,8 @@ public final class Evaluate {
             Files.createDirectories(out);
             for (String test : tests) {
                 String name = outputName(test, limit);
-                Map<String, Object> result = evaluator.testFile(Path.of(test), out, limit);
+                Map<String, Object> result = testFile(loaded.model(), tokenizer, shots, batch, 72, Path.of(test), out,
+                                                      limit);
                 summary.put(name, result);
                 List<String> fields = new ArrayList<>();
                 for (Map.Entry<?, ?> field : ((Map<?, ?>) result.get("fields")).entrySet()) {
@@ -127,6 +133,78 @@ public final class Evaluate {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /**
+     * Answers the messages of a test file, saves predictions_NAME.jsonl in outFolder, and returns the scores. limit 0
+     * means every row; a positive limit, the first limit rows.
+     */
+    public static Map<String, Object> testFile(LanguageModel model, ByteLevelBpeTokenizer tokenizer,
+                                               List<Example> shots, int batch, int maxNewTokens, Path path,
+                                               Path outFolder, int limit) {
+        if (limit < 0) {
+            throw new IllegalArgumentException("limit must be 0 (every row) or more");
+        }
+        List<Example> examples = new JsonlFile(path).examples();
+        if (limit > 0) {
+            examples = examples.subList(0, Math.min(limit, examples.size()));
+        }
+        long started = System.nanoTime();
+        PromptFormat format = new PromptFormat();
+        List<String> prompts = new ArrayList<>();
+        for (Example example : examples) {
+            prompts.add(format.prompt(example.message(), shots));
+        }
+        List<Core.WrittenAnswer> written = Core.answers(model, tokenizer, prompts, batch, maxNewTokens);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (int i = 0; i < examples.size(); i++) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("message", examples.get(i).message());
+            row.put("answer", examples.get(i).answer().toMap());
+            row.put("output", written.get(i).text());
+            row.put("finished", written.get(i).finished());
+            rows.add(row);
+        }
+        Map<String, Object> result = Core.score(examples, written);
+        result.put("seconds", Rounding.round((System.nanoTime() - started) / 1e9, 1));
+        new JsonlFile(outFolder.resolve("predictions_" + outputName(path.toString(), limit) + ".jsonl")).writeRows(rows);
+        return result;
+    }
+
+    /**
+     * Scores the saved answers of a folder again (no model needed) and writes summary_strict.json. Each file gets its
+     * own entry, so a short trial run's file is never mixed into the whole test's score.
+     */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> rescore(Path folder) {
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("rescored_from", folder.toString());
+        List<Path> files;
+        try (Stream<Path> listing = Files.list(folder)) {
+            files = listing.filter(p -> p.getFileName().toString().startsWith("predictions_")
+                                        && p.getFileName().toString().endsWith(".jsonl"))
+                .sorted().collect(Collectors.toList());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        for (Path file : files) {
+            List<Map<String, Object>> answers = new ArrayList<>();
+            List<String> outputs = new ArrayList<>();
+            for (Map<String, Object> row : new JsonlFile(file).rows()) {
+                answers.add((Map<String, Object>) row.get("answer"));
+                outputs.add((String) row.get("output"));
+            }
+            String name = file.getFileName().toString();
+            summary.put(name.substring("predictions_".length(), name.length() - ".jsonl".length()),
+                        new StrictScorer().score(answers, outputs));
+        }
+        try {
+            Files.writeString(folder.resolve("summary_strict.json"), Json.indent(summary, 1) + "\n",
+                              StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return summary;
     }
 
     /** The name a test's answers are saved under: the file name without .jsonl, and _firstN for a trial run. */

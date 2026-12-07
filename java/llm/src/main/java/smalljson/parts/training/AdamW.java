@@ -1,6 +1,7 @@
 package smalljson.parts.training;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import smalljson.math.MatMul;
@@ -55,6 +56,11 @@ public final class AdamW {
 
     public void setLr(double lr) {
         this.lr = lr;
+    }
+
+    /** The weights it moves. Training clips their gradients together before each step (Core.step). */
+    public List<Parameter> weights() {
+        return Collections.unmodifiableList(weights);
     }
 
     public int steps(int weight) {

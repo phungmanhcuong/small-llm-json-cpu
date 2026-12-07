@@ -4,9 +4,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import smalljson.math.Tensor;
-import smalljson.parts.kinds.dense.Dense;
-import smalljson.parts.kinds.looped.Looped;
-import smalljson.parts.kinds.moe.MixtureOfExperts;
 import smalljson.parts.layers.Init;
 import smalljson.parts.model.LanguageModel;
 
@@ -14,9 +11,9 @@ import smalljson.parts.model.LanguageModel;
  * What every kind of model (dense, looped, mixture of experts) has in common (Python:
  * architectures/common/kind.py). A kind turns the dense model into itself; each kind overrides only what it needs.
  *
- * <p>In each training step the trainer makes one call, {@link #trainingPass}: the kind runs the model on the batch and
+ * <p>In each training step the core makes one call, {@link #trainingPass}: the kind runs the model on the batch and
  * returns the last layer's numbers and its own extra loss (0 for all kinds but MoE). A kind is saved as arch.json,
- * for example {"arch": "loop", "loops": 2, "start": 15}.
+ * for example {"arch": "loop", "loops": 2, "start": 15}; {@link ModelKinds} makes a kind from it.
  */
 public abstract class ModelKind {
     /** The kind's name in arch.json: "dense", "loop" or "moe". */
@@ -55,27 +52,5 @@ public abstract class ModelKind {
         map.put("arch", name());
         map.putAll(settings());
         return map;
-    }
-
-    /** The kind that an arch.json describes. */
-    public static ModelKind fromMap(Map<String, Object> values) {
-        Object name = values.get("arch");
-        if ("dense".equals(name)) {
-            return new Dense();
-        }
-        if ("loop".equals(name)) {
-            Object start = values.get("start");
-            return new Looped(whole(values.getOrDefault("loops", 2L)), start == null ? null : whole(start));
-        }
-        if ("moe".equals(name)) {
-            return new MixtureOfExperts(whole(values.getOrDefault("experts", 4L)), whole(values.getOrDefault("topk", 2L)),
-                                        whole(values.getOrDefault("every", 2L)));
-        }
-        throw new IllegalArgumentException("unknown model kind " + smalljson.text.Json.dumps(name)
-                                           + "; known: dense, loop, moe");
-    }
-
-    private static int whole(Object value) {
-        return ((Number) value).intValue();
     }
 }

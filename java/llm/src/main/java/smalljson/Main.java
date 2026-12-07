@@ -4,7 +4,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.ToIntFunction;
 
-import smalljson.math.MatMul;
 import smalljson.support.cli.Arguments;
 import smalljson.support.cli.Evaluate;
 import smalljson.support.cli.Export;
@@ -47,8 +46,6 @@ public final class Main {
         new Job("make-results", "rebuild the results tables and charts from runs/ (make_results.py)",
                 MakeResults.USAGE, MakeResults::run));
 
-    private static boolean noted;
-
     private Main() {
     }
 
@@ -86,15 +83,6 @@ public final class Main {
         } catch (Arguments.UsageError wrong) {
             System.err.println(job.usage() + "\nerror: " + wrong.getMessage());
             return 2;
-        }
-    }
-
-    /** Once per run: a tip when Java runs without the vector module, which makes the matrix math about 5x slower. */
-    public static void noteSpeed() {
-        if (!MatMul.VECTORS && !noted) {
-            noted = true;
-            System.err.println("note: Java runs without its vector module, so the matrix math is about 5 times slower;"
-                               + " start Java with --add-modules jdk.incubator.vector, as java/smalljson.sh does");
         }
     }
 

@@ -19,14 +19,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import smalljson.Repo;
+import smalljson.core.Core;
 import smalljson.math.Tensor;
 import smalljson.math.numbers.BFloat16;
 import smalljson.parts.kinds.ModelKind;
-import smalljson.parts.kinds.looped.Looped;
+import smalljson.parts.kinds.ModelKinds;
 import smalljson.parts.kinds.looped.Looped.GatedPass;
 import smalljson.parts.kinds.looped.Looped.LoopedBackbone;
-import smalljson.parts.kinds.moe.MixtureOfExperts;
+import smalljson.parts.kinds.looped.Looped;
 import smalljson.parts.kinds.moe.MixtureOfExperts.ExpertFeedForward;
+import smalljson.parts.kinds.moe.MixtureOfExperts;
 import smalljson.parts.layers.Module;
 import smalljson.parts.layers.Parameter;
 import smalljson.parts.model.Blocks.RotaryEmbedding;
@@ -63,7 +65,7 @@ class ModelTest {
 
     static LanguageModel tiny(Map<String, Object> kind) {
         LanguageModel model = tiny();
-        ModelKind.fromMap(kind).convert(model, 0);  // the MoE router starts random
+        ModelKinds.fromMap(kind).convert(model, 0);  // the MoE router starts random
         return model;
     }
 
@@ -135,7 +137,7 @@ class ModelTest {
     @Test
     void sameGreedyAnswerAsHuggingFace() {
         int[] prompt = intTable(expected().get("greedy_prompt"))[0];
-        List<Integer> written = tiny().generate(List.of(prompt), -1, 0, 10).get(0);  // -1: never stop early
+        List<Integer> written = Core.write(tiny(), List.of(prompt), -1, 0, 10).get(0);  // -1: never stop early
         List<Integer> all = new ArrayList<>();
         for (int id : prompt) {
             all.add(id);
@@ -165,9 +167,9 @@ class ModelTest {
             LanguageModel model = asIfTrained(tiny(kind));
             List<List<Integer>> alone = new ArrayList<>();
             for (int[] prompt : prompts) {
-                alone.add(model.generate(List.of(prompt), -1, 0, 8).get(0));
+                alone.add(Core.write(model, List.of(prompt), -1, 0, 8).get(0));
             }
-            assertEquals(alone, model.generate(prompts, -1, 0, 8), kind.get("arch").toString());
+            assertEquals(alone, Core.write(model, prompts, -1, 0, 8), kind.get("arch").toString());
         }
     }
 
@@ -228,7 +230,7 @@ class ModelTest {
     void loopStartsWithTheDenseAnswersAndRunsTheTopHalfAgain() {
         LanguageModel dense = tiny();
         float[] before = scores(dense, PROMPT);
-        long weights = Checkpoint.countWeights(dense);
+        long weights = dense.countWeights();
         LanguageModel loop = tiny(KINDS.get(1));
         assertTrue(biggestDifference(scores(loop, PROMPT), before) < 1e-6);
         List<String> passes = new ArrayList<>();
@@ -236,7 +238,7 @@ class ModelTest {
             passes.add(pass.layerIndex + ":" + pass.cacheEntry);
         }
         assertEquals(List.of("2:4", "3:5"), passes);  // 4 layers, then the top 2 again
-        assertEquals(weights + 2, Checkpoint.countWeights(loop));  // one gate number per extra pass
+        assertEquals(weights + 2, loop.countWeights());  // one gate number per extra pass
         assertTrue(biggestDifference(scores(asIfTrained(loop), PROMPT), before) > 1e-3);  // the passes do count
     }
 
@@ -246,12 +248,12 @@ class ModelTest {
             LanguageModel model = asIfTrained(tiny(kind));
             float[] before = scores(model, PROMPT);
             Path folder = tmp.resolve("full-" + kind.get("arch"));
-            new Checkpoint(folder).save(model, ModelKind.fromMap(kind), null, false);
+            new Checkpoint(folder).save(model, ModelKinds.fromMap(kind), null, false);
             Checkpoint.Loaded loaded = new Checkpoint(folder).load();
             assertEquals(kind.get("arch"), loaded.kind().name());
             assertTrue(biggestDifference(scores(loaded.model(), PROMPT), before) < 1e-6);
             Path half = tmp.resolve("half-" + kind.get("arch"));
-            new Checkpoint(half).save(model, ModelKind.fromMap(kind), null, true);
+            new Checkpoint(half).save(model, ModelKinds.fromMap(kind), null, true);
             LanguageModel fromHalf = new Checkpoint(half).load().model();
             for (Parameter weight : model.parameters()) {
                 for (int i = 0; i < weight.data.length; i++) {
@@ -294,7 +296,7 @@ class ModelTest {
 
     @Test
     void aTiedTableStoredAsLmHeadLoads() {
-        new Checkpoint(tmp).save(tiny(), ModelKind.fromMap(KINDS.get(0)), null, false);
+        new Checkpoint(tmp).save(tiny(), ModelKinds.fromMap(KINDS.get(0)), null, false);
         Path file = tmp.resolve("model.safetensors");
         Map<String, StoredTensor> weights = new LinkedHashMap<>(new SafetensorsFile(file).read());
         weights.put("lm_head.weight", weights.remove("model.embed_tokens.weight"));
@@ -305,7 +307,7 @@ class ModelTest {
     private ModelConfig config(String json) throws IOException {
         Path file = tmp.resolve("config.json");
         Files.writeString(file, json, StandardCharsets.UTF_8);
-        return ModelConfig.fromFile(file);
+        return Checkpoint.readConfig(file);
     }
 
     @Test
@@ -382,7 +384,7 @@ class ModelTest {
     @Test
     void anEmptyPromptIsRefused() {
         assertThrows(IllegalArgumentException.class,
-                     () -> tiny().generate(List.of(new int[] {5, 17}, new int[0]), -1, 0, 2));
+                     () -> Core.write(tiny(), List.of(new int[] {5, 17}, new int[0]), -1, 0, 2));
     }
 
     @Test
@@ -428,7 +430,7 @@ class ModelTest {
     void theLoopedBackboneIsMadeOfTheDenseModelsOwnParts() {
         LanguageModel model = tiny();
         var dense = model.backbone();
-        ModelKind.fromMap(KINDS.get(1)).apply(model);
+        ModelKinds.fromMap(KINDS.get(1)).apply(model);
         assertSame(dense.embedTokens(), model.backbone().embedTokens());
         assertSame(dense.layers(), model.backbone().layers());
         assertSame(dense.norm(), model.backbone().norm());

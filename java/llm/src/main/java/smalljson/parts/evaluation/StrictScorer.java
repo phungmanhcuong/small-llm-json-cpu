@@ -1,21 +1,13 @@
 package smalljson.parts.evaluation;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import smalljson.parts.data.PromptFormat;
 import smalljson.parts.data.Task;
-import smalljson.support.storage.JsonlFile;
 import smalljson.text.Json;
 
 /**
@@ -118,41 +110,5 @@ public final class StrictScorer {
         }
         result.put("fields", shares);
         return result;
-    }
-
-    /**
-     * Scores the saved answers of a folder again (no model needed) and writes summary_strict.json. Each file gets its
-     * own entry, so a short trial run's file is never mixed into the whole test's score.
-     */
-    @SuppressWarnings("unchecked")
-    public Map<String, Object> rescore(Path folder) {
-        Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("rescored_from", folder.toString());
-        List<Path> files;
-        try (Stream<Path> listing = Files.list(folder)) {
-            files = listing.filter(p -> p.getFileName().toString().startsWith("predictions_")
-                                        && p.getFileName().toString().endsWith(".jsonl"))
-                .sorted().collect(Collectors.toList());
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        for (Path file : files) {
-            List<Map<String, Object>> answers = new ArrayList<>();
-            List<String> outputs = new ArrayList<>();
-            for (Map<String, Object> row : new JsonlFile(file).rows()) {
-                answers.add((Map<String, Object>) row.get("answer"));
-                outputs.add((String) row.get("output"));
-            }
-            String name = file.getFileName().toString();
-            summary.put(name.substring("predictions_".length(), name.length() - ".jsonl".length()),
-                        score(answers, outputs));
-        }
-        try {
-            Files.writeString(folder.resolve("summary_strict.json"), Json.indent(summary, 1) + "\n",
-                              StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        return summary;
     }
 }

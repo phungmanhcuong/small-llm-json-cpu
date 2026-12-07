@@ -3,6 +3,8 @@ package smalljson.parts.training;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import smalljson.parts.kinds.ModelKind;
+
 /** Every number that steers a training run (Python: TrainingSettings in training.py), with the same defaults. */
 public final class TrainingSettings {
     /** Planned optimizer steps; null means 60 for schedule "steps" and no limit for "time". */
@@ -22,6 +24,26 @@ public final class TrainingSettings {
     /** Dense only: train only the top N layers (0 = all). */
     public int trainLayers = 0;
     public long seed = 0;
+
+    /** Throws when a setting makes no sense for this kind of model, saying which one. speedtest: 0 or more. */
+    public void check(ModelKind kind, int speedtest) {
+        if (trainLayers != 0 && !kind.name().equals("dense")) {
+            throw new IllegalArgumentException("train_layers works with the dense kind only: it would freeze the looped "
+                                               + "gates, or the MoE routers and experts of the lower layers");
+        }
+        if (!schedule.equals("steps") && !schedule.equals("time")) {
+            throw new IllegalArgumentException("unknown schedule '" + schedule + "': use \"steps\" or \"time\"");
+        }
+        boolean finite = Double.isFinite(minutes) && Double.isFinite(lr) && Double.isFinite(balanceWeight);
+        if (!finite || minutes <= 0 || lr <= 0 || warmup < 0 || balanceWeight < 0 || batch < 1
+                || (steps != null && steps < 1)) {
+            throw new IllegalArgumentException("minutes (a real number) and lr must be above 0, warmup and "
+                                               + "balance_weight 0 or more, batch and steps at least 1");
+        }
+        if (speedtest < 0) {
+            throw new IllegalArgumentException("speedtest must be 0 (train for real) or more");
+        }
+    }
 
     public int plannedSteps() {
         if (steps != null) {

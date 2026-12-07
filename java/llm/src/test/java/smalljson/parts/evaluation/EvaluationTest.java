@@ -20,11 +20,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import smalljson.Repo;
+import smalljson.core.Core;
+import smalljson.parts.data.PromptFormat;
 import smalljson.parts.layers.Init;
 import smalljson.parts.model.LanguageModel;
 import smalljson.parts.model.ModelConfig;
 import smalljson.parts.tokenizer.ByteLevelBpeTokenizer;
+import smalljson.support.cli.Evaluate;
 import smalljson.support.practicedata.DatasetBuilder;
+import smalljson.support.storage.Checkpoint;
 import smalljson.support.storage.JsonlFile;
 import smalljson.text.Json;
 
@@ -32,7 +36,7 @@ import smalljson.text.Json;
 class EvaluationTest {
     private static final StrictScorer SCORER = new StrictScorer();
     private static final ByteLevelBpeTokenizer TOKENIZER =
-        ByteLevelBpeTokenizer.fromFile(Repo.path("tests/fixtures/smollm2_tokenizer.json"), null);
+        Checkpoint.readTokenizer(Repo.path("tests/fixtures/smollm2_tokenizer.json"), null);
 
     @TempDir
     Path tmp;
@@ -104,7 +108,7 @@ class EvaluationTest {
             }
             Map<String, Object> published = (Map<String, Object>) Json.parse(
                 Files.readString(folder.resolve("summary_strict.json")));
-            Map<String, Object> again = SCORER.rescore(copy);
+            Map<String, Object> again = Evaluate.rescore(copy);
             published.remove("rescored_from");
             again.remove("rescored_from");
             assertEquals(Json.dumps(published), Json.dumps(again), folder.getFileName().toString());
@@ -135,50 +139,49 @@ class EvaluationTest {
 
     @Test
     void theEvaluatorAnswersScoresAndSaves() {
-        Map<String, Object> result = new Evaluator(randomModel(2), TOKENIZER, 2, 6, List.of())
-            .testFile(tests(3, 5), tmp, 0);
+        Map<String, Object> result = Evaluate.testFile(randomModel(2), TOKENIZER, List.of(), 2, 6, tests(3, 5), tmp, 0);
         List<Map<String, Object>> saved = new JsonlFile(tmp.resolve("predictions_test_tiny.jsonl")).rows();
         assertEquals(5, result.get("rows"));
         assertEquals(5, saved.size());
         assertEquals(0.0, result.get("exact"));  // a random model gets nothing right
         assertTrue(saved.stream().allMatch(row -> row.get("output") instanceof String));
+        assertTrue(saved.stream().allMatch(row -> row.get("finished") instanceof Boolean));
     }
 
     @Test
     void aShortTrialRunKeepsItsOwnFile() {
-        new Evaluator(randomModel(1), TOKENIZER, 2, 2, List.of()).testFile(tests(4, 4), tmp, 2);
+        Evaluate.testFile(randomModel(1), TOKENIZER, List.of(), 2, 2, tests(4, 4), tmp, 2);
         assertTrue(Files.exists(tmp.resolve("predictions_test_tiny_first2.jsonl")));
         assertFalse(Files.exists(tmp.resolve("predictions_test_tiny.jsonl")));
     }
 
     @Test
-    void savedAnswersSayWhetherTheModelFinished() {
+    void answersSayWhetherTheWriterFinished() {
         int end = TOKENIZER.tokenId("<|im_end|>");
         // in each batch of 2, the first answer ends with the end token; the second runs out of room
-        Evaluator.AnswerWriter writer = (prompts, endId, padId, most) -> {
+        Core.AnswerWriter writer = (prompts, endId, padId, most) -> {
             List<List<Integer>> written = new ArrayList<>();
             for (int i = 0; i < prompts.size(); i++) {
                 written.add(i % 2 == 0 ? List.of(90, end) : List.of(90, 91));
             }
             return written;
         };
-        new Evaluator(null, writer, TOKENIZER, 2, 2, List.of()).testFile(tests(3, 4), tmp, 0);
-        List<Object> finished = new JsonlFile(tmp.resolve("predictions_test_tiny.jsonl")).rows().stream()
-            .map(row -> row.get("finished")).collect(Collectors.toList());
+        List<Boolean> finished = Core.answers(writer, TOKENIZER, List.of("a", "b", "c", "d"), 2, 2).stream()
+            .map(Core.WrittenAnswer::finished).collect(Collectors.toList());
         assertEquals(List.of(true, false, true, false), finished);
     }
 
     @Test
     void theEvaluatorRefusesABatchBelowOneAndANegativeLimitAndWritesInTestMode() {
         IllegalArgumentException wrong = assertThrows(IllegalArgumentException.class,
-            () -> new Evaluator(null, null, TOKENIZER, 0, 72, List.of()));
+            () -> Core.answers((prompts, endId, padId, most) -> List.of(), TOKENIZER, List.of("x"), 0, 72));
         assertTrue(wrong.getMessage().contains("batch"));
         wrong = assertThrows(IllegalArgumentException.class,
-            () -> new Evaluator(null, null, TOKENIZER, 2, 72, List.of()).testFile(tests(4, 4), tmp, -1));
+            () -> Evaluate.testFile(randomModel(1), TOKENIZER, List.of(), 2, 72, tests(4, 4), tmp, -1));
         assertTrue(wrong.getMessage().contains("limit"));
         LanguageModel model = randomModel(1);
         model.train(true);
-        new Evaluator(model, TOKENIZER, 2, 2, List.of()).answers(List.of("Pick up 3 boxes"));
+        Core.answers(model, TOKENIZER, List.of(new PromptFormat().prompt("Pick up 3 boxes")), 2, 2);
         assertFalse(model.isTraining());
     }
 }

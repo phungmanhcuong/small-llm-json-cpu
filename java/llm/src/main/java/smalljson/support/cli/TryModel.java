@@ -10,8 +10,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import smalljson.Main;
-import smalljson.parts.evaluation.Evaluator;
+import smalljson.core.Core;
+import smalljson.parts.data.PromptFormat;
+import smalljson.parts.model.LanguageModel;
+import smalljson.parts.tokenizer.ByteLevelBpeTokenizer;
 import smalljson.support.storage.Checkpoint;
 import smalljson.text.Json;
 import smalljson.text.PythonFormat;
@@ -34,15 +36,16 @@ public final class TryModel {
         if (args.length < 1) {
             throw new Arguments.UsageError("give a model folder");
         }
-        Main.noteSpeed();
+        Speed.note();
         Checkpoint checkpoint = new Checkpoint(Path.of(args[0]));
-        Evaluator evaluator = new Evaluator(checkpoint.load().model(), checkpoint.tokenizer(null), 1, 72, List.of());
+        LanguageModel model = checkpoint.load().model();
+        ByteLevelBpeTokenizer tokenizer = checkpoint.tokenizer(null);
         List<String> messages = new ArrayList<>(Arrays.asList(args).subList(1, args.length));
         if (messages.isEmpty()) {
             try (BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
                 for (String line = in.readLine(); line != null; line = in.readLine()) {
                     if (!PythonText.strip(line).isEmpty()) {
-                        answer(evaluator, PythonText.strip(line));
+                        answer(model, tokenizer, PythonText.strip(line));
                     }
                 }
             } catch (IOException e) {
@@ -51,13 +54,13 @@ public final class TryModel {
             return;
         }
         for (String message : messages) {
-            answer(evaluator, message);
+            answer(model, tokenizer, message);
         }
     }
 
-    private static void answer(Evaluator evaluator, String message) {
+    private static void answer(LanguageModel model, ByteLevelBpeTokenizer tokenizer, String message) {
         long started = System.nanoTime();
-        String text = evaluator.answers(List.of(message)).get(0);
+        String text = Core.answers(model, tokenizer, List.of(new PromptFormat().prompt(message)), 1, 72).get(0).text();
         String shown;
         try {
             shown = Json.indent(Json.parse(text), 2);
