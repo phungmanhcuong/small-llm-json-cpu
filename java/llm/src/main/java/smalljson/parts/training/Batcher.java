@@ -10,7 +10,7 @@ import smalljson.parts.data.Example;
 /**
  * Which examples go together in each batch (Python: Batcher in training.py). Endless batches, each pass over the data
  * in a new order; a last batch that is not full is skipped. The order comes from Python's random numbers, so with the
- * same seed the batches are the Python version's batches. The core page turns each batch into tokens (Core.encode),
+ * same seed the batches are the Python version's batches. The core page turns each batch into tokens (Training.encode),
  * and {@link Batch#pad} pads them into one table.
  */
 public final class Batcher implements Iterable<List<Example>> {

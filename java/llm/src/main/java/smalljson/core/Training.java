@@ -13,9 +13,7 @@ import smalljson.parts.evaluation.StrictScorer;
 import smalljson.parts.kinds.ModelKind;
 import smalljson.parts.layers.Functions;
 import smalljson.parts.layers.Parameter;
-import smalljson.parts.model.KVCache;
 import smalljson.parts.model.LanguageModel;
-import smalljson.parts.model.LeftPaddedBatch;
 import smalljson.parts.tokenizer.ByteLevelBpeTokenizer;
 import smalljson.parts.training.AdamW;
 import smalljson.parts.training.Batch;
@@ -51,10 +49,10 @@ import smalljson.text.PythonFloat;
  * The sizes here (30 layers, 576 numbers, 49,152 tokens) are SmolLM2-135M's; the code reads them from the model.
  * </pre>
  */
-public final class Core {
+public final class Training {
     private static final PromptFormat FORMAT = new PromptFormat();
 
-    private Core() {
+    private Training() {
     }
 
     /**
@@ -133,8 +131,12 @@ public final class Core {
      * every prompt or padding token.
      */
     public static Losses loss(LanguageModel model, ModelKind kind, Batch batch) {
-        ModelKind.Pass pass = kind.trainingPass(model, batch.ids(), batch.real());
-        Tensor hidden = pass.hidden();  // (rows, length, 576): the last layer's numbers for every token
+        Tensor hidden;  // (rows, length, 576): the last layer's numbers for every token
+        Tensor extra;
+        try (ModelKind.TrainingPass pass = kind.trainingPass(model, batch.real())) {  // MoE: told which tokens are real
+            hidden = Model.hiddenStates(model, batch.ids());
+            extra = pass.extraLoss();  // MoE's balance loss; 0 for the other kinds
+        }
         int rows = batch.ids().length;
         int length = batch.ids()[0].length;
         List<Integer> scored = new ArrayList<>();
@@ -148,7 +150,7 @@ public final class Core {
             }
         }
         Tensor picked = hidden.reshape(rows * length, hidden.dim(2)).rows(ints(scored));  // (scored places, 576)
-        return new Losses(Functions.crossEntropy(model.lmHead().forward(picked), ints(targets)), pass.extraLoss());
+        return new Losses(Functions.crossEntropy(Model.scores(model, picked), ints(targets)), extra);
     }
 
     /**
@@ -179,52 +181,9 @@ public final class Core {
     public static List<WrittenAnswer> answers(LanguageModel model, ByteLevelBpeTokenizer tokenizer,
                                               List<String> prompts, int batchSize, int maxNewTokens) {
         model.eval();  // test mode, the mirror of step(). No kind is needed: it changed the model when it was built
-        return answersFrom((ids, end, pad, most) -> write(model, ids, end, pad, most), tokenizer, prompts, batchSize,
+        return answersFrom((ids, end, pad, most) -> Model.write(model, ids, end, pad, most), tokenizer, prompts,
+                           batchSize,
                            maxNewTokens);
-    }
-
-    /**
-     * Greedy writing, one token at a time, for a batch of prompts. The model reads the prompts once and keeps what
-     * each layer worked out for them (attention's keys and values) in a cache; then, again and again, the
-     * highest-scoring token is written, and the model reads only that new token. Returns each prompt's new tokens,
-     * up to and including endId.
-     */
-    public static List<List<Integer>> write(LanguageModel model, List<int[]> prompts, int endId, int padId,
-                                            int maxNewTokens) {
-        model.eval();  // test mode, as in answers()
-        try (var off = Tensor.noGrad()) {  // writing needs no gradients
-            // Short prompts are padded on the left, so every row's newest token is in the last column (lastPlace).
-            LeftPaddedBatch batch = new LeftPaddedBatch(prompts, padId);
-            KVCache cache = new KVCache();
-            List<List<Integer>> written = new ArrayList<>();
-            for (int i = 0; i < prompts.size(); i++) {
-                written.add(new ArrayList<>());
-            }
-            boolean[] done = new boolean[prompts.size()];
-            // The output layer runs only on the last place: 49,152 scores for that one, none for the prompt.
-            Tensor last = lastPlace(model.hiddenStates(batch.ids, batch.positions, batch.firstMask(), cache));
-            for (int step = 0; step < maxNewTokens; step++) {  // rows that are done keep stepping (the batch stays
-                int[] next = model.lmHead().forward(last).argmax();  // one block); their extra tokens are never kept
-                boolean allDone = true;
-                for (int row = 0; row < done.length; row++) {
-                    if (!done[row]) {
-                        written.get(row).add(next[row]);
-                    }
-                    done[row] |= next[row] == endId;
-                    allDone &= done[row];
-                }
-                if (allDone || step == maxNewTokens - 1) {
-                    break;
-                }
-                boolean[][] mask = batch.nextStep();
-                int[][] nextIds = new int[next.length][];
-                for (int row = 0; row < next.length; row++) {
-                    nextIds[row] = new int[] {next[row]};
-                }
-                last = lastPlace(model.hiddenStates(nextIds, batch.positions, mask, cache));
-            }
-            return written;
-        }
     }
 
     /** The scores of written answers: exact (all 7 fields right), valid JSON, and each field on its own. */
@@ -241,9 +200,9 @@ public final class Core {
         return new StrictScorer().score(right, texts);
     }
 
-    // ----- the answer loop itself, for any writer: write() above, or a stand-in in the tests
+    // ----- the answer loop itself, for any writer: Model.write, or a stand-in in the tests
 
-    /** What writes the answers: write() with a model, or a stand-in in the tests. */
+    /** What writes the answers: Model.write with a model, or a stand-in in the tests. */
     public interface AnswerWriter {
         List<List<Integer>> generate(List<int[]> prompts, int endId, int padId, int maxNewTokens);
     }
@@ -275,17 +234,6 @@ public final class Core {
             }
         }
         return answers;
-    }
-
-    /** The last place of every row: x[:, -1] in NumPy, for x of shape (batch, length, width). */
-    private static Tensor lastPlace(Tensor x) {
-        int batchSize = x.dim(0);
-        int length = x.dim(1);
-        int[] rows = new int[batchSize];
-        for (int b = 0; b < batchSize; b++) {
-            rows[b] = b * length + length - 1;
-        }
-        return x.reshape(batchSize * length, x.dim(2)).rows(rows);
     }
 
     private static int[] ints(List<Integer> values) {

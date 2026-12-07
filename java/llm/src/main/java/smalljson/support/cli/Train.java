@@ -10,7 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import smalljson.core.Core;
+import smalljson.core.Training;
 import smalljson.math.Threads;
 import smalljson.parts.data.Example;
 import smalljson.parts.kinds.ModelKind;
@@ -163,7 +163,7 @@ public final class Train {
             examples.addAll(new JsonlFile(Path.of((String) extra)).examples());
         }
         int speedtest = (Integer) o.get("speedtest");
-        Map<String, Object> run = Core.fineTune(model, kind, tokenizer, examples, settings, speedtest);
+        Map<String, Object> run = Training.fineTune(model, kind, tokenizer, examples, settings, speedtest);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> log = (List<Map<String, Object>>) run.get("log");
         if (speedtest > 0) {

@@ -5,15 +5,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import smalljson.math.Tensor;
 import smalljson.parts.kinds.ModelKind;
 import smalljson.parts.layers.Module;
 import smalljson.parts.layers.ModuleList;
 import smalljson.parts.layers.Parameter;
 import smalljson.parts.model.Backbone;
-import smalljson.parts.model.Block;
-import smalljson.parts.model.KVCache;
 import smalljson.parts.model.LanguageModel;
+import smalljson.parts.model.LayerStep;
 
 /**
  * The looped kind: keep all 30 layers, then run the top 15 a second time with the same weights (Python:
@@ -38,14 +36,6 @@ public final class Looped extends ModelKind {
             this.cacheEntry = cacheEntry;
             gate = weight("gate", new Parameter(new float[1]));
         }
-
-        public Tensor forward(Block layer, Tensor x, float[] cos, float[] sin, boolean[][] mask, KVCache cache) {
-            KVCache.Entry entry = cache == null ? null : cache.entry(cacheEntry);
-            Tensor change = layer.forward(x, cos, sin, mask, entry).sub(x);  // what this pass would add
-            // With the gate at 0 the numbers stay exactly as they were. The gate can still learn: the output's
-            // gradient with respect to the gate is `change`, which is not 0.
-            return x.add(gate.mul(change));
-        }
     }
 
     /**
@@ -65,13 +55,14 @@ public final class Looped extends ModelKind {
             return extraPasses;
         }
 
+        /** Every layer once, as in the dense model, then the gated passes (LayerStep.gated has the gate's math). */
         @Override
-        protected Tensor runLayers(Tensor x, float[] cos, float[] sin, boolean[][] mask, KVCache cache) {
-            Tensor y = super.runLayers(x, cos, sin, mask, cache);  // every layer once, as in the dense model
+        public List<LayerStep> steps() {
+            List<LayerStep> steps = super.steps();
             for (GatedPass extra : extraPasses) {
-                y = extra.forward(layers().get(extra.layerIndex), y, cos, sin, mask, cache);
+                steps.add(new LayerStep(extra.layerIndex, extra.cacheEntry, extra.gate));
             }
-            return y;
+            return steps;
         }
     }
 

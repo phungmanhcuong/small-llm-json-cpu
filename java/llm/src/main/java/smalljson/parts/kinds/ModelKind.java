@@ -11,8 +11,9 @@ import smalljson.parts.model.LanguageModel;
  * What every kind of model (dense, looped, mixture of experts) has in common (Python:
  * architectures/common/kind.py). A kind turns the dense model into itself; each kind overrides only what it needs.
  *
- * <p>In each training step the core makes one call, {@link #trainingPass}: the kind runs the model on the batch and
- * returns the last layer's numbers and its own extra loss (0 for all kinds but MoE). A kind is saved as arch.json,
+ * <p>In each training step, training wraps the model's run in {@link #trainingPass}: the MoE kind uses it to learn
+ * which tokens are real and to hand over its extra loss; the other kinds have nothing to do. A kind is saved as
+ * arch.json,
  * for example {"arch": "loop", "loops": 2, "start": 15}; {@link ModelKinds} makes a kind from it.
  */
 public abstract class ModelKind {
@@ -34,17 +35,35 @@ public abstract class ModelKind {
         apply(model);
     }
 
-    /** The last layer's numbers and the kind's extra loss for one training pass. */
-    public record Pass(Tensor hidden, Tensor extraLoss) {
+    /**
+     * One training run of the model, as a kind sees it. This one has nothing to prepare and no extra loss; the MoE kind
+     * has its own. Training uses it like this:
+     *
+     * <pre>
+     * try (ModelKind.TrainingPass pass = kind.trainingPass(model, batch.real())) {
+     *     hidden = Model.hiddenStates(model, batch.ids());
+     *     extra = pass.extraLoss();
+     * }
+     * </pre>
+     */
+    public static class TrainingPass implements AutoCloseable {
+        /** The kind's own loss for this run, which training adds to the answer loss: 0 for all kinds but MoE. */
+        public Tensor extraLoss() {
+            return Tensor.scalar(0f);
+        }
+
+        @Override
+        public void close() {
+        }
     }
 
     /**
-     * The last layer's numbers for a training batch, and the kind's extra loss, which training adds to the answer
-     * loss. {@code real} is true where a token is real, not padding. Only the MoE kind needs it. Training batches are
-     * padded on the right, so the padding comes after the text and no real token ever looks at it.
+     * What the kind does around one run of the model in training. {@code real} is true where a token is real, not
+     * padding. Only the MoE kind needs it. Training batches are padded on the right, so the padding comes after the
+     * text and no real token ever looks at it.
      */
-    public Pass trainingPass(LanguageModel model, int[][] ids, boolean[][] real) {
-        return new Pass(model.hiddenStates(ids), Tensor.scalar(0f));
+    public TrainingPass trainingPass(LanguageModel model, boolean[][] real) {
+        return new TrainingPass();
     }
 
     public Map<String, Object> toMap() {

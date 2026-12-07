@@ -15,7 +15,7 @@ import smalljson.parts.layers.Parameter;
  * <pre>
  *   forward(ids)        scores ("logits") for the next token at every position of whole texts
  *   hiddenStates(ids)   the last layer's numbers for every token; training uses it and scores only the answer
- *   Core.write(...)     writes answers token by token with a key/value cache; it calls hiddenStates too
+ *   Model.write(...)     writes answers token by token with a key/value cache; it calls hiddenStates too
  * </pre>
  *
  * The output layer (lm_head) gives a score to each of the 49,152 tokens. With tied weights it reuses the embedding
@@ -51,31 +51,6 @@ public final class LanguageModel extends Module {
 
     public Linear lmHead() {
         return lmHead;
-    }
-
-    /**
-     * The last layer's numbers for every token: (batch, length, 576). Without positions, every row counts as
-     * unpadded and starts after the tokens already in the cache; left-padded rows (writing) must give theirs.
-     */
-    public Tensor hiddenStates(int[][] ids, int[][] positions, boolean[][] mask, KVCache cache) {
-        if (positions == null) {  // after the tokens already in the cache, if any
-            int start = cache != null ? cache.length() : 0;
-            positions = new int[ids.length][ids[0].length];
-            for (int b = 0; b < ids.length; b++) {
-                for (int t = 0; t < ids[0].length; t++) {
-                    positions[b][t] = start + t;
-                }
-            }
-        }
-        return model.forward(ids, positions, mask, cache);
-    }
-
-    public Tensor hiddenStates(int[][] ids) {
-        return hiddenStates(ids, null, null, null);
-    }
-
-    public Tensor forward(int[][] ids) {
-        return lmHead.forward(hiddenStates(ids));
     }
 
     /**

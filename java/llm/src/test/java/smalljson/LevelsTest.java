@@ -85,11 +85,11 @@ class LevelsTest {
         assertEquals(1, broken("smalljson/parts/data/X.java", "import smalljson.support.storage.JsonlFile;").size());
         assertEquals(1, broken("smalljson/parts/data/X.java",
                                "class X { Object f = smalljson.support.storage.Checkpoint.class; }").size());
-        assertEquals(1, broken("smalljson/parts/training/X.java", "import smalljson.core.Core;").size());
+        assertEquals(1, broken("smalljson/parts/training/X.java", "import smalljson.core.Training;").size());
         assertEquals(1, broken("smalljson/core/X.java", "import java.nio.file.Files;").size());
         assertEquals(1, broken("smalljson/parts/model/X.java", "import smalljson.parts.kinds.ModelKind;").size());
         assertEquals(0, broken("smalljson/parts/data/X.java", "// smalljson.support.storage reads the file").size());
-        assertEquals(0, broken("smalljson/support/cli/X.java", "import smalljson.core.Core;").size());
+        assertEquals(0, broken("smalljson/support/cli/X.java", "import smalljson.core.Training;").size());
         assertEquals(1, broken("smalljson/core/X.java", "import java.io.RandomAccessFile;").size());
         assertEquals(1, broken("smalljson/core/X.java", "import java.io.PrintWriter;").size());
         assertEquals(1, broken("smalljson/core/X.java", "import java.util.zip.ZipFile;").size());

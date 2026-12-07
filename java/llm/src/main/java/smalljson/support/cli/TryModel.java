@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import smalljson.core.Core;
+import smalljson.core.Training;
 import smalljson.parts.data.PromptFormat;
 import smalljson.parts.model.LanguageModel;
 import smalljson.parts.tokenizer.ByteLevelBpeTokenizer;
@@ -60,7 +60,7 @@ public final class TryModel {
 
     private static void answer(LanguageModel model, ByteLevelBpeTokenizer tokenizer, String message) {
         long started = System.nanoTime();
-        String text = Core.answers(model, tokenizer, List.of(new PromptFormat().prompt(message)), 1,
+        String text = Training.answers(model, tokenizer, List.of(new PromptFormat().prompt(message)), 1,
                                    PromptFormat.MAX_ANSWER_TOKENS).get(0).text();
         String shown;
         try {

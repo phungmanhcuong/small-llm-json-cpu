@@ -58,7 +58,7 @@ public final class AdamW {
         this.lr = lr;
     }
 
-    /** The weights it moves. Training clips their gradients together before each step (Core.step). */
+    /** The weights it moves. Training clips their gradients together before each step (Training.step). */
     public List<Parameter> weights() {
         return Collections.unmodifiableList(weights);
     }

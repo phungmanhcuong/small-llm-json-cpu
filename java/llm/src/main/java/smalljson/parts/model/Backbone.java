@@ -3,14 +3,13 @@ package smalljson.parts.model;
 import java.util.ArrayList;
 import java.util.List;
 
-import smalljson.math.Tensor;
 import smalljson.parts.layers.Embedding;
 import smalljson.parts.layers.Module;
 import smalljson.parts.layers.ModuleList;
 
 /**
  * Token embeddings, the layers in order, and a final norm. Hugging Face calls this part "model" (Python:
- * architectures/common/backbone.py).
+ * parts/model/backbone.py). It holds the weights; the model page (core.Model) runs them.
  *
  * <p>It is made from its four parts. {@link #build} makes new ones with random weights; the looped kind makes a
  * backbone from the parts of a trained one instead.
@@ -55,28 +54,15 @@ public class Backbone extends Module {
         return rotary;
     }
 
-    /** ids and positions: (batch, length) whole numbers. Returns the last layer's numbers, normed. */
-    public Tensor forward(int[][] ids, int[][] positions, boolean[][] mask, KVCache cache) {
-        int batch = ids.length;
-        int length = ids[0].length;
-        int[] flat = new int[batch * length];
-        for (int b = 0; b < batch; b++) {
-            System.arraycopy(ids[b], 0, flat, b * length, length);
-        }
-        Tensor x = embedTokens.forward(flat, new int[] {batch, length});
-        float[][] angles = rotary.forward(positions);
-        x = runLayers(x, angles[0], angles[1], mask, cache);
-        return norm.forward(x);
-    }
-
     /**
      * Every layer once, in order; layer i keeps its keys and values in cache entry i. (The looped kind adds its extra
-     * passes after these.)
+     * steps after these.)
      */
-    protected Tensor runLayers(Tensor x, float[] cos, float[] sin, boolean[][] mask, KVCache cache) {
+    public List<LayerStep> steps() {
+        List<LayerStep> steps = new ArrayList<>();
         for (int number = 0; number < layers.size(); number++) {
-            x = layers.get(number).forward(x, cos, sin, mask, cache == null ? null : cache.entry(number));
+            steps.add(new LayerStep(number, number));
         }
-        return x;
+        return steps;
     }
 }

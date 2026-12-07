@@ -1,9 +1,11 @@
 package smalljson.parts.model;
 
-import smalljson.math.Tensor;
 import smalljson.parts.layers.Module;
 
-/** One layer. Each part adds its result to the running numbers (a "residual" connection). */
+/**
+ * The weights of one layer: attention and a feed-forward part, each with its norm. The model page (core.Model.block)
+ * runs them: each part adds its result to the running numbers. The MoE kind puts its experts in place of mlp.
+ */
 public final class Block extends Module {
     private final RMSNorm inputLayernorm;
     private final Attention selfAttn;
@@ -18,6 +20,18 @@ public final class Block extends Module {
         mlp = part("mlp", new FeedForward(config.hiddenSize, config.intermediateSize));
     }
 
+    public RMSNorm inputLayernorm() {
+        return inputLayernorm;
+    }
+
+    public Attention selfAttn() {
+        return selfAttn;
+    }
+
+    public RMSNorm postAttentionLayernorm() {
+        return postAttentionLayernorm;
+    }
+
     public TokenPart mlp() {
         return mlp;
     }
@@ -25,10 +39,5 @@ public final class Block extends Module {
     /** Replaces the feed-forward part (the MoE kind puts its experts here); the name "mlp" keeps its place. */
     public void setMlp(TokenPart replacement) {
         mlp = part("mlp", replacement);
-    }
-
-    public Tensor forward(Tensor x, float[] cos, float[] sin, boolean[][] mask, KVCache.Entry cache) {
-        Tensor y = x.add(selfAttn.forward(inputLayernorm.forward(x), cos, sin, mask, cache));
-        return y.add(mlp.forward(postAttentionLayernorm.forward(y)));
     }
 }

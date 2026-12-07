@@ -10,6 +10,7 @@ import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
+import smalljson.core.Model;
 import smalljson.math.Tensor;
 import smalljson.parts.kinds.moe.MixtureOfExperts.ExpertFeedForward;
 import smalljson.parts.layers.Init;
@@ -74,12 +75,12 @@ class MoeTest {
         LanguageModel model = smalljson.parts.training.TrainingTest.smallModel(new MixtureOfExperts());
         int[][] ids = smalljson.parts.training.TrainingTest.aBatch(3).ids();
         model.train(true);
-        model.forward(ids);
+        Model.scores(model, Model.hiddenStates(model, ids));
         for (ExpertFeedForward part : MixtureOfExperts.expertParts(model)) {
             assertNotNull(part.balanceLoss);
         }
         model.eval();
-        model.forward(ids);
+        Model.scores(model, Model.hiddenStates(model, ids));
         for (ExpertFeedForward part : MixtureOfExperts.expertParts(model)) {
             assertNull(part.balanceLoss);
         }

@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import smalljson.Repo;
-import smalljson.core.Core;
+import smalljson.core.Model;
 import smalljson.math.Tensor;
 import smalljson.math.numbers.BFloat16;
 import smalljson.parts.kinds.ModelKind;
@@ -70,7 +70,7 @@ class ModelTest {
 
     static float[] scores(LanguageModel model, int[][] ids) {
         try (var off = Tensor.noGrad()) {
-            return model.forward(ids).data;
+            return Model.scores(model, Model.hiddenStates(model, ids)).data;
         }
     }
 
@@ -136,7 +136,7 @@ class ModelTest {
     @Test
     void sameGreedyAnswerAsHuggingFace() {
         int[] prompt = intTable(expected().get("greedy_prompt"))[0];
-        List<Integer> written = Core.write(tiny(), List.of(prompt), -1, 0, 10).get(0);  // -1: never stop early
+        List<Integer> written = Model.write(tiny(), List.of(prompt), -1, 0, 10).get(0);  // -1: never stop early
         List<Integer> all = new ArrayList<>();
         for (int id : prompt) {
             all.add(id);
@@ -162,7 +162,7 @@ class ModelTest {
     void writingSwitchesTheModelToTestMode() {  // in training mode, MoE layers would keep making balance losses
         LanguageModel model = tiny();
         model.train(true);
-        Core.write(model, List.of(new int[] {5, 17}), -1, 0, 2);
+        Model.write(model, List.of(new int[] {5, 17}), -1, 0, 2);
         assertFalse(model.isTraining());
     }
 
@@ -182,9 +182,9 @@ class ModelTest {
             LanguageModel model = asIfTrained(tiny(kind));
             List<List<Integer>> alone = new ArrayList<>();
             for (int[] prompt : prompts) {
-                alone.add(Core.write(model, List.of(prompt), -1, 0, 8).get(0));
+                alone.add(Model.write(model, List.of(prompt), -1, 0, 8).get(0));
             }
-            assertEquals(alone, Core.write(model, prompts, -1, 0, 8), kind.get("arch").toString());
+            assertEquals(alone, Model.write(model, prompts, -1, 0, 8), kind.get("arch").toString());
         }
     }
 
@@ -195,11 +195,13 @@ class ModelTest {
         for (Map<String, Object> kind : KINDS) {
             LanguageModel model = asIfTrained(tiny(kind));
             try (var off = Tensor.noGrad()) {
-                float[] full = model.forward(first).data;
+                float[] full = Model.scores(model, Model.hiddenStates(model, first)).data;
                 float[] fullLast = java.util.Arrays.copyOfRange(full, (length - 1) * 96, length * 96);
                 KVCache cache = new KVCache();
-                model.hiddenStates(new int[][] {java.util.Arrays.copyOf(PROMPT[0], length - 1)}, null, null, cache);
-                Tensor last = model.hiddenStates(new int[][] {{PROMPT[0][length - 1]}}, new int[][] {{length - 1}}, null,
+                int[][] start = {java.util.Arrays.copyOf(PROMPT[0], length - 1)};
+                Model.hiddenStates(model, start, null, null, cache);
+                int[][] lastId = {{PROMPT[0][length - 1]}};
+                Tensor last = Model.hiddenStates(model, lastId, new int[][] {{length - 1}}, null,
                                                  cache);
                 float[] step = model.lmHead().forward(last).data;
                 assertTrue(biggestDifference(fullLast, step) < 1e-5, kind.get("arch").toString());
@@ -213,8 +215,15 @@ class ModelTest {
         LanguageModel moe = tiny(KINDS.get(2));
         assertTrue(biggestDifference(scores(moe, PROMPT), before) < 1e-5);
         moe.train(true);
-        ModelKind.Pass pass = new MixtureOfExperts().trainingPass(moe, PROMPT, allReal(PROMPT));
-        assertTrue(pass.extraLoss().item() > 0);
+        assertTrue(extraLoss(moe, PROMPT, allReal(PROMPT)) > 0);
+    }
+
+    /** One training run of an MoE model: the model runs inside the kind's training pass; returns the extra loss. */
+    private static float extraLoss(LanguageModel model, int[][] ids, boolean[][] real) {
+        try (ModelKind.TrainingPass pass = new MixtureOfExperts().trainingPass(model, real)) {
+            Model.hiddenStates(model, ids);
+            return pass.extraLoss().item();
+        }
     }
 
     private static boolean[][] allReal(int[][] ids) {
@@ -233,12 +242,12 @@ class ModelTest {
             java.util.Arrays.fill(row, 8, 12, false);  // the last 4 positions of each row are padding
         }
         try (var off = Tensor.noGrad()) {
-            new MixtureOfExperts().trainingPass(moe, PROMPT, real);
+            extraLoss(moe, PROMPT, real);
         }
         ExpertFeedForward part = MixtureOfExperts.expertParts(moe).get(0);
         assertEquals(2 * 16, java.util.Arrays.stream(part.rowsPerExpert).sum());  // each real token to 2 experts
         assertThrows(IllegalArgumentException.class,  // 10 tokens; the prompt has 24
-            () -> new MixtureOfExperts().trainingPass(moe, PROMPT, new boolean[2][5]));
+            () -> extraLoss(moe, PROMPT, new boolean[2][5]));
     }
 
     @Test
@@ -355,11 +364,12 @@ class ModelTest {
         LanguageModel model = tiny();
         try (var off = Tensor.noGrad()) {
             int[][] seven = {java.util.Arrays.copyOf(PROMPT[0], 7)};
-            float[] full = model.hiddenStates(seven).data;
+            float[] full = Model.hiddenStates(model, seven).data;
             KVCache cache = new KVCache();
-            model.hiddenStates(new int[][] {java.util.Arrays.copyOf(PROMPT[0], 4)}, null, null, cache);
+            Model.hiddenStates(model, new int[][] {java.util.Arrays.copyOf(PROMPT[0], 4)}, null, null, cache);
             int[][] three = {java.util.Arrays.copyOfRange(PROMPT[0], 4, 7)};
-            float[] chunk = model.hiddenStates(three, null, null, cache).data;  // positions 4, 5, 6 from the cache
+            // positions 4, 5, 6 from the cache
+            float[] chunk = Model.hiddenStates(model, three, null, null, cache).data;
             assertTrue(biggestDifference(java.util.Arrays.copyOfRange(full, 4 * 32, 7 * 32), chunk) < 1e-5);
         }
     }
@@ -399,7 +409,7 @@ class ModelTest {
     @Test
     void anEmptyPromptIsRefused() {
         assertThrows(IllegalArgumentException.class,
-                     () -> Core.write(tiny(), List.of(new int[] {5, 17}, new int[0]), -1, 0, 2));
+                     () -> Model.write(tiny(), List.of(new int[] {5, 17}, new int[0]), -1, 0, 2));
     }
 
     @Test

@@ -217,43 +217,55 @@ public final class MixtureOfExperts extends ModelKind {
         return parts;
     }
 
-    /**
-     * Before the pass, each expert part gets the real-token mask, so no padding goes to an expert. After the pass, the
-     * extra loss is the mean load-balancing loss of the parts. The mask and the losses are cleared even after an
-     * error, so an old mask can never reach a later pass.
-     */
     @Override
-    public Pass trainingPass(LanguageModel model, int[][] ids, boolean[][] real) {
-        List<ExpertFeedForward> parts = expertParts(model);
-        boolean[] flat = new boolean[real.length * (real.length == 0 ? 0 : real[0].length)];
-        for (int b = 0; b < real.length; b++) {
-            System.arraycopy(real[b], 0, flat, b * real[b].length, real[b].length);
+    public TrainingPass trainingPass(LanguageModel model, boolean[][] real) {
+        return new ExpertTrainingPass(expertParts(model), real);
+    }
+
+    /**
+     * One training run of an MoE model. At the start, each expert part gets the real-token mask, so no padding goes to
+     * an expert. The mask goes to the parts directly, not through the model's run: that way the run is the same for all
+     * three kinds. After the run, extraLoss() is the mean load-balancing loss of the parts. At the end (also after an
+     * error) the mask and the losses are cleared, so an old mask can never reach a later run.
+     */
+    public static final class ExpertTrainingPass extends TrainingPass {
+        private final List<ExpertFeedForward> parts;
+
+        ExpertTrainingPass(List<ExpertFeedForward> parts, boolean[][] real) {
+            this.parts = parts;
+            boolean[] flat = new boolean[real.length * (real.length == 0 ? 0 : real[0].length)];
+            for (int b = 0; b < real.length; b++) {
+                System.arraycopy(real[b], 0, flat, b * real[b].length, real[b].length);
+            }
+            for (ExpertFeedForward part : parts) {
+                part.real = flat;
+            }
         }
-        for (ExpertFeedForward part : parts) {
-            part.real = flat;
-        }
-        Tensor hidden;
-        List<Tensor> losses = new ArrayList<>();
-        try {
-            hidden = model.hiddenStates(ids);
+
+        @Override
+        public Tensor extraLoss() {
+            List<Tensor> losses = new ArrayList<>();
             for (ExpertFeedForward part : parts) {
                 if (part.balanceLoss != null) {
                     losses.add(part.balanceLoss);
                 }
             }
-        } finally {
+            if (losses.isEmpty()) {
+                return super.extraLoss();
+            }
+            Tensor total = losses.get(0);
+            for (Tensor loss : losses.subList(1, losses.size())) {
+                total = total.add(loss);
+            }
+            return total.div((float) losses.size());
+        }
+
+        @Override
+        public void close() {
             for (ExpertFeedForward part : parts) {
                 part.real = null;
                 part.balanceLoss = null;
             }
         }
-        if (losses.isEmpty()) {
-            return new Pass(hidden, Tensor.scalar(0f));
-        }
-        Tensor total = losses.get(0);
-        for (Tensor loss : losses.subList(1, losses.size())) {
-            total = total.add(loss);
-        }
-        return new Pass(hidden, total.div((float) losses.size()));
     }
 }

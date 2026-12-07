@@ -16,7 +16,7 @@ import java.util.stream.Stream;
 
 import smalljson.math.Threads;
 import smalljson.parts.data.Example;
-import smalljson.core.Core;
+import smalljson.core.Training;
 import smalljson.math.numbers.Rounding;
 import smalljson.parts.data.PromptFormat;
 import smalljson.parts.model.LanguageModel;
@@ -155,7 +155,7 @@ public final class Evaluate {
         for (Example example : examples) {
             prompts.add(format.prompt(example.message(), shots));
         }
-        List<Core.WrittenAnswer> written = Core.answers(model, tokenizer, prompts, batch, maxNewTokens);
+        List<Training.WrittenAnswer> written = Training.answers(model, tokenizer, prompts, batch, maxNewTokens);
         List<Map<String, Object>> rows = new ArrayList<>();
         for (int i = 0; i < examples.size(); i++) {
             Map<String, Object> row = new LinkedHashMap<>();
@@ -165,14 +165,14 @@ public final class Evaluate {
             row.put("finished", written.get(i).finished());
             rows.add(row);
         }
-        Map<String, Object> result = Core.score(examples, written);
+        Map<String, Object> result = Training.score(examples, written);
         result.put("seconds", Rounding.round((System.nanoTime() - started) / 1e9, 1));
         new JsonlFile(outFolder.resolve("predictions_" + outputName(path.toString(), limit) + ".jsonl")).writeRows(rows);
         return result;
     }
 
     /**
-     * Scores the saved answers of a folder again (no model needed; StrictScorer, as Core.score uses it) and writes
+     * Scores the saved answers of a folder again (no model needed; StrictScorer, as Training.score uses it) and writes
      * summary_strict.json. Each file gets its own entry, so a short trial run's file is never mixed into the whole
      * test's score.
      */

@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import smalljson.Repo;
-import smalljson.core.Core;
+import smalljson.core.Training;
 import smalljson.parts.data.PromptFormat;
 import smalljson.parts.layers.Init;
 import smalljson.parts.model.LanguageModel;
@@ -159,29 +159,29 @@ class EvaluationTest {
     void answersSayWhetherTheWriterFinished() {
         int end = TOKENIZER.tokenId("<|im_end|>");
         // in each batch of 2, the first answer ends with the end token; the second runs out of room
-        Core.AnswerWriter writer = (prompts, endId, padId, most) -> {
+        Training.AnswerWriter writer = (prompts, endId, padId, most) -> {
             List<List<Integer>> written = new ArrayList<>();
             for (int i = 0; i < prompts.size(); i++) {
                 written.add(i % 2 == 0 ? List.of(90, end) : List.of(90, 91));
             }
             return written;
         };
-        List<Boolean> finished = Core.answersFrom(writer, TOKENIZER, List.of("a", "b", "c", "d"), 2, 2).stream()
-            .map(Core.WrittenAnswer::finished).collect(Collectors.toList());
+        List<Boolean> finished = Training.answersFrom(writer, TOKENIZER, List.of("a", "b", "c", "d"), 2, 2).stream()
+            .map(Training.WrittenAnswer::finished).collect(Collectors.toList());
         assertEquals(List.of(true, false, true, false), finished);
     }
 
     @Test
     void theEvaluatorRefusesABatchBelowOneAndANegativeLimitAndWritesInTestMode() {
         IllegalArgumentException wrong = assertThrows(IllegalArgumentException.class,
-            () -> Core.answersFrom((prompts, endId, padId, most) -> List.of(), TOKENIZER, List.of("x"), 0, 72));
+            () -> Training.answersFrom((prompts, endId, padId, most) -> List.of(), TOKENIZER, List.of("x"), 0, 72));
         assertTrue(wrong.getMessage().contains("batch"));
         wrong = assertThrows(IllegalArgumentException.class,
             () -> Evaluate.testFile(randomModel(1), TOKENIZER, List.of(), 2, 72, tests(4, 4), tmp, -1));
         assertTrue(wrong.getMessage().contains("limit"));
         LanguageModel model = randomModel(1);
         model.train(true);
-        Core.answers(model, TOKENIZER, List.of(new PromptFormat().prompt("Pick up 3 boxes")), 2, 2);
+        Training.answers(model, TOKENIZER, List.of(new PromptFormat().prompt("Pick up 3 boxes")), 2, 2);
         assertFalse(model.isTraining());
     }
 }
