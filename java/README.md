@@ -13,6 +13,9 @@ results tables.
 [`Core.java`](llm/src/main/java/smalljson/core/Core.java) shows how the model learns, in one file. Read it first:
 every other class is a detail of one of its steps.
 
+The model starts from weights that were already trained on a lot of text, so it already writes fluent text.
+Training here only has to teach it one answer format, and that takes minutes, even on a laptop.
+
 **One example.** Training shows the model a message and the JSON answer it should write, as one text. Only the
 last line, the answer, counts in the loss:
 
@@ -25,8 +28,9 @@ Turn this request into JSON: Hi! Please grab eleven parcels from Castle Street. 
 
 The text is cut into tokens: pieces of words, of which the model knows 49,152. Each token becomes a number.
 
-**How the loss reads a row.** At each place, the model guesses the next token. Take a row of 5 tokens: 2 from the
-prompt, then 2 from the answer, then the end token:
+**How the loss reads a row.** At each place, the model guesses the next token (in `loss`: the guess at place t
+is checked against token t + 1). Take a row of 5 tokens: 2 from the prompt, then 2 from the answer, then the end
+token:
 
 | Place | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
@@ -60,25 +64,30 @@ flowchart TD
   more in the looped kind, and 254 million in the MoE kind.
 - *Inside the model*, each token becomes a list of 576 numbers. Then 30 layers change those numbers, one layer
   after the other. In each layer, attention mixes in what the earlier tokens hold, and the feed-forward part works
-  on each token alone. At the end, the output layer turns each token's 576 numbers into 49,152 scores, one for each
-  token that could come next.
+  on each token alone. At the end, the output layer turns a token's 576 numbers into 49,152 scores, one for each
+  token that could come next. The page computes these scores only where it needs them: at the answer's places in
+  training, and at the last place when writing.
 - The *loss* says how wrong the guesses were. The 49,152 scores become chances that add up to 1 (softmax). For one
-  token, the loss is minus the log of the chance given to the right token: about 0.01 when that chance is 0.99, and
-  4.6 when it is 0.01. A step's loss is the average over all the answer tokens in the batch. This loss is called
-  cross-entropy.
-- A *gradient* says, for one weight, which way the loss goes up. Each step moves the weight a little the other way.
-  `backward()` finds the gradients of all the weights ([lesson 5](../docs/learn/05-training.md) shows how).
+  token, the loss is minus the natural log (ln) of the chance given to the right token: about 0.01 when that chance
+  is 0.99, and 4.6 when it is 0.01. A step's loss is the average over all the answer tokens in the batch (MoE adds a
+  second, small loss; see below). This loss is called cross-entropy.
+- A *gradient* says, for one weight, which way the loss goes up, and how steeply. Each step moves the weight a
+  little the other way. `backward()` finds the gradients of all the weights ([lesson 5](../docs/learn/05-training.md)
+  shows how).
 - *Clipping*: take all the gradients as one long list of numbers and measure its size (the square root of the sum
   of the squares). If the size is above 1, every gradient is shrunk by the same factor, so one odd batch cannot
   throw training off.
 - *AdamW* then moves every weight. Each weight gets a step size of its own, based on its recent gradients.
 - The *learning rate* sets how big the steps are. It rises over the first steps, so the steps stay small while
   AdamW has seen only a few gradients; then it falls, so the last steps make only small changes. With a time limit,
-  the loop stops before a step that would end past it, judging by how long the last step took.
+  the fall follows the clock instead of the step count, and the loop stops before a step that would end past the
+  limit, judging by how long the last step took.
 - *Padding*: all rows of a batch must be the same length, so short rows are filled up. A token looks only at itself
   and the tokens before it. In training, the padding goes at the end of a row, where no real token looks at it. In
-  testing, it goes at the start, so the last token of every prompt lines up in the last column; the next token of
-  every row is read from that one column, and a mask hides the padding.
+  testing, it goes at the start, so the last token of every prompt lines up in the last column, where the next
+  token is read. There the padding sits before real tokens, which do look back, so a mask hides it.
+- *Writing* (testing): at each step the model takes the token with the highest score (no randomness), so the same
+  prompt always gives the same answer. It stops at the end token, or after 72 tokens.
 - A *cache* keeps what the model worked out for the tokens it has already read, so each new token costs one short
   pass instead of reading everything again.
 - *MoE* (mixture of experts) is one of the three kinds. In every second layer, the feed-forward part becomes 4
@@ -96,7 +105,7 @@ The code reads from the top down: the page, then the parts it connects, then the
 | Level | Where | What | May use |
 |---|---|---|---|
 | 1. core | `smalljson.core` | the one page | parts, foundations |
-| 2. parts | `smalljson.parts.*` | the pieces the page connects; they compute, and never read or write files | other parts, foundations |
+| 2. parts | `smalljson.parts.*` | the pieces the page connects; they compute, and never read or write files | other parts (one way: see below), foundations |
 | 3. support | `smalljson.support.*` | the jobs, the files, making the practice data, the results tables | everything |
 | foundations | the Maven modules [`math`](math/) and [`text`](text/) | numbers, tensors and gradients; JSON and strings, as Python writes them | nothing |
 
@@ -104,7 +113,7 @@ Two checks keep the levels honest. The build: a module sees only the modules it 
 the language model. And `LevelsTest`: the core and the parts never use support or files; the parts never use the
 core; and inside the parts the way runs one way: layers, then the model, then the kinds.
 
-**The parts**, in the order of the page:
+**The parts**, from the example to the score:
 
 | Package | What it holds |
 |---|---|

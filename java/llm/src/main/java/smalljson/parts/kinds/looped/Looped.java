@@ -24,8 +24,9 @@ public final class Looped extends ModelKind {
     /**
      * One more pass through an existing layer (the same weights). Its change to the numbers is multiplied by a learned
      * gate that starts at 0, so at first the pass changes nothing. The pass keeps the layer's number and is handed the
-     * layer when it runs: if it kept the layer itself, the layer's weights would be saved twice, under two names. It
-     * also needs its own entry in the key/value cache, so a layer's second run never overwrites its first run's keys.
+     * layer when it runs: if it held the layer as one of its own parts, the layer's weights would be saved twice, under
+     * two names. It also needs its own entry in the key/value cache, so a layer's second run never overwrites its
+     * first run's keys.
      */
     public static final class GatedPass extends Module {
         public final int layerIndex;  // which layer runs again
