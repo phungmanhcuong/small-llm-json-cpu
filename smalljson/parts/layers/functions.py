@@ -161,7 +161,7 @@ def attention(q, k, v, mask=None):
 def cross_entropy(logits, targets):
     """The mean, over the rows, of minus the log of the probability given to the right token. logits: (rows,
     vocabulary); targets: (rows,) whole numbers. Gradient of the logits: (softmax of the row, minus 1 at the right
-    token) / rows. Unlike PyTorch's, it skips nothing: pick the scored rows first (Trainer.losses does). A target
+    token) / rows. Unlike PyTorch's, it skips nothing: pick the scored rows first (loss() in core/training.py does). A target
     below 0, such as NOT_SCORED (-100), is refused: NumPy would read it as a place counted from the end."""
     targets = np.asarray(targets)
     if (targets < 0).any():

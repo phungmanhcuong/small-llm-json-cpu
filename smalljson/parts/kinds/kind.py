@@ -5,11 +5,26 @@ from smalljson.math import Tensor
 from smalljson.parts.layers import manual_seed
 
 
+class TrainingPass:
+    """One training run of the model, as a kind sees it: nothing to prepare, and no extra loss. The MoE kind has
+    its own (kinds/moe/model.py)."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *error):
+        return False
+
+    def extra_loss(self):
+        """The kind's own loss for this run, which training adds to the answer loss: 0 for all kinds but MoE."""
+        return Tensor(np.zeros((), dtype=np.float32))
+
+
 class ModelKind:
     """Turns the dense model into another kind. Each kind (in its own folder) overrides only what it needs.
 
-    In each training step the trainer makes one call, training_pass(model, ids, real): the kind runs the model on
-    the batch and returns the last layer's numbers and its own extra loss (0 for all kinds but MoE).
+    In each training step, training wraps the model's run in kind.training_pass(model, real): the MoE kind uses
+    it to learn which tokens are real and to hand over its extra loss; the other kinds have nothing to do.
 
     A kind is saved as arch.json, for example {"arch": "loop", "loops": 2, "start": 15}."""
 
@@ -27,14 +42,16 @@ class ModelKind:
         manual_seed(seed)
         self.apply(model)
 
-    def training_pass(self, model, ids, real):
-        """The last layer's numbers for a training batch, and the kind's extra loss, which training adds to the
-        answer loss. real is True where a token is real, not padding: the prompt as well as the answer (the
-        labels are what score only the answer). Only the MoE kind needs it.
+    def training_pass(self, model, real):
+        """What the kind does around one run of the model in training. Training uses it like this:
 
-        Training batches are padded on the right (training.Batcher), so the padding comes after the text and no
-        real token ever looks at it. Writing answers pads on the left instead (LeftPaddedBatch), with a mask."""
-        return model.hidden_states(ids), Tensor(np.zeros((), dtype=np.float32))
+            with kind.training_pass(model, batch.real) as training_pass:
+                hidden = hidden_states(model, batch.ids)
+                extra = training_pass.extra_loss()
+
+        real is True where a token is real, not padding: the prompt as well as the answer (the labels are what
+        score only the answer). Only the MoE kind needs it, and only MoE has an extra loss."""
+        return TrainingPass()
 
     def to_dict(self):
         return {"arch": self.name, **self.settings()}

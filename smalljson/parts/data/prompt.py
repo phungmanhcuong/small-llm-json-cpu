@@ -14,7 +14,10 @@ class PromptFormat:
         "false). Reply with the JSON only.<|im_end|>\n"
     )
 
-    def prompt(self, message):
+    def prompt(self, message, shots=()):
+        """What the model reads. With worked examples (shots), the "before" prompt for the untrained model."""
+        if shots:
+            return self.prompt_with_examples(message, shots)
         return self.TEMPLATE.format(message=message)
 
     def target(self, answer):

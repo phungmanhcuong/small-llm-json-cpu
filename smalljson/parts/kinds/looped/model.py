@@ -12,7 +12,7 @@ import numpy as np
 
 from smalljson.parts.kinds.kind import ModelKind
 from smalljson.parts.layers import Module, ModuleList, Parameter
-from smalljson.parts.model import Backbone
+from smalljson.parts.model import Backbone, LayerStep
 
 
 class GatedPass(Module):
@@ -30,12 +30,6 @@ class GatedPass(Module):
         self.cache_entry = cache_entry  # its own entry in the key/value cache
         self.gate = Parameter(np.zeros(()))
 
-    def forward(self, layer, x, cos, sin, mask=None, cache=None):
-        entry = None if cache is None else cache.entry(self.cache_entry)
-        change = layer(x, cos, sin, mask, entry) - x  # what this pass would add to the numbers
-        # With the gate at 0, the numbers stay exactly as they were. The gate can still learn: the output's
-        # gradient with respect to the gate is `change`, which is not 0, so training can move the gate away from 0.
-        return x + self.gate * change
 
 
 class LoopedBackbone(Backbone):
@@ -47,11 +41,10 @@ class LoopedBackbone(Backbone):
         self.extra_passes = ModuleList(passes)
         self.train(dense.training)  # new parts start in training mode; take the dense backbone's mode instead
 
-    def run_layers(self, x, cos, sin, mask=None, cache=None):
-        x = super().run_layers(x, cos, sin, mask, cache)  # every layer once, as in the dense model
-        for extra in self.extra_passes:
-            x = extra(self.layers[extra.layer_index], x, cos, sin, mask, cache)
-        return x
+    def steps(self):
+        """Every layer once, as in the dense model, then the gated passes (LayerStep.gated has the gate's math)."""
+        return super().steps() + [LayerStep(extra.layer_index, extra.cache_entry, extra.gate)
+                                  for extra in self.extra_passes]
 
 
 class Looped(ModelKind):

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from smalljson.parts.tokenizer.tokenizer import ByteLevelBPETokenizer, PieceSplitter
+from smalljson.support.checkpoint import read_tokenizer
 from smalljson.support.data import DatasetBuilder, JsonlFile
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,12 +16,12 @@ CASES = json.loads((FIXTURES / "tokenizer_cases.json").read_text(encoding="utf-8
 
 @pytest.fixture(scope="module")
 def tokenizer():
-    return ByteLevelBPETokenizer.from_file(FIXTURES / "smollm2_tokenizer.json")  # the file's settings: digits split
+    return read_tokenizer(FIXTURES / "smollm2_tokenizer.json")  # the file's settings: digits split
 
 
 @pytest.fixture(scope="module")
 def tokenizer_like_transformers():
-    return ByteLevelBPETokenizer.from_file(FIXTURES / "smollm2_tokenizer.json", split_digits=False)
+    return read_tokenizer(FIXTURES / "smollm2_tokenizer.json", split_digits=False)
 
 
 def all_messages():
@@ -65,7 +66,7 @@ def test_all_4000_messages_both_ways(tokenizer, tokenizer_like_transformers):
 def test_the_check_can_fail():
     """A tokenizer with one merge rule removed must fail the message check: the test above has teeth."""
     spec = json.loads((FIXTURES / "smollm2_tokenizer.json").read_text(encoding="utf-8"))
-    broken = ByteLevelBPETokenizer.from_file(FIXTURES / "smollm2_tokenizer.json")
+    broken = read_tokenizer(FIXTURES / "smollm2_tokenizer.json")
     pair = tuple(spec["model"]["merges"][200].split(" "))
     del broken.ranks[pair]
     messages = all_messages()
@@ -98,7 +99,7 @@ def test_a_byte_level_step_without_its_pattern_is_refused(tmp_path):
     spec["pre_tokenizer"]["pretokenizers"][-1]["use_regex"] = False
     (tmp_path / "tokenizer.json").write_text(json.dumps(spec), encoding="utf-8")
     with pytest.raises(ValueError):
-        ByteLevelBPETokenizer.from_file(tmp_path / "tokenizer.json")
+        read_tokenizer(tmp_path / "tokenizer.json")
 
 
 def test_special_token_flags_it_cannot_follow_are_refused(tmp_path):
@@ -107,7 +108,7 @@ def test_special_token_flags_it_cannot_follow_are_refused(tmp_path):
     spec["added_tokens"][0]["single_word"] = True
     (tmp_path / "tokenizer.json").write_text(json.dumps(spec), encoding="utf-8")
     with pytest.raises(ValueError, match="not supported"):
-        ByteLevelBPETokenizer.from_file(tmp_path / "tokenizer.json")
+        read_tokenizer(tmp_path / "tokenizer.json")
 
 
 def test_bytes_missing_from_the_vocabulary_are_dropped_like_hugging_face(tokenizer):
@@ -134,7 +135,7 @@ def test_settings_that_this_tokenizer_does_not_copy_are_refused(tmp_path):
         (spec[part] if part else spec)[key] = value
         (tmp_path / "tokenizer.json").write_text(json.dumps(spec), encoding="utf-8")
         with pytest.raises(ValueError, match=key):
-            ByteLevelBPETokenizer.from_file(tmp_path / "tokenizer.json")
+            read_tokenizer(tmp_path / "tokenizer.json")
 
 
 def test_the_tokenizer_of_the_release_models_loads(tmp_path, tokenizer):
@@ -153,10 +154,10 @@ def test_the_tokenizer_of_the_release_models_loads(tmp_path, tokenizer):
                                                               "tokens": ["<|im_start|>"]}}}
     path = tmp_path / "tokenizer.json"
     path.write_text(json.dumps({**original, "post_processor": just_the_text}), encoding="utf-8")
-    assert ByteLevelBPETokenizer.from_file(path).encode("Pick up 3 boxes") == tokenizer.encode("Pick up 3 boxes")
+    assert read_tokenizer(path).encode("Pick up 3 boxes") == tokenizer.encode("Pick up 3 boxes")
     path.write_text(json.dumps({**original, "post_processor": with_a_start_token}), encoding="utf-8")
     with pytest.raises(ValueError, match="post_processor"):
-        ByteLevelBPETokenizer.from_file(path)
+        read_tokenizer(path)
 
 
 def test_the_saved_bpe_result_cannot_be_changed_by_accident(tokenizer):

@@ -12,7 +12,7 @@ import copy
 import numpy as np
 
 from smalljson.math import Tensor
-from smalljson.parts.kinds.kind import ModelKind
+from smalljson.parts.kinds.kind import ModelKind, TrainingPass
 from smalljson.parts.layers import Linear, Module, ModuleList, Parameter
 from smalljson.parts.layers import functions as F
 from smalljson.parts.layers.init import normal
@@ -21,8 +21,8 @@ from smalljson.parts.layers.init import normal
 class ExpertFeedForward(Module):
     """`experts` copies of a feed-forward part, and a router that sends each token to `topk` of them.
 
-    MixtureOfExperts.training_pass uses two attributes: it sets `real` (which tokens are real, not padding)
-    before the forward pass and clears it after; it reads `balance_loss` after the pass and clears it."""
+    ExpertTrainingPass uses two attributes: it sets `real` (which tokens are real, not padding) before the
+    model runs and clears it after; it reads `balance_loss` after the run and clears it."""
 
     def __init__(self, feed_forward, experts, topk):
         width = feed_forward.gate_proj.weight.shape[1]
@@ -37,8 +37,8 @@ class ExpertFeedForward(Module):
         self.train(feed_forward.training)  # the same mode (training or testing) as the part it replaces
 
     def forward(self, x):
-        """x: (batch, length, hidden size). In training, MixtureOfExperts.training_pass sets `real` first, so no
-        padding goes to an expert. Called any other way (for example model(ids) in training mode), every position
+        """x: (batch, length, hidden size). In training, ExpertTrainingPass sets `real` first, so no
+        padding goes to an expert. Called any other way (a plain run in training mode), every position
         goes to the experts, padding too, and balance_loss stays set until the next forward pass."""
         flat = x.reshape(-1, x.shape[-1])
         self.balance_loss = None  # set again below, by a forward pass in training mode
@@ -108,25 +108,35 @@ class MixtureOfExperts(ModelKind):
     def expert_parts(model):
         return [module for module in model.modules() if isinstance(module, ExpertFeedForward)]
 
-    def training_pass(self, model, ids, real):
-        """Before the pass, each expert part gets the real-token mask, so no padding goes to an expert. The mask
-        goes to the parts directly, not through forward(): that way the Backbone and Block code stays the same for
-        all three kinds. After the pass, the extra loss is the mean load-balancing loss of the parts.
+    def training_pass(self, model, real):
+        return ExpertTrainingPass(self.expert_parts(model), real)
 
-        In order: set each part's `real`; run the model, where each part reads `real` and keeps its own balance
-        loss; read those losses; clear `real` and the losses (also after an error)."""
-        parts = self.expert_parts(model)
-        for part in parts:
-            part.real = np.asarray(real).reshape(-1).astype(bool)
-        try:
-            hidden = model.hidden_states(ids)
-            losses = [part.balance_loss for part in parts if part.balance_loss is not None]
-        finally:  # cleared even after an error: an old mask can never reach a later pass, each loss is read once
-            for part in parts:  # (so it is counted once), and its computation graph is let go
-                part.real = part.balance_loss = None
+
+class ExpertTrainingPass(TrainingPass):
+    """One training run of an MoE model. On entry, each expert part gets the real-token mask, so no padding goes to
+    an expert. The mask goes to the parts directly, not through the model's run: that way the run is the same for
+    all three kinds. After the run, extra_loss() is the mean load-balancing loss of the parts. On exit (also after
+    an error) the mask and the losses are cleared: an old mask can never reach a later run, each loss is read once,
+    and its computation graph is let go."""
+
+    def __init__(self, parts, real):
+        self.parts, self.real = parts, np.asarray(real).reshape(-1).astype(bool)
+
+    def __enter__(self):
+        for part in self.parts:
+            part.real = self.real
+        return self
+
+    def __exit__(self, *error):
+        for part in self.parts:
+            part.real = part.balance_loss = None
+        return False
+
+    def extra_loss(self):
+        losses = [part.balance_loss for part in self.parts if part.balance_loss is not None]
         if not losses:
-            return hidden, Tensor(np.zeros((), dtype=np.float32))
+            return super().extra_loss()
         total = losses[0]
         for loss in losses[1:]:
             total = total + loss
-        return hidden, total / float(len(losses))
+        return total / float(len(losses))

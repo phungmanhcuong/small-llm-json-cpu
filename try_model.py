@@ -11,7 +11,7 @@ import json
 import sys
 import time
 
-from smalljson.parts.evaluation.evaluation import Evaluator
+from smalljson.core.training import FORMAT, answers
 from smalljson.support.checkpoint import Checkpoint
 
 
@@ -20,11 +20,11 @@ def main():
         sys.exit(__doc__)
     checkpoint = Checkpoint(sys.argv[1])
     model, _ = checkpoint.load()
-    evaluator = Evaluator(model, checkpoint.tokenizer(), batch=1)
+    tokenizer = checkpoint.tokenizer()
     messages = sys.argv[2:] or (line.strip() for line in sys.stdin if line.strip())
     for message in messages:
         started = time.monotonic()
-        text = evaluator.answers([message])[0]
+        text = answers(model, tokenizer, [FORMAT.prompt(message)], batch_size=1)[0].text
         try:
             shown = json.dumps(json.loads(text), indent=2)
         except json.JSONDecodeError:

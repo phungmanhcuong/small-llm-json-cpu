@@ -18,9 +18,9 @@ if __name__ == "__main__":  # first, before NumPy is imported: it reads the numb
     smalljson.use_threads(smalljson.threads_option())
 
 # These imports load NumPy, so they must stay below the line above.
-from smalljson.parts.evaluation.evaluation import Evaluator, StrictScorer
 from smalljson.support.checkpoint import Checkpoint
 from smalljson.support.data import JsonlFile
+from smalljson.support.evaluating import output_name, rescore, test_file
 from smalljson.support.hub import BASE_MODEL, model_folder
 
 
@@ -52,13 +52,13 @@ def main():
     options = cli.parse_args()
     if options.rescore:
         for folder in options.rescore:
-            for name, result in StrictScorer().rescore(folder).items():
+            for name, result in rescore(folder).items():
                 if isinstance(result, dict):
                     print(f"{folder} {name}: exact {result['exact']:.1%} | valid JSON {result['valid_json']:.0%}")
         return
     if not options.tests:
         cli.error("give --tests (or --rescore)")
-    names = [Evaluator.output_name(test, options.limit) for test in options.tests]
+    names = [output_name(test, options.limit) for test in options.tests]
     if options.batch < 1 or options.limit < 0 or len(set(names)) < len(names) or {"model", "before"} & set(names):
         cli.error("--batch must be at least 1 and --limit 0 or more, and the --tests files need different names "
                   "(their answers are saved by file name), other than model and before (the summary uses those)")
@@ -66,14 +66,15 @@ def main():
     checkpoint = Checkpoint(model_folder(options.model))
     model, _ = checkpoint.load()
     shots = JsonlFile(options.train).examples()[:2] if options.before else []  # worked examples: untrained only
-    evaluator = Evaluator(model, checkpoint.tokenizer(), options.batch, shots=shots)
+    tokenizer = checkpoint.tokenizer()
     out = output_folder(options.model, options.before, options.out)  # a trial run (--limit) gets its own file names
     out.mkdir(parents=True, exist_ok=True)
 
     summary = {"model": options.model, "before": options.before}
     for test in options.tests:
-        name = Evaluator.output_name(test, options.limit)
-        result = summary[name] = evaluator.test_file(test, out, options.limit)
+        name = output_name(test, options.limit)
+        result = summary[name] = test_file(model, tokenizer, test, out, shots=shots, batch_size=options.batch,
+                                           limit=options.limit)
         fields = "  ".join(f"{k} {v:.0%}" for k, v in result["fields"].items())
         print(f"{name}: exact {result['exact']:.1%} of {result['rows']} | valid JSON "
               f"{result['valid_json']:.0%} | {fields} | {result['seconds']} s", flush=True)

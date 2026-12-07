@@ -11,11 +11,9 @@ How a text becomes token numbers:
      until no pair is on the list. Each part that is left is one token.
 Decoding runs the steps backwards: token -> visible characters -> bytes -> text.
 """
-import json
 import re
 import unicodedata
 from itertools import pairwise
-from pathlib import Path
 
 
 class ByteAlphabet:
@@ -153,10 +151,11 @@ class ByteLevelBPETokenizer:
         self.cache = {}
 
     @classmethod
-    def from_file(cls, path, split_digits=None):
-        """split_digits=None follows the file. False copies the transformers library (version 5), which skips the
-        file's digit step, so "12" stays one piece; lesson 3 ("A real-world surprise") shows where that matters."""
-        spec = json.loads(Path(path).read_text(encoding="utf-8"))
+    def from_spec(cls, spec, split_digits=None, path="tokenizer.json"):
+        """From the contents of a tokenizer.json (support/checkpoint.py reads the file; path is for error
+        messages). split_digits=None follows the file. False copies the transformers library (version 5), which
+        skips the file's digit step, so "12" stays one piece; lesson 3 ("A real-world surprise") shows where
+        that matters."""
         model = spec["model"]
         if model["type"] != "BPE" or spec.get("normalizer") or model.get("byte_fallback"):
             raise ValueError(f"{path}: only byte-level BPE without a normalizer is supported (SmolLM2's kind)")

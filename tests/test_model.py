@@ -5,12 +5,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from smalljson.core.model import hidden_states, write
+from smalljson.core.model import scores as output_scores
 from smalljson.math import no_grad
 from smalljson.math.bfloat16 import from_bfloat16, to_bfloat16
 from smalljson.parts.kinds import GatedPass, Looped, MixtureOfExperts, ModelKind
 from smalljson.parts.layers import manual_seed
 from smalljson.parts.model import KVCache, LanguageModel, ModelConfig, RotaryEmbedding
-from smalljson.support.checkpoint import Checkpoint, count_weights
+from smalljson.support.checkpoint import Checkpoint, read_config
 from smalljson.support.weights import SafetensorsFile
 
 TINY = Path(__file__).resolve().parent / "fixtures" / "tiny_llama"
@@ -30,7 +32,7 @@ def tiny(kind=None):
 
 def scores(model, ids=PROMPT):
     with no_grad():
-        return model(ids).data
+        return output_scores(model, hidden_states(model, ids)).data
 
 
 def as_if_trained(model):
@@ -51,7 +53,7 @@ def test_same_scores_as_hugging_face():
 
 def test_same_greedy_answer_as_hugging_face():
     prompt = EXPECTED["greedy_prompt"][0]
-    written = tiny().generate([prompt], end_id=-1, pad_id=0, max_new_tokens=10)  # -1: never stop early
+    written = write(tiny(), [prompt], end_id=-1, pad_id=0, max_new_tokens=10)  # -1: never stop early
     assert prompt + written[0] == EXPECTED["greedy_output"][0]
 
 
@@ -67,8 +69,8 @@ def test_the_check_can_fail():
 def test_a_batch_with_padding_writes_what_each_prompt_writes_alone(kind):
     model = as_if_trained(tiny(kind))
     prompts = [[5, 17, 42, 9, 77, 3], [60, 2, 33], [8, 91, 14, 72, 5, 46, 39, 27, 11]]
-    alone = [model.generate([p], end_id=-1, pad_id=0, max_new_tokens=8)[0] for p in prompts]
-    assert model.generate(prompts, end_id=-1, pad_id=0, max_new_tokens=8) == alone
+    alone = [write(model, [p], end_id=-1, pad_id=0, max_new_tokens=8)[0] for p in prompts]
+    assert write(model, prompts, end_id=-1, pad_id=0, max_new_tokens=8) == alone
 
 
 @pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
@@ -77,10 +79,10 @@ def test_same_scores_with_and_without_the_cache(kind):
     # missed that once (the tiny model's choices did not change). Comparing the scores themselves catches it.
     model = as_if_trained(tiny(kind))
     with no_grad():
-        full = model(PROMPT[:1]).data[0, -1]
+        full = output_scores(model, hidden_states(model, PROMPT[:1])).data[0, -1]
         cache = KVCache()
-        model.hidden_states(PROMPT[:1, :-1], cache=cache)
-        last = model.hidden_states(PROMPT[:1, -1:], np.array([[PROMPT.shape[1] - 1]]), cache=cache)
+        hidden_states(model, PROMPT[:1, :-1], cache=cache)
+        last = hidden_states(model, PROMPT[:1, -1:], np.array([[PROMPT.shape[1] - 1]]), cache=cache)
         step = model.lm_head(last).data[0, -1]
     assert np.allclose(full, step, atol=1e-5)
 
@@ -89,7 +91,9 @@ def test_moe_starts_with_the_dense_answers():
     before = scores(tiny())
     moe = tiny(KINDS[2])
     assert np.allclose(scores(moe), before, atol=1e-5)
-    _, extra = MixtureOfExperts().training_pass(moe.train(), PROMPT, np.ones(PROMPT.shape, dtype=bool))
+    with MixtureOfExperts().training_pass(moe.train(), np.ones(PROMPT.shape, dtype=bool)) as training_pass:
+        hidden_states(moe, PROMPT)
+        extra = training_pass.extra_loss()
     assert extra.item() > 0  # in training mode, the experts also give a load-balancing loss
 
 
@@ -100,8 +104,8 @@ def test_moe_sends_only_real_tokens_to_the_experts():
     part, rows = kind.expert_parts(moe)[0], []
     for expert in part.experts:  # count the token rows each expert really receives
         expert.forward = noting_rows(expert.forward, rows)
-    with no_grad():
-        kind.training_pass(moe, PROMPT, real)
+    with no_grad(), kind.training_pass(moe, real):
+        hidden_states(moe, PROMPT)
     assert sum(rows) == 2 * int(real.sum())  # every real token goes to exactly 2 experts, padding to none
     assert part.real is None
 
@@ -116,12 +120,12 @@ def noting_rows(forward, rows):
 
 def test_loop_starts_with_the_dense_answers_and_runs_the_top_half_again():
     dense = tiny()
-    before, weights = scores(dense), count_weights(dense)
+    before, weights = scores(dense), dense.count_weights()
     loop = tiny(KINDS[1])
     assert np.allclose(scores(loop), before, atol=1e-6)
     passes = loop.model.extra_passes
     assert [(p.layer_index, p.cache_entry) for p in passes] == [(2, 4), (3, 5)]  # 4 layers, then the top 2 again
-    assert count_weights(loop) == weights + 2  # only one gate number per extra pass
+    assert loop.count_weights() == weights + 2  # only one gate number per extra pass
     assert not np.allclose(scores(as_if_trained(loop)), before, atol=1e-3)  # the extra passes do count
 
 
@@ -179,7 +183,7 @@ def test_settings_missing_from_config_get_llama_defaults(tmp_path):
     sizes = {"vocab_size": 96, "hidden_size": 32, "intermediate_size": 64, "num_hidden_layers": 1,
              "num_attention_heads": 4, "num_key_value_heads": 2, "head_dim": None}
     (tmp_path / "config.json").write_text(json.dumps(sizes), encoding="utf-8")
-    config = ModelConfig.from_file(tmp_path / "config.json")
+    config = read_config(tmp_path / "config.json")
     assert config.rope_theta == 10000.0 and config.head_dim == 8
 
 
@@ -194,10 +198,10 @@ def test_several_new_tokens_after_a_filled_cache():
     themselves."""
     model = tiny()
     with no_grad():
-        full = model.hidden_states(PROMPT[:1, :7]).data[:, 4:7]
+        full = hidden_states(model, PROMPT[:1, :7]).data[:, 4:7]
         cache = KVCache()
-        model.hidden_states(PROMPT[:1, :4], cache=cache)
-        chunk = model.hidden_states(PROMPT[:1, 4:7], np.array([[4, 5, 6]]), cache=cache).data
+        hidden_states(model, PROMPT[:1, :4], cache=cache)
+        chunk = hidden_states(model, PROMPT[:1, 4:7], np.array([[4, 5, 6]]), cache=cache).data
     assert np.allclose(full, chunk, atol=1e-5)
 
 
@@ -206,12 +210,12 @@ def test_an_older_llama_config_has_one_key_value_head_per_query_head(tmp_path):
     sizes = {"vocab_size": 96, "hidden_size": 32, "intermediate_size": 64, "num_hidden_layers": 1,
              "num_attention_heads": 4, "rope_theta": 10000.0}
     (tmp_path / "config.json").write_text(json.dumps(sizes), encoding="utf-8")
-    assert ModelConfig.from_file(tmp_path / "config.json").num_key_value_heads == 4
+    assert read_config(tmp_path / "config.json").num_key_value_heads == 4
 
 
 def test_an_empty_prompt_is_refused():
     with pytest.raises(ValueError):
-        tiny().generate([[5, 17], []], end_id=-1, pad_id=0, max_new_tokens=2)
+        write(tiny(), [[5, 17], []], end_id=-1, pad_id=0, max_new_tokens=2)
 
 
 def test_rotary_angles_are_exact_at_later_positions():
@@ -226,10 +230,10 @@ def test_positions_continue_after_the_cache():
     """Gemini review, round 3: without positions, new tokens after a filled cache started again at position 0."""
     model = tiny()
     with no_grad():
-        full = model.hidden_states(PROMPT[:1, :6]).data[:, 4:6]
+        full = hidden_states(model, PROMPT[:1, :6]).data[:, 4:6]
         cache = KVCache()
-        model.hidden_states(PROMPT[:1, :4], cache=cache)
-        after = model.hidden_states(PROMPT[:1, 4:6], cache=cache).data
+        hidden_states(model, PROMPT[:1, :4], cache=cache)
+        after = hidden_states(model, PROMPT[:1, 4:6], cache=cache).data
     assert np.allclose(full, after, atol=1e-5)
 
 
@@ -239,7 +243,7 @@ def test_llama_defaults_and_a_plain_rope_scaling_entry(tmp_path):
     sizes = {"vocab_size": 96, "hidden_size": 32, "intermediate_size": 64, "num_hidden_layers": 1,
              "num_attention_heads": 4, "rope_scaling": {"rope_type": "default"}}
     (tmp_path / "config.json").write_text(json.dumps(sizes), encoding="utf-8")
-    config = ModelConfig.from_file(tmp_path / "config.json")
+    config = read_config(tmp_path / "config.json")
     assert config.tie_word_embeddings is False and config.rms_norm_eps == 1e-6
 
 
@@ -247,7 +251,7 @@ def test_a_config_with_only_its_sizes_gets_llama_defaults(tmp_path):
     """Gemini review, round 4: missing sizes got SmolLM2's values, and "rope_type": null was refused."""
     (tmp_path / "config.json").write_text(json.dumps({"rope_scaling": {"rope_type": None, "type": "default"}}),
                                           encoding="utf-8")
-    config = ModelConfig.from_file(tmp_path / "config.json")
+    config = read_config(tmp_path / "config.json")
     assert (config.vocab_size, config.hidden_size, config.num_hidden_layers, config.head_dim) == (32000, 4096, 32, 128)
 
 
@@ -258,13 +262,14 @@ def test_a_config_of_another_model_family_is_refused(tmp_path):
                                                       "num_attention_heads": 14, "num_key_value_heads": 2}),
                                           encoding="utf-8")
     with pytest.raises(ValueError, match="does not support"):
-        ModelConfig.from_file(tmp_path / "config.json")
+        read_config(tmp_path / "config.json")
 
 
 def test_a_real_token_mask_that_does_not_fit_is_refused():
     moe = tiny(KINDS[2])
-    with pytest.raises(ValueError, match="does not fit"):  # 10 tokens; the prompt has 24
-        MixtureOfExperts().training_pass(moe, PROMPT, np.ones((2, 5), dtype=bool))
+    # 10 tokens; the prompt has 24
+    with pytest.raises(ValueError, match="does not fit"), MixtureOfExperts().training_pass(moe, np.ones((2, 5), dtype=bool)):
+        hidden_states(moe, PROMPT)
 
 
 def test_new_parts_take_the_mode_of_the_model():

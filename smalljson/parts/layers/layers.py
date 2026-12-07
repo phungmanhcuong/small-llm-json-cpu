@@ -68,6 +68,10 @@ class Module:
     def parameters(self):
         return [weight for _, weight in self.named_parameters()]
 
+    def count_weights(self):
+        """Every weight once: a shared weight (the tied output layer) counts once."""
+        return sum(weight.data.size for weight in self.parameters())
+
     def state_dict(self):
         """{name: numbers} for every weight name, shared weights under each of their names (as in PyTorch)."""
         return {name: weight.data for name, weight in self.named_weights()}

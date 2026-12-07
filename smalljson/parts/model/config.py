@@ -1,7 +1,5 @@
 """The model's sizes, and reading them from a Hugging Face config.json."""
-import json
 from dataclasses import asdict, dataclass, fields
-from pathlib import Path
 
 # What Hugging Face's LlamaConfig uses when a setting is missing from config.json.
 LLAMA_DEFAULTS = {"vocab_size": 32000, "hidden_size": 4096, "intermediate_size": 11008, "num_hidden_layers": 32,
@@ -12,7 +10,7 @@ LLAMA_DEFAULTS = {"vocab_size": 32000, "hidden_size": 4096, "intermediate_size":
 @dataclass
 class ModelConfig:
     """The model's sizes. The defaults are SmolLM2-135M's. (Reading a config.json is different: like Hugging Face,
-    from_file fills any setting the file leaves out with Llama's own default.)"""
+    from_dict fills any setting the file leaves out with Llama's own default.)"""
 
     vocab_size: int = 49152  # how many different tokens exist
     hidden_size: int = 576  # numbers per token between the layers
@@ -27,9 +25,10 @@ class ModelConfig:
     tie_word_embeddings: bool = True  # the output layer reuses the input embeddings
 
     @classmethod
-    def from_file(cls, path):
-        """Settings missing from the file get the defaults of Hugging Face's Llama, not SmolLM2's."""
-        values = json.loads(Path(path).read_text(encoding="utf-8"))
+    def from_dict(cls, values, path="config.json"):
+        """From the contents of a config.json (support/checkpoint.py reads the file; path is for error messages).
+        Settings missing from the file get the defaults of Hugging Face's Llama, not SmolLM2's."""
+        values = dict(values)
         for key, value in LLAMA_DEFAULTS.items():
             if values.get(key) is None:
                 values[key] = value
@@ -51,7 +50,6 @@ class ModelConfig:
         known = {field.name for field in fields(cls)}
         return cls(**{key: value for key, value in values.items() if key in known})
 
-    def save(self, path):
+    def to_dict(self):
         """Hugging Face's format, so a saved dense model also loads in the transformers library."""
-        data = {"architectures": ["LlamaForCausalLM"], "model_type": "llama", "hidden_act": "silu", **asdict(self)}
-        Path(path).write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+        return {"architectures": ["LlamaForCausalLM"], "model_type": "llama", "hidden_act": "silu", **asdict(self)}

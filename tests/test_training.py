@@ -7,19 +7,21 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from smalljson.core import training
+from smalljson.core.model import hidden_states, scores
+from smalljson.core.training import encode, fine_tune, loss, optimizer, step
 from smalljson.math import Tensor, no_grad
 from smalljson.parts.data.prompt import PromptFormat
 from smalljson.parts.kinds import Dense, ExpertFeedForward, Looped, MixtureOfExperts
 from smalljson.parts.layers import manual_seed
 from smalljson.parts.model import FeedForward, LanguageModel, ModelConfig
-from smalljson.parts.tokenizer.tokenizer import ByteLevelBPETokenizer
-from smalljson.parts.training.training import NOT_SCORED, Batcher, StepSchedule, TimeSchedule, Trainer, TrainingSettings
-from smalljson.support.checkpoint import Checkpoint
+from smalljson.parts.training import NOT_SCORED, Batch, Batcher, StepSchedule, TimeSchedule, TrainingSettings
+from smalljson.support.checkpoint import Checkpoint, read_tokenizer
 from smalljson.support.data import DatasetBuilder
 from smalljson.support.weights import SafetensorsFile
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
-TOKENIZER = ByteLevelBPETokenizer.from_file(FIXTURES / "smollm2_tokenizer.json")
+TOKENIZER = read_tokenizer(FIXTURES / "smollm2_tokenizer.json")
 EXAMPLES = DatasetBuilder(1).make_files(train=24, train_only=True)["train"]
 REFERENCE = FIXTURES / "torch_reference"
 
@@ -34,7 +36,13 @@ def small_model(kind=None):
 
 
 def a_batch(size=3):
-    return Batcher(EXAMPLES, TOKENIZER, size, random.Random(0)).encode(EXAMPLES[:size])
+    return encode(EXAMPLES[:size], TOKENIZER)
+
+
+def prepare(model, kind, settings):
+    """What fine_tune does before its first step: check the settings, pick the weights to train."""
+    settings.check(kind)
+    return model.weights_to_train(settings.train_layers)
 
 
 def count_expert_rows(part, rows):
@@ -66,25 +74,24 @@ def test_padding_after_the_text_changes_nothing():
     model = small_model()
     ids, _, real = a_batch()
     with no_grad():
-        together = model.hidden_states(ids).data
+        together = hidden_states(model, ids).data
         for row in range(ids.shape[0]):
             length = int(real[row].sum())
-            alone = model.hidden_states(ids[row:row + 1, :length]).data
+            alone = hidden_states(model, ids[row:row + 1, :length]).data
             assert np.allclose(together[row, :length], alone[0], atol=1e-5)
 
 
 def test_answer_loss_is_cross_entropy_on_the_answer_tokens():
     model = small_model()
     ids, labels, real = a_batch()
-    trainer = Trainer(model, Dense(), TOKENIZER, TrainingSettings())
     with no_grad():
-        logits = model(ids).data[:, :-1].astype(np.float64)
+        logits = scores(model, hidden_states(model, ids)).data[:, :-1].astype(np.float64)
         targets = labels[:, 1:]
         log_p = logits - logits.max(-1, keepdims=True)
         log_p -= np.log(np.exp(log_p).sum(-1, keepdims=True))
         scored = targets != NOT_SCORED
         expected = -log_p[scored, targets[scored]].mean()  # minus the log-probability of each answer token
-        answer, extra = trainer.losses(ids, labels, real)
+        answer, extra = loss(model, Dense(), Batch(ids, labels, real))
     assert np.isclose(answer.item(), expected, atol=1e-5) and extra.item() == 0  # the dense kind has no extra loss
 
 
@@ -129,8 +136,7 @@ def test_time_schedule_falls_with_the_clock():
 def test_a_short_run_learns(kind):
     model = small_model(kind)
     assert kind.name == "dense" or len(model.parameters()) > len(small_model().parameters())
-    trainer = Trainer(model, kind, TOKENIZER, TrainingSettings(steps=8, batch=4, lr=3e-3, warmup=1))
-    run = trainer.train(EXAMPLES)
+    run = fine_tune(model, kind, TOKENIZER, EXAMPLES, TrainingSettings(steps=8, batch=4, lr=3e-3, warmup=1))
     losses = [row["loss"] for row in run["log"]]
     assert run["steps_done"] == 8 and run["examples_seen"] == 32 and run["arch"]["arch"] == kind.name
     assert losses[-1] < losses[0]
@@ -160,9 +166,9 @@ def test_training_gives_what_pytorch_gave(kind):
     if kind.name != "dense":  # the gates (0.5) and the routers' random start weights that PyTorch used
         model.load_state_dict(SafetensorsFile(REFERENCE / f"{kind.name}_start.safetensors").read())
     settings = TrainingSettings(lr=reference["learning_rate"], warmup=1, balance_weight=reference["balance_weight"])
-    trainer = Trainer(model, kind, None, settings)
+    adamw = optimizer(prepare(model, kind, settings), settings.lr)
     model.train()
-    answer, extra = trainer.losses(*batch)
+    answer, extra = loss(model, kind, Batch(*batch))
     (answer + settings.balance_weight * extra).backward()
     assert np.isclose(answer.item(), recorded["answer_loss"], rtol=1e-5)
     assert np.isclose(extra.item(), recorded["balance_loss"], rtol=1e-5, atol=1e-7)
@@ -174,7 +180,7 @@ def test_training_gives_what_pytorch_gave(kind):
         assert np.abs(grad - expected[name]).max() <= 2e-4 * np.abs(expected[name]).max() + 1e-9, name
     for weight in model.parameters():
         weight.grad = None
-    losses = [trainer.train_step(*batch, lr=settings.lr) for _ in range(2)]
+    losses = [step(model, kind, adamw, Batch(*batch), settings.lr, settings.balance_weight) for _ in range(2)]
     assert np.allclose(losses, recorded["step_losses"], rtol=1e-3)
     after = SafetensorsFile(REFERENCE / f"{kind.name}_after_2_steps.safetensors").read()
     gaps = np.concatenate([np.abs(model.state_dict()[name] - values).ravel() for name, values in after.items()])
@@ -182,28 +188,27 @@ def test_training_gives_what_pytorch_gave(kind):
 
 
 def test_the_time_limit_stops_training():
-    trainer = Trainer(small_model(), Dense(), TOKENIZER, TrainingSettings(steps=50, batch=4, minutes=1e-5))
-    run = trainer.train(EXAMPLES)
+    run = fine_tune(small_model(), Dense(), TOKENIZER, EXAMPLES, TrainingSettings(steps=50, batch=4, minutes=1e-5))
     assert run["steps_done"] == 1 and run["stop"].startswith("time limit")
 
 
 def test_train_only_the_top_layers():
     model = small_model()
-    trainer = Trainer(model, Dense(), TOKENIZER, TrainingSettings(train_layers=2))
+    weights = model.weights_to_train(2)
     top = {id(w) for part in [*model.model.layers[-2:], model.model.norm] for w in part.parameters()}
-    assert {id(w) for w in trainer.weights} == top
+    assert {id(w) for w in weights} == top
 
 
 def test_the_batcher_refuses_too_few_examples():
     """Gemini review, round 1: fewer examples than one batch made the batcher loop forever."""
     with pytest.raises(ValueError):
-        Batcher(EXAMPLES[:3], TOKENIZER, 4, random.Random(0))
+        Batcher(EXAMPLES[:3], 4, random.Random(0))
 
 
 def test_train_layers_is_for_the_dense_kind_only():
     """Gemini review, round 1: on a looped model it froze the gates at 0, so the extra passes never counted."""
     with pytest.raises(ValueError, match="dense"):
-        Trainer(small_model(Looped()), Looped(), TOKENIZER, TrainingSettings(train_layers=2))
+        prepare(small_model(Looped()), Looped(), TrainingSettings(train_layers=2))
 
 
 def test_the_step_schedule_never_goes_below_10_percent():
@@ -213,17 +218,18 @@ def test_the_step_schedule_never_goes_below_10_percent():
 
 def test_the_moe_padding_mask_is_cleared_even_after_an_error(monkeypatch):
     model = small_model(MixtureOfExperts())
-    trainer = Trainer(model, MixtureOfExperts(), TOKENIZER, TrainingSettings())
-    monkeypatch.setattr(model, "hidden_states", lambda ids: 1 / 0)
+    monkeypatch.setattr(training, "hidden_states", lambda model, ids: 1 / 0)
     with pytest.raises(ZeroDivisionError):
-        trainer.losses(*a_batch())
+        loss(model, MixtureOfExperts(), a_batch())
     assert all(part.real is None for part in MixtureOfExperts.expert_parts(model))
 
 
 def test_the_balance_loss_is_computed_only_while_training():
     model = small_model(MixtureOfExperts()).eval()
     ids, _, real = a_batch()
-    assert MixtureOfExperts().training_pass(model, ids, real)[1].item() == 0
+    with MixtureOfExperts().training_pass(model, real) as training_pass:
+        hidden_states(model, ids)
+        assert training_pass.extra_loss().item() == 0
 
 
 def test_a_top_1_router_learns_from_the_answers():
@@ -239,10 +245,9 @@ def test_a_top_1_router_learns_from_the_answers():
 def test_train_layers_counts_from_the_top_and_zero_trains_everything():
     """Gemini review, round 2: 30 of 30 layers unfroze the embeddings, and 0 did not undo an earlier freeze."""
     model = small_model()
-    Trainer(model, Dense(), TOKENIZER, TrainingSettings(train_layers=4))
+    model.weights_to_train(4)
     assert not model.model.embed_tokens.weight.requires_grad and model.model.layers[0].mlp.up_proj.weight.requires_grad
-    trainer = Trainer(model, Dense(), TOKENIZER, TrainingSettings(train_layers=0))
-    assert len(trainer.weights) == len(model.parameters())
+    assert len(model.weights_to_train(0)) == len(model.parameters())
 
 
 def test_impossible_kind_settings_are_refused():
@@ -262,23 +267,25 @@ def test_an_old_balance_loss_is_cleared_by_the_next_forward_pass():
     model = small_model(MixtureOfExperts())
     parts = MixtureOfExperts.expert_parts(model)
     model.train()
-    model(a_batch()[0])
+    hidden_states(model, a_batch()[0])
     assert all(part.balance_loss is not None for part in parts)
     model.eval()
-    model(a_batch()[0])
+    hidden_states(model, a_batch()[0])
     assert all(part.balance_loss is None for part in parts)
 
 
 def test_an_unknown_schedule_is_refused():
     """Gemini review, round 3: any other word silently meant the step schedule."""
     with pytest.raises(ValueError, match="schedule"):
-        Trainer(small_model(), Dense(), TOKENIZER, TrainingSettings(schedule="clock"))
+        prepare(small_model(), Dense(), TrainingSettings(schedule="clock"))
 
 
 def test_the_balance_loss_is_counted_once():
     model = small_model(MixtureOfExperts()).train()
     ids, _, real = a_batch()
-    _, extra = MixtureOfExperts().training_pass(model, ids, real)
+    with MixtureOfExperts().training_pass(model, real) as training_pass:
+        hidden_states(model, ids)
+        extra = training_pass.extra_loss()
     assert extra.item() > 0 and all(part.balance_loss is None for part in MixtureOfExperts.expert_parts(model))
 
 
@@ -289,19 +296,19 @@ def test_old_gradients_do_not_change_the_first_step():
         if stale:
             for weight in model.parameters():
                 weight.grad = np.full_like(weight.data, 100.0)
-        Trainer(model, Dense(), TOKENIZER, TrainingSettings(steps=1, batch=4)).train(EXAMPLES)
+        fine_tune(model, Dense(), TOKENIZER, EXAMPLES, TrainingSettings(steps=1, batch=4))
         return model.model.layers[0].mlp.up_proj.weight.data.copy()
     assert np.array_equal(first_step(stale=False), first_step(stale=True))
 
 
 def test_a_speed_test_is_recorded_as_one_and_settings_are_checked():
     """Gemini review, round 4: a speed test reported its planned steps as 60 and "planned steps done"."""
-    run = Trainer(small_model(), Dense(), TOKENIZER, TrainingSettings(batch=4)).train(EXAMPLES, speedtest=2)
+    run = fine_tune(small_model(), Dense(), TOKENIZER, EXAMPLES, TrainingSettings(batch=4), speedtest=2)
     assert run["steps_planned"] == 2 and run["stop"] == "speed test done"
     assert TrainingSettings(schedule="time").planned_steps() > 60 and TrainingSettings().planned_steps() == 60
     for settings in (TrainingSettings(train_layers=99), TrainingSettings(minutes=0)):
         with pytest.raises(ValueError):
-            Trainer(small_model(), Dense(), TOKENIZER, settings)
+            prepare(small_model(), Dense(), settings)
     with pytest.raises(ValueError):
         TimeSchedule(0, 5)
 
@@ -310,7 +317,7 @@ def test_one_training_step_uses_training_mode():
     """Gemini review, round 8: train_step on a model in test mode (as Checkpoint.load gives it) left the MoE
     layers in test mode, so they made no load-balancing loss."""
     model = small_model(MixtureOfExperts()).eval()
-    Trainer(model, MixtureOfExperts(), TOKENIZER, TrainingSettings()).train_step(*a_batch(), lr=2e-4)
+    step(model, MixtureOfExperts(), optimizer(model.weights_to_train(), 2e-4), a_batch(), 2e-4, 0.01)
     assert model.training
 
 
@@ -324,8 +331,8 @@ def test_the_moe_losses_are_cleared_after_an_error_midway():
         raise ZeroDivisionError
     parts[1].forward = fail  # the second expert part fails; the first one has made its loss by then
     ids, _, real = a_batch()
-    with pytest.raises(ZeroDivisionError):
-        MixtureOfExperts().training_pass(model, ids, real)
+    with pytest.raises(ZeroDivisionError), MixtureOfExperts().training_pass(model, real):
+        hidden_states(model, ids)
     assert all(part.balance_loss is None and part.real is None for part in parts)
 
 
@@ -333,10 +340,9 @@ def test_training_ends_in_test_mode_even_after_an_error(monkeypatch):
     """Gemini review of the NumPy version, round 2: when a step failed, the model stayed in training mode, where
     its MoE layers keep making balance losses."""
     model = small_model(MixtureOfExperts())
-    trainer = Trainer(model, MixtureOfExperts(), TOKENIZER, TrainingSettings(steps=3, batch=4))
-    monkeypatch.setattr(trainer, "train_step", lambda *args: 1 / 0)
+    monkeypatch.setattr(training, "step", lambda *args: 1 / 0)
     with pytest.raises(ZeroDivisionError):
-        trainer.train(EXAMPLES)
+        fine_tune(model, MixtureOfExperts(), TOKENIZER, EXAMPLES, TrainingSettings(steps=3, batch=4))
     assert not model.training
 
 
@@ -346,9 +352,9 @@ def test_impossible_training_numbers_are_refused():
     for settings in (TrainingSettings(minutes=float("nan")), TrainingSettings(lr=-2e-4), TrainingSettings(warmup=-1),
                      TrainingSettings(balance_weight=-0.01), TrainingSettings(steps=-5), TrainingSettings(batch=0)):
         with pytest.raises(ValueError):
-            Trainer(small_model(), Dense(), TOKENIZER, settings)
+            prepare(small_model(), Dense(), settings)
     with pytest.raises(ValueError, match="speedtest"):
-        Trainer(small_model(), Dense(), TOKENIZER, TrainingSettings(batch=4)).train(EXAMPLES, speedtest=-1)
+        fine_tune(small_model(), Dense(), TOKENIZER, EXAMPLES, TrainingSettings(batch=4), speedtest=-1)
 
 
 def test_endless_or_undefined_numbers_are_refused():
@@ -356,7 +362,7 @@ def test_endless_or_undefined_numbers_are_refused():
     went through the checks and broke the weights."""
     for settings in (TrainingSettings(lr=float("inf")), TrainingSettings(balance_weight=float("nan"))):
         with pytest.raises(ValueError):
-            Trainer(small_model(), Dense(), TOKENIZER, settings)
+            prepare(small_model(), Dense(), settings)
 
 
 def test_a_looped_kind_checks_its_settings_when_made():

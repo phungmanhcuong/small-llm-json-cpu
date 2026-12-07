@@ -21,9 +21,10 @@ if __name__ == "__main__":  # first, before NumPy is imported: it reads the numb
     smalljson.use_threads(smalljson.threads_option())
 
 # These imports load NumPy, so they must stay below the line above.
+from smalljson.core.training import fine_tune
 from smalljson.parts.kinds import KINDS, ModelKind
-from smalljson.parts.training.training import Trainer, TrainingSettings
-from smalljson.support.checkpoint import Checkpoint, count_weights
+from smalljson.parts.training import TrainingSettings
+from smalljson.support.checkpoint import Checkpoint
 from smalljson.support.data import JsonlFile
 from smalljson.support.hub import BASE_MODEL, model_folder
 
@@ -77,7 +78,7 @@ def main():
     cli.add_argument("--seed", type=int, default=0)
     cli.add_argument("--speedtest", type=int, default=0, help="time this many steps, then stop; saves nothing")
     options = cli.parse_args()
-    # Trainer checks these too; checking here as well stops a bad command before the slow model load.
+    # TrainingSettings.check refuses these too; checking here as well stops a bad command before the slow model load.
     if options.train_layers and options.arch != "dense":
         cli.error("--train-layers works with --arch dense only")
     finite = all(math.isfinite(number) for number in (options.minutes, options.lr, options.balance))
@@ -91,18 +92,20 @@ def main():
     loaded = time.monotonic()
     base, model, kind = model_and_kind(options, cli)
     tokenizer = base.tokenizer()
-    trainer = Trainer(model, kind, tokenizer, TrainingSettings(
+    settings = TrainingSettings(
         steps=options.steps, minutes=options.minutes, batch=options.batch, lr=options.lr, warmup=options.warmup,
-        schedule=options.schedule, balance_weight=options.balance, train_layers=options.train_layers, seed=options.seed))
+        schedule=options.schedule, balance_weight=options.balance, train_layers=options.train_layers, seed=options.seed)
+    settings.check(kind, options.speedtest)
+    training = model.weights_to_train(options.train_layers)
     trained = f"top {options.train_layers} layers; the embeddings stay frozen" if options.train_layers else "all"
-    print(f"model {options.model} as {options.arch}: {count_weights(model):,} weights, training "
-          f"{sum(w.data.size for w in trainer.weights):,} ({trained}), "
+    print(f"model {options.model} as {options.arch}: {model.count_weights():,} weights, training "
+          f"{sum(w.data.size for w in training):,} ({trained}), "
           f"{options.threads} threads; loaded in {time.monotonic() - loaded:.1f} s", flush=True)
 
     examples = JsonlFile(Path(options.data) / "train.jsonl").examples()
     for extra in options.extra:
         examples += JsonlFile(extra).examples()
-    run = trainer.train(examples, options.speedtest)
+    run = fine_tune(model, kind, tokenizer, examples, settings, options.speedtest)
     if options.speedtest:
         timed = [row["seconds"] for row in run["log"][1:]] or [run["log"][0]["seconds"]]
         which = f"mean of {len(timed)} steps after the first" if len(run["log"]) > 1 else \

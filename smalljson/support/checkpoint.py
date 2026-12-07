@@ -32,11 +32,11 @@ class Checkpoint:
         return ModelKind.from_dict(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else Dense()
 
     def tokenizer(self, split_digits=None):
-        return ByteLevelBPETokenizer.from_file(self.folder / "tokenizer.json", split_digits)
+        return read_tokenizer(self.folder / "tokenizer.json", split_digits)
 
     def load(self):
         """Returns the model (32-bit numbers, in test mode) and its kind."""
-        config = ModelConfig.from_file(self.folder / "config.json")
+        config = read_config(self.folder / "config.json")
         kind = self.kind()
         with no_random_weights():  # every weight is read from the file below
             model = LanguageModel(config)
@@ -63,7 +63,7 @@ class Checkpoint:
         """half=True stores 16-bit weights (bfloat16), which halves the file: the release models are stored this
         way. tokenizer_file is copied into the folder, unless it is None or already there."""
         self.folder.mkdir(parents=True, exist_ok=True)
-        model.config.save(self.folder / "config.json")
+        (self.folder / "config.json").write_text(json.dumps(model.config.to_dict(), indent=1) + "\n", encoding="utf-8")
         tied = model.config.tie_word_embeddings
         weights = {name: values for name, values in model.state_dict().items()
                    if not (tied and name == "lm_head.weight")}  # the tied output layer is the embedding table
@@ -89,6 +89,11 @@ class Checkpoint:
         return renamed
 
 
-def count_weights(model):
-    """Every weight once: a shared weight (the tied output layer, a looped layer) counts once."""
-    return sum(weight.data.size for weight in model.parameters())
+def read_tokenizer(path, split_digits=None):
+    """The tokenizer of a tokenizer.json file (split_digits: see ByteLevelBPETokenizer.from_spec)."""
+    return ByteLevelBPETokenizer.from_spec(json.loads(Path(path).read_text(encoding="utf-8")), split_digits, path)
+
+
+def read_config(path):
+    """The model sizes of a config.json file."""
+    return ModelConfig.from_dict(json.loads(Path(path).read_text(encoding="utf-8")), path)

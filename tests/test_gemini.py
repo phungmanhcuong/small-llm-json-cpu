@@ -347,13 +347,13 @@ def test_text_files_are_read_and_written_as_utf_8(tmp_path):
     the computer's default text encoding, which on Windows is not UTF-8 (a reply with a dash could not be read).
     Python can warn about every such place (-X warn_default_encoding); here a warning is an error."""
     code = (f"from pathlib import Path\n"
-            f"from smalljson.parts.evaluation.evaluation import StrictScorer\n"
+            f"from smalljson.support.evaluating import rescore\n"
             f"from smalljson.support.gemini import GeminiPromptBuilder, GeminiReplies\n"
             f"out = Path({str(tmp_path)!r})\n"
             f"GeminiPromptBuilder(per_send=1).write(out, sends=1)\n"
             f"(out / 'reply.md').write_text('g1_001\\treply \\u2014 thanks\\n', encoding='utf-8')\n"
             f"print(list(GeminiReplies(out / 'answers.jsonl').lines([out / 'reply.md'])))\n"
-            f"StrictScorer().rescore(out)\n")
+            f"rescore(out)\n")
     done = subprocess.run([sys.executable, "-X", "warn_default_encoding", "-W", "error::EncodingWarning", "-c", code],
                           capture_output=True, text=True, cwd=ROOT, check=False)
     assert done.returncode == 0, done.stderr[-500:]
