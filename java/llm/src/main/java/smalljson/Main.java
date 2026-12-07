@@ -4,15 +4,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.ToIntFunction;
 
-import smalljson.cli.Arguments;
-import smalljson.cli.Evaluate;
-import smalljson.cli.Export;
-import smalljson.cli.GeminiData;
-import smalljson.cli.MakeData;
-import smalljson.cli.MakeResults;
-import smalljson.cli.Train;
-import smalljson.cli.TryModel;
 import smalljson.math.MatMul;
+import smalljson.support.cli.Arguments;
+import smalljson.support.cli.Evaluate;
+import smalljson.support.cli.Export;
+import smalljson.support.cli.GeminiData;
+import smalljson.support.cli.MakeData;
+import smalljson.support.cli.MakeResults;
+import smalljson.support.cli.Train;
+import smalljson.support.cli.TryModel;
 
 /**
  * The Java version's one command. Each job does what one of the Python version's scripts does, with the same
