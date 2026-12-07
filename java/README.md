@@ -44,7 +44,7 @@ flowchart TD
     M --> L["loss: how wrong the scores were, on the answer's tokens only"]
     L --> G["backward: a gradient for every trained weight"]
     G --> W["clip, then AdamW: every trained weight moves a little"]
-    W -->|the next step| B
+    W -->|the next step, with new examples| E
     T["testing: a message as a prompt"] --> R["write: one token at a time"]
     R --> S["score: are all 7 fields exactly right?"]
 ```
@@ -73,11 +73,11 @@ flowchart TD
 - The *loss* says how wrong the guesses were. The 49,152 scores become chances that add up to 1 (softmax: a bigger
   score gets a much bigger chance). For one token, the loss is minus the natural log (ln) of the chance given to the
   right token: about 0.01 when that chance is 0.99, and 4.6 when it is 0.01. Lower is better, and 0 would be
-  perfect. A step's loss is the average over all the answer tokens in the batch (MoE adds a second, small loss; see
-  below). This loss is called cross-entropy.
+  perfect. This loss is called cross-entropy. The loss a step reports is its average over all the answer tokens in
+  the batch; for MoE, the step also lowers a second, small loss (see below).
 - A *gradient* says, for one weight, which way the loss goes up, and how steeply. Each step moves the weight a
   little the other way. `backward()` goes back through the steps that made the loss and finds the gradients of all
-  the weights ([lesson 5](../docs/learn/05-training.md) shows how).
+  the weights being trained ([lesson 5](../docs/learn/05-training.md) shows how).
 - *Clipping*: take all the gradients as one long list of numbers and measure its size (the square root of the sum
   of the squares). If the size is above 1, every gradient is shrunk by the same factor, so one odd batch cannot
   throw training off.
@@ -226,7 +226,8 @@ loop written by hand, in two versions:
 - **Vector loops** (`math.VectorMatMul`), with the JDK's vector API: each step works on 4 numbers at once and
   keeps a 4 x 16 block of the result in the CPU's registers. The vector API is an "incubator" part of Java 17, so
   Java must be started with `--add-modules jdk.incubator.vector`. `java/smalljson.sh` does that.
-- **Plain loops** (`math.MatMul`), used when that setting is missing. About 5 times slower.
+- **Plain loops** (`math.MatMul`), used when that setting is missing: 16 s a step on the M1 Pro, against 3.8 s for
+  the fastest vector setup (the table below).
 
 Both add up every number in the same order whatever the number of threads, so a result never depends on it.
 

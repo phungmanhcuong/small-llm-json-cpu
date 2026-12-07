@@ -100,10 +100,9 @@ public final class Core {
 
     /**
      * AdamW as this project uses it: its two running averages keep 0.9 (of the gradient) and 0.95 (of its square) of
-     * their old value at each step. Each weight moves by the first average divided by the square root of the second,
-     * so its step is at most about the learning rate, whatever the size of its gradients; when a gradient keeps
-     * flipping sign, the first average stays near 0 and the weight hardly moves. 1e-8 keeps it from dividing by
-     * zero; no weight decay.
+     * their old value at each step. Each step subtracts lr * m / (sqrt(v) + 1e-8) from a weight, where m and v
+     * are the two averages, each corrected for the first few steps. So no step is much bigger than lr, and a
+     * weight whose gradient keeps flipping sign hardly moves (m stays near 0). No weight decay.
      */
     public static AdamW optimizer(List<Parameter> weights, double lr) {
         return new AdamW(weights, lr, 0.9, 0.95, 1e-8, 0.0);
@@ -116,11 +115,11 @@ public final class Core {
         optimizer.setLr(lr);
         optimizer.zeroGrad();  // forget the last step's gradients
         Losses losses = loss(model, kind, batch);
-        // backward() follows every operation back from the loss, so every weight gets its gradient. MoE's balance
-        // loss counts a little (balanceWeight); the other kinds have none.
+        // backward() follows every operation back from the loss, so every weight being trained gets its gradient.
+        // MoE's balance loss counts a little (balanceWeight); the other kinds have none.
         losses.answer().add(losses.extra().mul((float) balanceWeight)).backward();
         AdamW.clipGradNorm(optimizer.weights(), 1.0);  // all gradients together longer than 1: shrink them to 1
-        optimizer.step();  // every weight moves a little, against its gradient
+        optimizer.step();  // every weight being trained moves a little, against its gradient
         return losses.answer().item();  // only the answer loss, so that the three kinds compare fairly
     }
 
