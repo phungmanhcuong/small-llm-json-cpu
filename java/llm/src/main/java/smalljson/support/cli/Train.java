@@ -58,14 +58,12 @@ public final class Train {
         o.put("model", options.value("--model", ModelFiles.BASE_MODEL));
         o.put("arch", options.value("--arch", "dense"));
         o.put("loops", options.intValue("--loops", 2));
-        String loopStart = options.value("--loop-start", null);
-        o.put("loop_start", loopStart == null ? null : Integer.parseInt(loopStart));
+        o.put("loop_start", options.optionalInt("--loop-start"));
         o.put("experts", options.intValue("--experts", 4));
         o.put("topk", options.intValue("--topk", 2));
         o.put("moe_every", options.intValue("--moe-every", 2));
         o.put("balance", options.doubleValue("--balance", 0.01));
-        String steps = options.value("--steps", null);
-        o.put("steps", steps == null ? null : Integer.parseInt(steps));
+        o.put("steps", options.optionalInt("--steps"));
         o.put("minutes", options.doubleValue("--minutes", 9.5));
         o.put("batch", options.intValue("--batch", 8));
         o.put("lr", options.doubleValue("--lr", 2e-4));
@@ -86,9 +84,13 @@ public final class Train {
         if ((Integer) o.get("threads") < 1) {
             throw new Arguments.UsageError("--threads must be at least 1");
         }
-        // Trainer checks these too; checking here as well stops a bad command before the slow model load.
+        // TrainingSettings.check checks these too; checking here as well stops a bad command before the slow
+        // model load.
         if ((Integer) o.get("train_layers") != 0 && !arch.equals("dense")) {
             throw new Arguments.UsageError("--train-layers works with --arch dense only");
+        }
+        if ((Integer) o.get("train_layers") < 0) {
+            throw new Arguments.UsageError("--train-layers must be 0 (every weight) or more");
         }
         double minutes = (Double) o.get("minutes");
         double lr = (Double) o.get("lr");

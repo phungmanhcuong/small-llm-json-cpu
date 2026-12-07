@@ -89,6 +89,8 @@ public final class StrictScorer {
             if (got == null) {
                 got = Map.of();  // an invalid output gets no field right
             }
+            // exact: the same keys as the right answer, each value the same; the per-field counts below always
+            // cover the task's 7 fields
             boolean all = got.keySet().equals(answer.keySet());
             for (Map.Entry<String, Object> field : answer.entrySet()) {
                 all &= got.containsKey(field.getKey()) && same(got.get(field.getKey()), field.getValue());

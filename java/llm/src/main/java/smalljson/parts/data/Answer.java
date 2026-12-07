@@ -35,6 +35,11 @@ public record Answer(String action, String item, int quantity, String day, Strin
         return Json.compact(toMap());
     }
 
+    /** A whole number read from JSON (a Long), or one this class wrote into a map (an Integer). */
+    private static int quantity(Object value) {
+        return value instanceof Integer ? (Integer) value : Math.toIntExact((Long) value);
+    }
+
     /** An answer from a data file's {@code "answer"} object (other keys are ignored, as in Python). */
     public static Answer fromMap(Map<String, Object> values) {
         for (String field : Task.FIELDS) {
@@ -43,7 +48,7 @@ public record Answer(String action, String item, int quantity, String day, Strin
             }
         }
         return new Answer((String) values.get("action"), (String) values.get("item"),
-                          Math.toIntExact((Long) values.get("quantity")), (String) values.get("day"),
+                          quantity(values.get("quantity")), (String) values.get("day"),
                           (String) values.get("time"), (String) values.get("place"), (Boolean) values.get("urgent"));
     }
 }

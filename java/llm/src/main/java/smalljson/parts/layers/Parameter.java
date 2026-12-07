@@ -9,7 +9,7 @@ public final class Parameter extends Tensor {
         requiresGrad = true;
     }
 
-    /** Whether training moves this weight (the trainer freezes the lower layers with train_layers). */
+    /** Whether training moves this weight (LanguageModel.weightsToTrain freezes the lower layers with train_layers). */
     public void setRequiresGrad(boolean wanted) {
         requiresGrad = wanted;
     }

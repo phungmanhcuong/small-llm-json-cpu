@@ -34,6 +34,7 @@ public final class ModelConfig {
      * messages. Settings missing from it get the defaults of Hugging Face's Llama, not SmolLM2's.
      */
     public static ModelConfig fromMap(Map<String, Object> values, String source) {
+        values = new LinkedHashMap<>(values);  // a copy, so the caller's map stays as it was
         for (Map.Entry<String, Object> setting : LLAMA_DEFAULTS.entrySet()) {
             if (values.get(setting.getKey()) == null) {
                 values.put(setting.getKey(), setting.getValue());
@@ -70,7 +71,7 @@ public final class ModelConfig {
         config.headDim = whole(values.get("head_dim"));
         config.rmsNormEps = (Number) values.get("rms_norm_eps");
         config.ropeTheta = (Number) values.get("rope_theta");
-        config.maxPositionEmbeddings = whole(values.getOrDefault("max_position_embeddings", 8192L));
+        config.maxPositionEmbeddings = whole(values.get("max_position_embeddings"));
         config.tieWordEmbeddings = (Boolean) values.get("tie_word_embeddings");
         return config;
     }

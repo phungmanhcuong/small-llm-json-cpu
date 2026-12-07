@@ -105,7 +105,8 @@ public final class Checkpoint {
         }
         Module.LoadResult result = model.loadStateDict(weights);
         // A tied table is stored under one of its two names: SmolLM2 keeps model.embed_tokens.weight, other savers
-        // keep lm_head.weight. Either is fine, as long as the other one is the only name missing.
+        // keep lm_head.weight. Either is fine, as long as the other one is the only name missing: in the model both
+        // names point at the same weight table, so loading one fills both.
         Set<String> missing = new TreeSet<>(result.missing());
         Set<String> names = Set.of("lm_head.weight", "model.embed_tokens.weight");
         if (config.tieWordEmbeddings && missing.stream().filter(names::contains).count() == 1) {

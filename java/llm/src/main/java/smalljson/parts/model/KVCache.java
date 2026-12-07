@@ -43,7 +43,10 @@ public final class KVCache {
         return entries.computeIfAbsent(number, n -> new Entry());
     }
 
-    /** How many tokens are stored already. */
+    /**
+     * How many tokens are stored already. Each pass over the tokens adds them once to entry 0 (the first layer),
+     * so entry 0 tells, even with the looped kind's extra passes, which have entries of their own.
+     */
     public int length() {
         return entries.containsKey(0) ? entries.get(0).length() : 0;
     }

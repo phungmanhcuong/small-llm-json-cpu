@@ -61,7 +61,7 @@ public class TrainingTest {
         return model;
     }
 
-    public static Batcher.Batch aBatch(int size) {
+    public static Batch aBatch(int size) {
         return Core.encode(EXAMPLES.subList(0, size), TOKENIZER);
     }
 
@@ -76,12 +76,12 @@ public class TrainingTest {
 
     @Test
     void labelsScoreOnlyTheAnswer() {
-        Batcher.Batch batch = aBatch(3);
+        Batch batch = aBatch(3);
         int end = TOKENIZER.tokenId(PromptFormat.END);
         for (int row = 0; row < 3; row++) {
             List<Integer> scored = new ArrayList<>();
             for (int label : batch.labels()[row]) {
-                if (label != Batcher.NOT_SCORED) {
+                if (label != Batch.NOT_SCORED) {
                     scored.add(label);
                 }
             }
@@ -94,7 +94,7 @@ public class TrainingTest {
             int prompt = TOKENIZER.encode(new PromptFormat().prompt(example.message())).size();
             for (int t = 0; t < batch.ids()[row].length; t++) {
                 if (t < prompt || t >= length) {
-                    assertEquals(Batcher.NOT_SCORED, batch.labels()[row][t]);
+                    assertEquals(Batch.NOT_SCORED, batch.labels()[row][t]);
                 }
                 if (t >= length) {
                     assertEquals(end, batch.ids()[row][t]);  // padding after the text
@@ -110,15 +110,15 @@ public class TrainingTest {
         var batches = new Batcher(EXAMPLES, 4, new PythonRandom(0)).iterator();
         List<Example> byMessage = EXAMPLES;
         for (Object one : (List<Object>) recorded.get("batches")) {
-            Batcher.Batch batch = Core.encode(batches.next(), TOKENIZER);
+            Batch batch = Core.encode(batches.next(), TOKENIZER);
             List<Object> messages = (List<Object>) one;
-            Batcher.Batch want = Core.encode(
+            Batch want = Core.encode(
                 messages.stream().map(m -> byMessage.stream().filter(e -> e.message().equals(m)).findFirst()
                     .orElseThrow()).collect(java.util.stream.Collectors.toList()), TOKENIZER);
             assertTrue(java.util.Arrays.deepEquals(want.ids(), batch.ids()), "the batch's examples differ");
         }
         Map<String, Object> first = (Map<String, Object>) recorded.get("first");
-        Batcher.Batch batch = Core.encode(new Batcher(EXAMPLES, 4, new PythonRandom(0)).iterator().next(), TOKENIZER);
+        Batch batch = Core.encode(new Batcher(EXAMPLES, 4, new PythonRandom(0)).iterator().next(), TOKENIZER);
         assertTrue(java.util.Arrays.deepEquals(ints(first.get("ids")), batch.ids()));
         assertTrue(java.util.Arrays.deepEquals(ints(first.get("labels")), batch.labels()));
         assertTrue(java.util.Arrays.deepEquals(flags(first.get("real")), batch.real()));
@@ -127,7 +127,7 @@ public class TrainingTest {
     @Test
     void paddingAfterTheTextChangesNothing() {  // why training needs no padding mask
         LanguageModel model = smallModel(null);
-        Batcher.Batch batch = aBatch(3);
+        Batch batch = aBatch(3);
         try (var off = Tensor.noGrad()) {
             float[] together = model.hiddenStates(batch.ids()).data;
             int width = batch.ids()[0].length;
@@ -147,7 +147,7 @@ public class TrainingTest {
     @Test
     void theAnswerLossIsCrossEntropyOnTheAnswerTokens() {
         LanguageModel model = smallModel(null);
-        Batcher.Batch batch = aBatch(3);
+        Batch batch = aBatch(3);
         try (var off = Tensor.noGrad()) {
             float[] logits = model.forward(batch.ids()).data;
             int width = batch.ids()[0].length;
@@ -157,7 +157,7 @@ public class TrainingTest {
             for (int b = 0; b < 3; b++) {
                 for (int t = 0; t + 1 < width; t++) {
                     int target = batch.labels()[b][t + 1];
-                    if (target == Batcher.NOT_SCORED) {
+                    if (target == Batch.NOT_SCORED) {
                         continue;
                     }
                     int at = (b * width + t) * vocabulary;
@@ -218,7 +218,7 @@ public class TrainingTest {
     void trainingGivesWhatPytorchGave() {
         Map<String, Object> reference = (Map<String, Object>) Repo.json("tests/fixtures/torch_reference/reference.json");
         Map<String, Object> batchJson = (Map<String, Object>) reference.get("batch");
-        Batcher.Batch batch = new Batcher.Batch(ints(batchJson.get("ids")), ints(batchJson.get("labels")),
+        Batch batch = new Batch(ints(batchJson.get("ids")), ints(batchJson.get("labels")),
                                                 flags(batchJson.get("real")));
         for (ModelKind kind : List.of(new Dense(), new Looped(), new MixtureOfExperts())) {
             String name = kind.name();
@@ -355,7 +355,7 @@ public class TrainingTest {
     void impossibleSettingsAreRefused() {
         assertThrows(IllegalArgumentException.class, () -> new Batcher(EXAMPLES.subList(0, 3), 4, new PythonRandom(0)));
         List<TrainingSettings> wrong = new ArrayList<>();
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < 11; i++) {
             wrong.add(new TrainingSettings());
         }
         wrong.get(0).minutes = Double.NaN;
@@ -367,6 +367,8 @@ public class TrainingTest {
         wrong.get(6).lr = Double.POSITIVE_INFINITY;
         wrong.get(7).balanceWeight = Double.NaN;
         wrong.get(8).schedule = "clock";
+        wrong.get(9).schedule = null;  // refused with a reason, not a NullPointerException
+        wrong.get(10).trainLayers = -1;
         for (TrainingSettings settings : wrong) {
             assertThrows(IllegalArgumentException.class, () -> settings.check(new Dense(), 0));
         }
@@ -413,7 +415,7 @@ public class TrainingTest {
     @Test
     void theBalanceLossIsMadeOnlyInTrainingAndCountedOnce() {
         LanguageModel model = smallModel(new MixtureOfExperts());
-        Batcher.Batch batch = aBatch(3);
+        Batch batch = aBatch(3);
         model.eval();
         assertEquals(0f, new MixtureOfExperts().trainingPass(model, batch.ids(), batch.real()).extraLoss().item());
         Core.step(model, new MixtureOfExperts(), Core.optimizer(model.weightsToTrain(0), 2e-4), batch, 2e-4,

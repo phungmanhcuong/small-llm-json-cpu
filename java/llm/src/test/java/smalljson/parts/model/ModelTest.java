@@ -160,6 +160,22 @@ class ModelTest {
     }
 
     @Test
+    void writingSwitchesTheModelToTestMode() {  // in training mode, MoE layers would keep making balance losses
+        LanguageModel model = tiny();
+        model.train(true);
+        Core.write(model, List.of(new int[] {5, 17}), -1, 0, 2);
+        assertFalse(model.isTraining());
+    }
+
+    @Test
+    void settingsReadFromAMapLeaveItAsItWas() {  // the map may even be one that cannot change
+        Map<String, Object> values = Map.of("hidden_size", 64L, "num_attention_heads", 4L);
+        ModelConfig config = ModelConfig.fromMap(values, "a test map");
+        assertEquals(64, config.hiddenSize);
+        assertEquals(2, values.size());
+    }
+
+    @Test
     void aBatchWithPaddingWritesWhatEachPromptWritesAlone() {
         List<int[]> prompts = List.of(new int[] {5, 17, 42, 9, 77, 3}, new int[] {60, 2, 33},
                                       new int[] {8, 91, 14, 72, 5, 46, 39, 27, 11});

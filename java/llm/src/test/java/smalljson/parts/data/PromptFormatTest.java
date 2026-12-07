@@ -8,6 +8,12 @@ import org.junit.jupiter.api.Test;
 
 /** The prompt text and the answer text (Python: smalljson/prompt.py and smalljson/task.py). */
 class PromptFormatTest {
+    @Test
+    void anAnswerSurvivesTheTripThroughAMap() {  // toMap() keeps the quantity as an Integer; JSON gives a Long
+        Answer answer = new Answer("pickup", "box", 2, "today", "09:00", "North Gate", false);
+        assertEquals(answer, Answer.fromMap(answer.toMap()));
+    }
+
     private final PromptFormat format = new PromptFormat();
     private final Answer answer = new Answer("pickup", "box", 3, "Monday", "09:15", "Mill Lane", true);
 

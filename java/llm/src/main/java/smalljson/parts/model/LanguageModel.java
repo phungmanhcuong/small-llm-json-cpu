@@ -50,7 +50,10 @@ public final class LanguageModel extends Module {
         return lmHead;
     }
 
-    /** The last layer's numbers for every token: (batch, length, 576). Positions follow the cache when not given. */
+    /**
+     * The last layer's numbers for every token: (batch, length, 576). Without positions, every row counts as
+     * unpadded and starts after the tokens already in the cache; left-padded rows (writing) must give theirs.
+     */
     public Tensor hiddenStates(int[][] ids, int[][] positions, boolean[][] mask, KVCache cache) {
         if (positions == null) {  // after the tokens already in the cache, if any
             int start = cache != null ? cache.length() : 0;
@@ -74,7 +77,9 @@ public final class LanguageModel extends Module {
 
     /**
      * The weights that training moves: every weight (topLayers 0), or only the top topLayers layers and the final
-     * norm. With topLayers above 0, the embedding table, and so the tied output layer, stays frozen.
+     * norm. With topLayers above 0, the embedding table, and so the tied output layer, stays frozen. For the dense
+     * kind only: TrainingSettings.check refuses train_layers for the others, whose own new parts (the loop gates,
+     * the MoE routers) would stay frozen.
      */
     public List<Parameter> weightsToTrain(int topLayers) {
         int count = model.layers().size();

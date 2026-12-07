@@ -31,7 +31,7 @@ public final class TrainingSettings {
             throw new IllegalArgumentException("train_layers works with the dense kind only: it would freeze the looped "
                                                + "gates, or the MoE routers and experts of the lower layers");
         }
-        if (!schedule.equals("steps") && !schedule.equals("time")) {
+        if (!"steps".equals(schedule) && !"time".equals(schedule)) {
             throw new IllegalArgumentException("unknown schedule '" + schedule + "': use \"steps\" or \"time\"");
         }
         boolean finite = Double.isFinite(minutes) && Double.isFinite(lr) && Double.isFinite(balanceWeight);
@@ -39,6 +39,9 @@ public final class TrainingSettings {
                 || (steps != null && steps < 1)) {
             throw new IllegalArgumentException("minutes (a real number) and lr must be above 0, warmup and "
                                                + "balance_weight 0 or more, batch and steps at least 1");
+        }
+        if (trainLayers < 0) {
+            throw new IllegalArgumentException("train_layers must be 0 (every weight) or more");
         }
         if (speedtest < 0) {
             throw new IllegalArgumentException("speedtest must be 0 (train for real) or more");

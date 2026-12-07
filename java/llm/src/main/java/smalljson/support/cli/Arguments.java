@@ -46,6 +46,16 @@ public final class Arguments {
         return fallback;
     }
 
+    /** A whole number, or null when the option is not given. */
+    public Integer optionalInt(String name) {
+        String value = value(name, null);
+        try {
+            return value == null ? null : Integer.valueOf(value);
+        } catch (NumberFormatException wrong) {
+            throw new UsageError(name + " needs a whole number, not " + value);
+        }
+    }
+
     public int intValue(String name, int fallback) {
         String value = value(name, null);
         try {

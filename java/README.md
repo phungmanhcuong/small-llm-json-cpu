@@ -13,6 +13,18 @@ results tables.
 [`Core.java`](llm/src/main/java/smalljson/core/Core.java) shows how the model learns, in one file. Read it first:
 every other class is a detail of one of its steps.
 
+**One example.** Training shows the model a message and the JSON answer it should write, as one text. Only the
+last line, the answer, is scored:
+
+```text
+<|im_start|>user
+Turn this request into JSON: Hi! Please grab eleven parcels from Castle Street. Time: tmrw at quarter to 2 in the afternoon. ASAP please. Thank you.<|im_end|>
+<|im_start|>assistant
+{"action":"pickup","item":"parcel","quantity":11,"day":"tomorrow","time":"13:45","place":"Castle Street","urgent":true}<|im_end|>
+```
+
+The text is cut into tokens: pieces of words, of which the model knows 49,152. Each token becomes a number.
+
 ```mermaid
 flowchart TD
     E["an example: a message and its JSON answer"] --> B["encode: the prompt's tokens, then the answer's"]
@@ -33,6 +45,12 @@ flowchart TD
 | `encode` | an example as a row of tokens: the prompt, then the answer; only the answer is scored | `PromptFormat`, `ByteLevelBpeTokenizer`, `Batcher.pad` |
 | `answers`, `write` | testing: the model writes each answer one token at a time, keeping a cache of what it has read | `LeftPaddedBatch`, `KVCache` |
 | `score` | an answer counts only if all 7 fields are exactly right | `StrictScorer` |
+
+**The words on the page.** A weight is one of the model's 135 million numbers. The loss says how wrong the model's
+guesses were. A gradient says, for one weight, which way to move it to make the loss smaller; `backward()` finds
+them all ([lesson 5](../docs/learn/05-training.md) shows how). Clipping keeps one step from being too big, and AdamW
+moves every weight a little. When testing, a cache keeps what the model has already read, so each new token costs
+one short pass instead of reading the whole prompt again.
 
 The page is real code that runs: the train, evaluate and try jobs call it, and the tests check it against
 PyTorch's numbers.
@@ -61,7 +79,7 @@ core; and inside the parts the way runs one way: layers, then the model, then th
 | `parts.training` | batches (which examples go together, and padding), the learning-rate schedule, AdamW, the settings, the run log |
 | `parts.model` | the transformer: token embeddings, 30 blocks of attention and feed-forward, a final norm, the output layer |
 | `parts.layers` | weight tables and the model operations (linear, attention, softmax, ...), each with its gradient |
-| `parts.kinds` | the three kinds of model, one folder each: `dense`, `looped`, `moe` |
+| `parts.kinds` | the three kinds of model, one folder each: `dense` (the model as it was pretrained), `looped` (the top layers run a second time, through learned gates), `moe` (in some layers, a router sends each token to 2 of 4 feed-forward experts) |
 | `parts.evaluation` | strict scoring of written answers |
 
 **Support:**

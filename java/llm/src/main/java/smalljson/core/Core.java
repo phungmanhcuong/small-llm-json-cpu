@@ -18,8 +18,8 @@ import smalljson.parts.model.LanguageModel;
 import smalljson.parts.model.LeftPaddedBatch;
 import smalljson.parts.tokenizer.ByteLevelBpeTokenizer;
 import smalljson.parts.training.AdamW;
+import smalljson.parts.training.Batch;
 import smalljson.parts.training.Batcher;
-import smalljson.parts.training.Batcher.Batch;
 import smalljson.parts.training.RunLog;
 import smalljson.parts.training.Schedule;
 import smalljson.parts.training.TrainingSettings;
@@ -33,16 +33,17 @@ import smalljson.text.PythonFloat;
  *   example      a message and its JSON answer                             parts.data.Example
  *   batch        the prompt's tokens, then the answer's; only the          encode(), parts.tokenizer, Batcher
  *                answer's tokens are scored
- *   scores       the model reads the batch (token embeddings, 30 layers,   parts.model.LanguageModel
- *                a final norm): at every place, a score for each of the    (dense, loop or moe: parts.kinds)
- *                49,152 possible next tokens
+ *   numbers      the model reads the batch (token embeddings, 30 layers,   parts.model.LanguageModel
+ *                a final norm): 576 numbers for every token                (dense, loop or moe: parts.kinds)
+ *   scores       the output layer turns them into a score for each of     loss(); only where a token is
+ *                the 49,152 possible next tokens                           scored, to save work
  *   loss         how wrong those scores were, on the answer's tokens       loss()
  *   gradients    loss.backward(): for every weight, which way is downhill  math.Tensor
  *   new weights  AdamW moves every weight a little, by this step's         step(), parts.training.AdamW,
  *                learning rate (it rises for a few steps, then falls)      Schedule
  * TESTING: the model writes each answer one token at a time (answers, write); an answer counts only if all 7
  * fields are exactly right (score, parts.evaluation.StrictScorer)
- * Loading and saving models, files and the command line: smalljson.support, one level up.
+ * Loading and saving models, files and the command line: smalljson.support, the jobs that call this page.
  * </pre>
  */
 public final class Core {
@@ -73,7 +74,8 @@ public final class Core {
         try {
             for (int step = 0; step < planned; step++) {
                 double elapsed = (System.nanoTime() - started) / 1e9;
-                if (speedtest == 0 && elapsed + stepSeconds > limit) {  // no step may end past the time limit
+                // Stop before a step that would end past the time limit, judging by how long the last one took.
+                if (speedtest == 0 && elapsed + stepSeconds > limit) {
                     log.stoppedBy("time limit: the next step would end after " + PythonFloat.repr(settings.minutes)
                                   + " minutes");
                     break;
@@ -132,7 +134,7 @@ public final class Core {
         List<Integer> targets = new ArrayList<>();
         for (int b = 0; b < rows; b++) {
             for (int t = 0; t + 1 < length; t++) {  // place t guesses token t + 1
-                if (batch.labels()[b][t + 1] != Batcher.NOT_SCORED) {
+                if (batch.labels()[b][t + 1] != Batch.NOT_SCORED) {
                     scored.add(b * length + t);  // the place, counted across all rows
                     targets.add(batch.labels()[b][t + 1]);
                 }
@@ -155,7 +157,7 @@ public final class Core {
             tokens.addAll(tokenizer.encode(FORMAT.target(example.answer())));
             rows.add(ints(tokens));
         }
-        return Batcher.pad(rows, answerStarts, tokenizer.tokenId(PromptFormat.END));  // the end token pads
+        return Batch.pad(rows, answerStarts, tokenizer.tokenId(PromptFormat.END));  // the end token pads
     }
 
     /** A written answer: the text before the end token, and whether the model wrote that end token. */
@@ -170,38 +172,6 @@ public final class Core {
                        maxNewTokens);
     }
 
-    /** What writes the answers: write() with a model, or a stand-in in the tests. */
-    public interface AnswerWriter {
-        List<List<Integer>> generate(List<int[]> prompts, int endId, int padId, int maxNewTokens);
-    }
-
-    /** The same with any writer. An answer stops at the end token; finished says whether the writer wrote one. */
-    public static List<WrittenAnswer> answers(AnswerWriter writer, ByteLevelBpeTokenizer tokenizer,
-                                              List<String> prompts, int batch, int maxNewTokens) {
-        if (batch < 1) {
-            throw new IllegalArgumentException("batch must be at least 1");
-        }
-        int end = tokenizer.tokenId(PromptFormat.END);
-        int pad = end;  // SmolLM2 has no padding token, so the end token pads; the mask hides the padding
-        List<int[]> ids = new ArrayList<>();
-        for (String prompt : prompts) {
-            ids.add(ints(tokenizer.encode(prompt)));
-        }
-        List<WrittenAnswer> answers = new ArrayList<>();
-        for (int start = 0; start < ids.size(); start += batch) {
-            List<int[]> part = ids.subList(start, Math.min(ids.size(), start + batch));
-            List<List<Integer>> written = writer.generate(part, end, pad, maxNewTokens);
-            if (written.size() != part.size()) {
-                throw new IllegalStateException("one answer per prompt was expected");
-            }
-            for (List<Integer> answer : written) {
-                boolean finished = !answer.isEmpty() && answer.get(answer.size() - 1) == end;
-                answers.add(new WrittenAnswer(FORMAT.answerPart(tokenizer.decode(answer)), finished));
-            }
-        }
-        return answers;
-    }
-
     /**
      * Greedy writing, one token at a time, for a batch of prompts. The model reads the prompts once and keeps each
      * layer's keys and values in a cache; then, again and again, the highest-scoring token is written, and the model
@@ -209,6 +179,7 @@ public final class Core {
      */
     public static List<List<Integer>> write(LanguageModel model, List<int[]> prompts, int endId, int padId,
                                             int maxNewTokens) {
+        model.eval();  // test mode, as in answers()
         try (var off = Tensor.noGrad()) {  // writing needs no gradients
             LeftPaddedBatch batch = new LeftPaddedBatch(prompts, padId);  // short prompts padded on the left
             KVCache cache = new KVCache();
@@ -255,6 +226,40 @@ public final class Core {
             texts.add(written.get(i).text());
         }
         return new StrictScorer().score(right, texts);
+    }
+
+    // ----- the answer loop itself, for any writer: write() above, or a stand-in in the tests
+
+    /** What writes the answers: write() with a model, or a stand-in in the tests. */
+    public interface AnswerWriter {
+        List<List<Integer>> generate(List<int[]> prompts, int endId, int padId, int maxNewTokens);
+    }
+
+    /** The same with any writer. An answer stops at the end token; finished says whether the writer wrote one. */
+    public static List<WrittenAnswer> answers(AnswerWriter writer, ByteLevelBpeTokenizer tokenizer,
+                                              List<String> prompts, int batch, int maxNewTokens) {
+        if (batch < 1) {
+            throw new IllegalArgumentException("batch must be at least 1");
+        }
+        int end = tokenizer.tokenId(PromptFormat.END);
+        int pad = end;  // SmolLM2 has no padding token, so the end token pads; the mask hides the padding
+        List<int[]> ids = new ArrayList<>();
+        for (String prompt : prompts) {
+            ids.add(ints(tokenizer.encode(prompt)));
+        }
+        List<WrittenAnswer> answers = new ArrayList<>();
+        for (int start = 0; start < ids.size(); start += batch) {
+            List<int[]> part = ids.subList(start, Math.min(ids.size(), start + batch));
+            List<List<Integer>> written = writer.generate(part, end, pad, maxNewTokens);
+            if (written.size() != part.size()) {
+                throw new IllegalStateException("one answer per prompt was expected");
+            }
+            for (List<Integer> answer : written) {
+                boolean finished = !answer.isEmpty() && answer.get(answer.size() - 1) == end;
+                answers.add(new WrittenAnswer(FORMAT.answerPart(tokenizer.decode(answer)), finished));
+            }
+        }
+        return answers;
     }
 
     /** The last place of every row: x[:, -1] in NumPy, for x of shape (batch, length, width). */

@@ -162,6 +162,23 @@ class CliTest {
             assertEquals(2, refused.code(), String.join(" ", bad));
             assertTrue(refused.err().contains("--lr must be above 0"), String.join(" ", bad));
         }
+        for (String[] bad : new String[][] {{"--steps", "abc"}, {"--arch", "loop", "--loop-start", "2.5"},
+                                             {"--train-layers", "-1"}}) {
+            List<Object> args = new ArrayList<>(List.of("train", "--data", lab.resolve("data"), "--model",
+                                                        lab.resolve("base")));
+            args.addAll(List.of((Object[]) bad));
+            Output refused = run(args.toArray());  // a usage error, not a crash
+            assertEquals(2, refused.code(), String.join(" ", bad));
+            assertTrue(refused.err().contains(bad[bad.length - 2]), String.join(" ", bad));
+        }
+    }
+
+    @Test
+    void theUntrainedModelTakesTheWorkedExamplesThereAre() {  // as Python's [:2]: a file with 1 row gives 1
+        List<Example> rows = new DatasetBuilder(1).makeFiles(3, 200, 0, 0, true).get("train");
+        assertEquals(2, Evaluate.firstTwo(rows).size());
+        assertEquals(1, Evaluate.firstTwo(rows.subList(0, 1)).size());
+        assertEquals(0, Evaluate.firstTwo(List.of()).size());
     }
 
     @Test

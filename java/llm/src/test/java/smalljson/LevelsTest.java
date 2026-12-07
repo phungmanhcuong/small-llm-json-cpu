@@ -24,13 +24,17 @@ import org.junit.jupiter.api.Test;
 class LevelsTest {
     private static final Path MAIN = Repo.path("java/llm/src/main/java");
 
+    /** The classes that read or write files, and the imports that could hide them. */
+    private static final String FILES =
+        "java\\.nio\\.file|java\\.nio\\.channels|java\\.io\\.(File|RandomAccessFile)|java\\.io\\.\\*|java\\.nio\\.\\*";
+
     /** (where the file is, what it must never mention, why) */
     private static final String[][] RULES = {
         {"smalljson/core/", "smalljson\\.support\\.|smalljson\\.Main\\b", "the core never uses support"},
         {"smalljson/parts/", "smalljson\\.support\\.|smalljson\\.Main\\b", "the parts never use support"},
         {"smalljson/parts/", "smalljson\\.core\\.", "the parts never use the core page"},
-        {"smalljson/core/", "java\\.nio\\.file|java\\.io\\.File", "the core never reads or writes files"},
-        {"smalljson/parts/", "java\\.nio\\.file|java\\.io\\.File", "the parts never read or write files"},
+        {"smalljson/core/", FILES, "the core never reads or writes files"},
+        {"smalljson/parts/", FILES, "the parts never read or write files"},
         {"smalljson/parts/layers/", "smalljson\\.parts\\.(model|kinds)\\.", "layers come before the model and kinds"},
         {"smalljson/parts/model/", "smalljson\\.parts\\.kinds\\.", "the model comes before its kinds"},
     };
@@ -76,6 +80,12 @@ class LevelsTest {
         assertEquals(1, broken("smalljson/parts/model/X.java", "import smalljson.parts.kinds.ModelKind;").size());
         assertEquals(0, broken("smalljson/parts/data/X.java", "// smalljson.support.storage reads the file").size());
         assertEquals(0, broken("smalljson/support/cli/X.java", "import smalljson.core.Core;").size());
+        assertEquals(1, broken("smalljson/core/X.java", "import java.io.RandomAccessFile;").size());
+        assertEquals(1, broken("smalljson/parts/data/X.java", "import java.io.*;").size());
+        assertEquals(1, broken("smalljson/core/X.java", "class X { smalljson.Main/* */m; }").size());
+        assertEquals(1, broken("smalljson/parts/data/X.java",  // an escaped quote inside a text block
+                               "class X { String s = \"\"\"\n\\\"\"\"\n\"\"\"; "
+                               + "Object f = smalljson.support.X.class; }").size());
     }
 
     private static String read(Path path) {
@@ -91,15 +101,19 @@ class LevelsTest {
         StringBuilder out = new StringBuilder();
         int i = 0;
         while (i < text.length()) {
+            int from = i;
             if (text.startsWith("//", i)) {
                 int end = text.indexOf('\n', i);
                 i = end < 0 ? text.length() : end;
             } else if (text.startsWith("/*", i)) {
                 int end = text.indexOf("*/", i + 2);
                 i = end < 0 ? text.length() : end + 2;
-            } else if (text.startsWith("\"\"\"", i)) {
-                int end = text.indexOf("\"\"\"", i + 3);
-                i = end < 0 ? text.length() : end + 3;
+            } else if (text.startsWith("\"\"\"", i)) {  // a text block: ends at the first """ not after a backslash
+                i += 3;
+                while (i < text.length() && !text.startsWith("\"\"\"", i)) {
+                    i += text.charAt(i) == '\\' ? 2 : 1;
+                }
+                i += 3;
             } else if (text.charAt(i) == '"' || text.charAt(i) == '\'') {
                 char quote = text.charAt(i++);
                 while (i < text.length() && text.charAt(i) != quote) {
@@ -108,6 +122,9 @@ class LevelsTest {
                 i++;
             } else {
                 out.append(text.charAt(i++));
+            }
+            if (i > from + 1 && out.length() > 0 && out.charAt(out.length() - 1) != ' ') {
+                out.append(' ');  // what was cut out still separates the words around it
             }
         }
         return out.toString();

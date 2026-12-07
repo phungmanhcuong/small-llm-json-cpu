@@ -106,7 +106,7 @@ public final class Evaluate {
         Speed.note();
         Checkpoint checkpoint = new Checkpoint(ModelFiles.modelFolder(modelName));
         Checkpoint.Loaded loaded = checkpoint.load();
-        List<Example> shots = before ? new JsonlFile(Path.of(train)).examples().subList(0, 2) : List.of();
+        List<Example> shots = before ? firstTwo(new JsonlFile(Path.of(train)).examples()) : List.of();
         ByteLevelBpeTokenizer tokenizer = checkpoint.tokenizer(null);
         Path out = outputFolder(modelName, before, outOption);  // a trial run (--limit) gets its own file names
         Map<String, Object> summary = new LinkedHashMap<>();
@@ -172,7 +172,8 @@ public final class Evaluate {
     }
 
     /**
-     * Scores the saved answers of a folder again (no model needed) and writes summary_strict.json. Each file gets its
+     * Scores the saved answers of a folder again (no model needed; StrictScorer, as Core.score uses it) and writes
+     * summary_strict.json. Each file gets its
      * own entry, so a short trial run's file is never mixed into the whole test's score.
      */
     @SuppressWarnings("unchecked")
@@ -205,6 +206,11 @@ public final class Evaluate {
             throw new UncheckedIOException(e);
         }
         return summary;
+    }
+
+    /** The worked examples for the untrained model's prompt: the first two rows, or fewer (as Python's [:2]). */
+    static List<Example> firstTwo(List<Example> rows) {
+        return rows.subList(0, Math.min(2, rows.size()));
     }
 
     /** The name a test's answers are saved under: the file name without .jsonl, and _firstN for a trial run. */

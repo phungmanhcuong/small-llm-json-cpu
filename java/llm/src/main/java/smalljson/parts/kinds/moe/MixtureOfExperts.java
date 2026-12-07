@@ -26,9 +26,10 @@ import smalljson.parts.model.LanguageModel;
  */
 public final class MixtureOfExperts extends ModelKind {
     /**
-     * {@code experts} copies of a feed-forward part, and a router that sends each token to {@code topk} of them. The
-     * trainer sets {@code real} (which tokens are real, not padding) before a pass and clears it after; it reads
-     * {@code balanceLoss} after the pass.
+     * {@code experts} copies of a feed-forward part, and a router that sends each token to {@code topk} of them.
+     * trainingPass (below) sets {@code real} (which tokens are real, not padding) before a pass, clears it after,
+     * and reads {@code balanceLoss}. These fields carry MoE-only data past the shared Backbone and Block, whose
+     * methods stay the same for every kind.
      */
     public static final class ExpertFeedForward extends TokenPart {
         private final ModuleList<FeedForward> experts;
