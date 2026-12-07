@@ -11,8 +11,8 @@ import json
 import sys
 import time
 
-from smalljson.checkpoint import Checkpoint
-from smalljson.evaluation import Evaluator
+from smalljson.parts.evaluation.evaluation import Evaluator
+from smalljson.support.checkpoint import Checkpoint
 
 
 def main():

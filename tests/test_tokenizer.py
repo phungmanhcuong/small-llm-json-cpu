@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from smalljson.data import DatasetBuilder, JsonlFile
-from smalljson.tokenizer import ByteLevelBPETokenizer, PieceSplitter
+from smalljson.parts.tokenizer.tokenizer import ByteLevelBPETokenizer, PieceSplitter
+from smalljson.support.data import DatasetBuilder, JsonlFile
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures"

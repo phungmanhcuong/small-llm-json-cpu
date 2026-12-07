@@ -8,10 +8,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from smalljson import weights
-from smalljson.engine.bfloat16 import from_bfloat16, to_bfloat16
-from smalljson.hub import ModelFiles
-from smalljson.weights import SafetensorsFile
+from smalljson.math.bfloat16 import from_bfloat16, to_bfloat16
+from smalljson.support import weights
+from smalljson.support.hub import ModelFiles
+from smalljson.support.weights import SafetensorsFile
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 

@@ -7,15 +7,16 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from smalljson.architectures import Dense, ExpertFeedForward, LanguageModel, Looped, MixtureOfExperts, ModelConfig
-from smalljson.architectures.common import FeedForward
-from smalljson.checkpoint import Checkpoint
-from smalljson.data import DatasetBuilder
-from smalljson.engine import Tensor, manual_seed, no_grad
-from smalljson.prompt import PromptFormat
-from smalljson.tokenizer import ByteLevelBPETokenizer
-from smalljson.training import NOT_SCORED, Batcher, StepSchedule, TimeSchedule, Trainer, TrainingSettings
-from smalljson.weights import SafetensorsFile
+from smalljson.math import Tensor, no_grad
+from smalljson.parts.data.prompt import PromptFormat
+from smalljson.parts.kinds import Dense, ExpertFeedForward, Looped, MixtureOfExperts
+from smalljson.parts.layers import manual_seed
+from smalljson.parts.model import FeedForward, LanguageModel, ModelConfig
+from smalljson.parts.tokenizer.tokenizer import ByteLevelBPETokenizer
+from smalljson.parts.training.training import NOT_SCORED, Batcher, StepSchedule, TimeSchedule, Trainer, TrainingSettings
+from smalljson.support.checkpoint import Checkpoint
+from smalljson.support.data import DatasetBuilder
+from smalljson.support.weights import SafetensorsFile
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 TOKENIZER = ByteLevelBPETokenizer.from_file(FIXTURES / "smollm2_tokenizer.json")

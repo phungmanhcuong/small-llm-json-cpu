@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from smalljson.data import (
+from smalljson.parts.data.task import FIELDS, Answer
+from smalljson.support.data import (
     NEW_PLACES,
     TRAIN_PATTERNS,
     TRAIN_PLACES,
@@ -17,9 +18,8 @@ from smalljson.data import (
     JsonlFile,
     MessageWriter,
 )
-from smalljson.gemini import MessageChecker
-from smalljson.phrasing import Phrasebook
-from smalljson.task import FIELDS, Answer
+from smalljson.support.gemini import MessageChecker
+from smalljson.support.phrasing import Phrasebook
 
 ROOT = Path(__file__).resolve().parent.parent
 BOOK = Phrasebook()

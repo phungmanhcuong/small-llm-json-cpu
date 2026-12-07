@@ -16,7 +16,7 @@ One JSON object per line: {"message": "...", "answer": {...}}.
 import argparse
 from pathlib import Path
 
-from smalljson.data import DatasetBuilder, JsonlFile
+from smalljson.support.data import DatasetBuilder, JsonlFile
 
 
 def main():

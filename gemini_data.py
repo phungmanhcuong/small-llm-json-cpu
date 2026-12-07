@@ -14,8 +14,8 @@ import argparse
 import json
 from pathlib import Path
 
-from smalljson.data import JsonlFile
-from smalljson.gemini import GeminiPromptBuilder, GeminiReplies
+from smalljson.support.data import JsonlFile
+from smalljson.support.gemini import GeminiPromptBuilder, GeminiReplies
 
 
 def main():

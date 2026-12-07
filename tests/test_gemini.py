@@ -5,10 +5,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from smalljson.data import JsonlFile
-from smalljson.gemini import GeminiPromptBuilder, GeminiReplies, MessageChecker
-from smalljson.phrasing import Phrasebook
-from smalljson.task import Answer
+from smalljson.parts.data.task import Answer
+from smalljson.support.data import JsonlFile
+from smalljson.support.gemini import GeminiPromptBuilder, GeminiReplies, MessageChecker
+from smalljson.support.phrasing import Phrasebook
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -347,8 +347,8 @@ def test_text_files_are_read_and_written_as_utf_8(tmp_path):
     the computer's default text encoding, which on Windows is not UTF-8 (a reply with a dash could not be read).
     Python can warn about every such place (-X warn_default_encoding); here a warning is an error."""
     code = (f"from pathlib import Path\n"
-            f"from smalljson.evaluation import StrictScorer\n"
-            f"from smalljson.gemini import GeminiPromptBuilder, GeminiReplies\n"
+            f"from smalljson.parts.evaluation.evaluation import StrictScorer\n"
+            f"from smalljson.support.gemini import GeminiPromptBuilder, GeminiReplies\n"
             f"out = Path({str(tmp_path)!r})\n"
             f"GeminiPromptBuilder(per_send=1).write(out, sends=1)\n"
             f"(out / 'reply.md').write_text('g1_001\\treply \\u2014 thanks\\n', encoding='utf-8')\n"

@@ -8,10 +8,11 @@ from pathlib import Path
 import pytest
 
 import smalljson
-from smalljson.architectures import Dense, LanguageModel, ModelConfig
-from smalljson.checkpoint import Checkpoint
-from smalljson.data import DatasetBuilder, JsonlFile
-from smalljson.engine import manual_seed
+from smalljson.parts.kinds import Dense
+from smalljson.parts.layers import manual_seed
+from smalljson.parts.model import LanguageModel, ModelConfig
+from smalljson.support.checkpoint import Checkpoint
+from smalljson.support.data import DatasetBuilder, JsonlFile
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKENIZER = ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json"

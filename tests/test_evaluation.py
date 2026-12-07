@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from smalljson.architectures import LanguageModel, ModelConfig
-from smalljson.data import DatasetBuilder, JsonlFile
-from smalljson.engine import manual_seed
-from smalljson.evaluation import Evaluator, StrictScorer
-from smalljson.tokenizer import ByteLevelBPETokenizer
+from smalljson.parts.evaluation.evaluation import Evaluator, StrictScorer
+from smalljson.parts.layers import manual_seed
+from smalljson.parts.model import LanguageModel, ModelConfig
+from smalljson.parts.tokenizer.tokenizer import ByteLevelBPETokenizer
+from smalljson.support.data import DatasetBuilder, JsonlFile
 
 ROOT = Path(__file__).resolve().parent.parent
 RIGHT = {"action": "pickup", "item": "box", "quantity": 3, "day": "Monday", "time": "17:30", "place": "Mill Lane",

@@ -18,10 +18,10 @@ if __name__ == "__main__":  # first, before NumPy is imported: it reads the numb
     smalljson.use_threads(smalljson.threads_option())
 
 # These imports load NumPy, so they must stay below the line above.
-from smalljson.checkpoint import Checkpoint
-from smalljson.data import JsonlFile
-from smalljson.evaluation import Evaluator, StrictScorer
-from smalljson.hub import BASE_MODEL, model_folder
+from smalljson.parts.evaluation.evaluation import Evaluator, StrictScorer
+from smalljson.support.checkpoint import Checkpoint
+from smalljson.support.data import JsonlFile
+from smalljson.support.hub import BASE_MODEL, model_folder
 
 
 def output_folder(model, before, out=None):

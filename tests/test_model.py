@@ -5,12 +5,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from smalljson.architectures import GatedPass, LanguageModel, Looped, MixtureOfExperts, ModelConfig, ModelKind
-from smalljson.architectures.common import KVCache, RotaryEmbedding
-from smalljson.checkpoint import Checkpoint, count_weights
-from smalljson.engine import manual_seed, no_grad
-from smalljson.engine.bfloat16 import from_bfloat16, to_bfloat16
-from smalljson.weights import SafetensorsFile
+from smalljson.math import no_grad
+from smalljson.math.bfloat16 import from_bfloat16, to_bfloat16
+from smalljson.parts.kinds import GatedPass, Looped, MixtureOfExperts, ModelKind
+from smalljson.parts.layers import manual_seed
+from smalljson.parts.model import KVCache, LanguageModel, ModelConfig, RotaryEmbedding
+from smalljson.support.checkpoint import Checkpoint, count_weights
+from smalljson.support.weights import SafetensorsFile
 
 TINY = Path(__file__).resolve().parent / "fixtures" / "tiny_llama"
 EXPECTED = json.loads((TINY / "expected.json").read_text(encoding="utf-8"))

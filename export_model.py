@@ -11,7 +11,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from smalljson.checkpoint import Checkpoint
+from smalljson.support.checkpoint import Checkpoint
 
 
 def main():

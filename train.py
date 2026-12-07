@@ -21,11 +21,11 @@ if __name__ == "__main__":  # first, before NumPy is imported: it reads the numb
     smalljson.use_threads(smalljson.threads_option())
 
 # These imports load NumPy, so they must stay below the line above.
-from smalljson.architectures import KINDS, ModelKind
-from smalljson.checkpoint import Checkpoint, count_weights
-from smalljson.data import JsonlFile
-from smalljson.hub import BASE_MODEL, model_folder
-from smalljson.training import Trainer, TrainingSettings
+from smalljson.parts.kinds import KINDS, ModelKind
+from smalljson.parts.training.training import Trainer, TrainingSettings
+from smalljson.support.checkpoint import Checkpoint, count_weights
+from smalljson.support.data import JsonlFile
+from smalljson.support.hub import BASE_MODEL, model_folder
 
 # The command-line option that holds each setting of a kind ("start" is --loop-start), for the run record.
 OPTION_NAMES = {"loops": "loops", "start": "loop_start", "experts": "experts", "topk": "topk", "every": "moe_every"}

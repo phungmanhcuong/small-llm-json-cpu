@@ -9,7 +9,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from smalljson.results import ResultsTable, TrainingCharts
+from smalljson.support.results import ResultsTable, TrainingCharts
 
 ROOT = Path(__file__).resolve().parent
 

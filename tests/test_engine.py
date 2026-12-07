@@ -11,10 +11,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from smalljson.engine import AdamW, Linear, Module, ModuleList, Parameter, Tensor, clip_grad_norm, no_grad, optim
-from smalljson.engine import functions as F
-from smalljson.engine.bfloat16 import from_bfloat16, to_bfloat16
-from smalljson.engine.init import no_random_weights
+from smalljson.math import Tensor, no_grad
+from smalljson.math.bfloat16 import from_bfloat16, to_bfloat16
+from smalljson.parts.layers import Linear, Module, ModuleList, Parameter
+from smalljson.parts.layers import functions as F
+from smalljson.parts.layers.init import no_random_weights
+from smalljson.parts.training import AdamW, clip_grad_norm
+from smalljson.parts.training import adamw as optim
 
 REFERENCE = Path(__file__).resolve().parent / "fixtures" / "torch_reference" / "reference.json"
 rng = np.random.default_rng(0)
