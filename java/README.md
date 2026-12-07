@@ -89,9 +89,10 @@ flowchart TD
   that would end past the time limit (`--minutes`), judging by how long the last step took.
 - *Padding*: all rows of a batch must be the same length (a tensor is a rectangular block), so short rows are
   filled up. A token looks only at itself and the tokens before it. In training, the padding goes at the end of a
-  row, where no real token looks at it. In testing, it goes at the start, so the last token of every prompt lines up
-  in the last column, where the next token is read. There the padding sits before real tokens, which do look back,
-  so a mask tells attention to skip those places.
+  row, where no real token looks at it; the loss skips it, and MoE's balance loss is told which tokens are real. In
+  testing, it goes at the start, so the last token of every prompt lines up in the last column, where the next
+  token is read. There the padding sits before real tokens, which do look back, so a mask tells attention to skip
+  those places.
 - *Writing* (testing): at each step the model takes the token with the highest score (no randomness), so the same
   prompt always gives the same answer. It stops at the end token, or after 72 tokens.
 - A *cache* keeps what the model worked out for the tokens it has already read, so each new token costs one short
@@ -199,7 +200,7 @@ and with the files the Python tests already used (Hugging Face's and PyTorch's o
 | Weight files, 16-bit numbers, the download | `weights.py`, `hub.py`, `engine/bfloat16.py` | `support.storage`, `math.numbers` | a file with every number type written by Python: Java reads it and writes the same bytes; PyTorch's 16-bit rounding |
 | The engine | `engine/` | `math`, `parts.layers`, `parts.training` | each of 27 operations gives the Python engine's output and gradients; AdamW gives exactly the same bits |
 | The three kinds of model | `architectures/` | `parts.model`, `parts.kinds` | Hugging Face's scores (within 0.0001) and greedy answer on a tiny model; cache, padding, loop and MoE starts, saving and loading |
-| Training and testing | `training.py`, `evaluation.py` | `core`, `parts.training`, `parts.evaluation` | PyTorch's losses, gradients and weights after 2 steps, for all three kinds; Python's batches; every saved run in `runs/` scored again |
+| Training and testing | `training.py`, `evaluation.py` | `core`, `parts.training`, `parts.evaluation` | PyTorch's losses, gradients and weights after 2 steps, for all three kinds (from PyTorch's own start values for the gates and routers); Python's batches; every saved run in `runs/` scored again |
 | The jobs, the results tables | the scripts, `results.py` | `support.cli`, `support.results` | the scripts' tests, end to end; the README and lesson tables rebuilt character for character |
 
 Each Java test was also shown to fail on a planted mistake (a wrong sign, a missing word in a list, a changed

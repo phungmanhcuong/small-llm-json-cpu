@@ -100,8 +100,10 @@ public final class Core {
 
     /**
      * AdamW as this project uses it: its two running averages keep 0.9 (of the gradient) and 0.95 (of its square) of
-     * their old value at each step. The first gives each weight's direction, the second the size of its step: a
-     * weight whose gradient keeps flipping sign moves less. 1e-8 keeps it from dividing by zero; no weight decay.
+     * their old value at each step. Each weight moves by the first average divided by the square root of the second,
+     * so its step is at most about the learning rate, whatever the size of its gradients; when a gradient keeps
+     * flipping sign, the first average stays near 0 and the weight hardly moves. 1e-8 keeps it from dividing by
+     * zero; no weight decay.
      */
     public static AdamW optimizer(List<Parameter> weights, double lr) {
         return new AdamW(weights, lr, 0.9, 0.95, 1e-8, 0.0);
@@ -171,7 +173,10 @@ public final class Core {
     public record WrittenAnswer(String text, boolean finished) {
     }
 
-    /** Testing: the answer the model writes for each prompt, a batch of prompts at a time. */
+    /**
+     * Testing: the answer the model writes for each prompt, a batch at a time. The prompts are already in the chat
+     * format (PromptFormat).
+     */
     public static List<WrittenAnswer> answers(LanguageModel model, ByteLevelBpeTokenizer tokenizer,
                                               List<String> prompts, int batchSize, int maxNewTokens) {
         model.eval();  // test mode, the mirror of step(). No kind is needed: it changed the model when it was built
