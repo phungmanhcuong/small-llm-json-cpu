@@ -31,7 +31,6 @@ import smalljson.parts.kinds.moe.MixtureOfExperts.ExpertFeedForward;
 import smalljson.parts.kinds.moe.MixtureOfExperts;
 import smalljson.parts.layers.Module;
 import smalljson.parts.layers.Parameter;
-import smalljson.parts.model.Blocks.RotaryEmbedding;
 import smalljson.support.storage.Checkpoint;
 import smalljson.support.storage.SafetensorsFile;
 import smalljson.support.storage.StoredTensor;

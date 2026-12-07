@@ -11,7 +11,7 @@ import smalljson.parts.layers.Module;
 import smalljson.parts.layers.ModuleList;
 import smalljson.parts.layers.Parameter;
 import smalljson.parts.model.Backbone;
-import smalljson.parts.model.Blocks.Block;
+import smalljson.parts.model.Block;
 import smalljson.parts.model.KVCache;
 import smalljson.parts.model.LanguageModel;
 

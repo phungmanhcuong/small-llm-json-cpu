@@ -27,7 +27,7 @@ import smalljson.parts.kinds.moe.MixtureOfExperts;
 import smalljson.parts.layers.Init;
 import smalljson.parts.layers.Module;
 import smalljson.parts.layers.Parameter;
-import smalljson.parts.model.Blocks.Block;
+import smalljson.parts.model.Block;
 import smalljson.parts.model.LanguageModel;
 import smalljson.parts.model.ModelConfig;
 import smalljson.parts.tokenizer.ByteLevelBpeTokenizer;

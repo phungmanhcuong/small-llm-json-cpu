@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import smalljson.math.Tensor;
 import smalljson.parts.kinds.moe.MixtureOfExperts.ExpertFeedForward;
 import smalljson.parts.layers.Init;
-import smalljson.parts.model.Blocks.FeedForward;
+import smalljson.parts.model.FeedForward;
 import smalljson.parts.model.LanguageModel;
 
 /** The mixture-of-experts parts (Python: the MoE tests of tests/test_training.py). */

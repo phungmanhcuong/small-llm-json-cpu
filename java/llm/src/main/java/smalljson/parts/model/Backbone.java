@@ -7,9 +7,6 @@ import smalljson.math.Tensor;
 import smalljson.parts.layers.Embedding;
 import smalljson.parts.layers.Module;
 import smalljson.parts.layers.ModuleList;
-import smalljson.parts.model.Blocks.Block;
-import smalljson.parts.model.Blocks.RMSNorm;
-import smalljson.parts.model.Blocks.RotaryEmbedding;
 
 /**
  * Token embeddings, the layers in order, and a final norm. Hugging Face calls this part "model" (Python:

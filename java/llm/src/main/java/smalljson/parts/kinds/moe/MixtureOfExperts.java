@@ -13,9 +13,9 @@ import smalljson.parts.layers.Linear;
 import smalljson.parts.layers.Module;
 import smalljson.parts.layers.ModuleList;
 import smalljson.parts.layers.Parameter;
-import smalljson.parts.model.Blocks.Block;
-import smalljson.parts.model.Blocks.FeedForward;
-import smalljson.parts.model.Blocks.TokenPart;
+import smalljson.parts.model.Block;
+import smalljson.parts.model.FeedForward;
+import smalljson.parts.model.TokenPart;
 import smalljson.parts.model.LanguageModel;
 
 /**
