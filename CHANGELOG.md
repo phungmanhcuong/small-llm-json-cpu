@@ -1,5 +1,19 @@
 # Changelog
 
+## Java version, top-down (7 December 2026)
+
+The Java code now reads from the top down. The program does the same work as before and writes the same files, bit
+for bit.
+
+- **One page shows how the model learns:** [`Core.java`](java/llm/src/main/java/smalljson/core/Core.java). It
+  holds the training loop, one training step, the loss, how an example becomes a row of tokens (only the answer
+  is scored), writing answers one token at a time, and scoring them. It is the real code that runs: the jobs call
+  it, and the tests check it against PyTorch's numbers.
+- **Three levels:** the page; the parts it connects (`smalljson.parts`); the jobs and the files around them
+  (`smalljson.support`). A test checks that the page and the parts never use support or files, and that inside the
+  parts the way runs one way: layers, then the model, then the kinds.
+- **The Java guide follows the same order:** it starts with the page and a diagram, then goes down level by level.
+
 ## Java version in three modules (7 December 2026)
 
 The Java code in [`java/`](java/) is now three modules, so the math lives apart from the language model. The

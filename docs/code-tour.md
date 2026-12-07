@@ -174,10 +174,9 @@ flowchart LR
 
 ## The Java version
 
-[`java/`](../java/) holds the same project in Java 17, with no libraries. It has three modules: `text` (Python's
-JSON, strings and number formats), `math` (tensors, gradients and other number work) and `llm` (the language
-model, built on the other two). Each Python file has a Java package with the same job (`data.py` is
-`smalljson.data`, and so on). The one exception is `engine/`: its tensor is in `smalljson.math`, and its layers and
-model operations are in `smalljson.layers`. Each script is a job of one Java command. The
-[Java guide](../java/README.md) maps every part, and says how each was checked against what the Python version
-made.
+[`java/`](../java/) holds the same project in Java 17, with no libraries, and it reads from the top down. Start
+with [`Core.java`](../java/llm/src/main/java/smalljson/core/Core.java): how the model learns, on one page. One
+level down are the parts it connects (`smalljson.parts`: data, tokenizer, layers, model, kinds, training,
+evaluation), then the jobs and files around them (`smalljson.support`). The number work and the text handling are
+separate modules, `math` and `text`. Each script is a job of one Java command. The [Java guide](../java/README.md)
+maps every Python file to its Java place, and says how each part was checked against what the Python version made.
