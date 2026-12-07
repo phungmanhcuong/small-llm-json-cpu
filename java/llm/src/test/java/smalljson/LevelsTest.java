@@ -25,18 +25,22 @@ class LevelsTest {
     private static final Path MAIN = Repo.path("java/llm/src/main/java");
 
     /** The classes that read or write files, and the imports that could hide them. */
-    private static final String FILES =
-        "java\\.nio\\.file|java\\.nio\\.channels|java\\.io\\.(File|RandomAccessFile)|java\\.io\\.\\*|java\\.nio\\.\\*";
+    private static final String FILES = "java\\s*\\.\\s*nio\\s*\\.\\s*(file|channels|\\*)"
+        + "|java\\s*\\.\\s*io\\s*\\.\\s*(File|RandomAccessFile|PrintWriter|PrintStream|\\*)"
+        + "|java\\s*\\.\\s*util\\s*\\.\\s*Formatter";
+    /** The jobs and files (support or Main), named in any way: a space or a comment may sit around a dot. */
+    private static final String SUPPORT = "smalljson\\s*\\.\\s*(support\\s*\\.|Main\\b|\\*)";
 
     /** (where the file is, what it must never mention, why) */
     private static final String[][] RULES = {
-        {"smalljson/core/", "smalljson\\.support\\.|smalljson\\.Main\\b", "the core never uses support"},
-        {"smalljson/parts/", "smalljson\\.support\\.|smalljson\\.Main\\b", "the parts never use support"},
-        {"smalljson/parts/", "smalljson\\.core\\.", "the parts never use the core page"},
+        {"smalljson/core/", SUPPORT, "the core never uses support"},
+        {"smalljson/parts/", SUPPORT, "the parts never use support"},
+        {"smalljson/parts/", "smalljson\\s*\\.\\s*core\\s*\\.", "the parts never use the core page"},
         {"smalljson/core/", FILES, "the core never reads or writes files"},
         {"smalljson/parts/", FILES, "the parts never read or write files"},
-        {"smalljson/parts/layers/", "smalljson\\.parts\\.(model|kinds)\\.", "layers come before the model and kinds"},
-        {"smalljson/parts/model/", "smalljson\\.parts\\.kinds\\.", "the model comes before its kinds"},
+        {"smalljson/parts/layers/", "smalljson\\s*\\.\\s*parts\\s*\\.\\s*(model|kinds)\\s*\\.",
+         "layers come before the model and kinds"},
+        {"smalljson/parts/model/", "smalljson\\s*\\.\\s*parts\\s*\\.\\s*kinds\\s*\\.", "the model comes before its kinds"},
     };
 
     /** The rules this file breaks, each as "file: why". */
@@ -81,6 +85,9 @@ class LevelsTest {
         assertEquals(0, broken("smalljson/parts/data/X.java", "// smalljson.support.storage reads the file").size());
         assertEquals(0, broken("smalljson/support/cli/X.java", "import smalljson.core.Core;").size());
         assertEquals(1, broken("smalljson/core/X.java", "import java.io.RandomAccessFile;").size());
+        assertEquals(1, broken("smalljson/core/X.java", "import java.io.PrintWriter;").size());
+        assertEquals(1, broken("smalljson/parts/data/X.java", "class X { Object f = smalljson.support/* */.X.class; }").size());
+        assertEquals(1, broken("smalljson/parts/data/X.java", "import smalljson.*;").size());
         assertEquals(1, broken("smalljson/parts/data/X.java", "import java.io.*;").size());
         assertEquals(1, broken("smalljson/core/X.java", "class X { smalljson.Main/* */m; }").size());
         assertEquals(1, broken("smalljson/parts/data/X.java",  // an escaped quote inside a text block

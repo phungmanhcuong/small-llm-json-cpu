@@ -166,7 +166,7 @@ class EvaluationTest {
             }
             return written;
         };
-        List<Boolean> finished = Core.answers(writer, TOKENIZER, List.of("a", "b", "c", "d"), 2, 2).stream()
+        List<Boolean> finished = Core.answersFrom(writer, TOKENIZER, List.of("a", "b", "c", "d"), 2, 2).stream()
             .map(Core.WrittenAnswer::finished).collect(Collectors.toList());
         assertEquals(List.of(true, false, true, false), finished);
     }
@@ -174,7 +174,7 @@ class EvaluationTest {
     @Test
     void theEvaluatorRefusesABatchBelowOneAndANegativeLimitAndWritesInTestMode() {
         IllegalArgumentException wrong = assertThrows(IllegalArgumentException.class,
-            () -> Core.answers((prompts, endId, padId, most) -> List.of(), TOKENIZER, List.of("x"), 0, 72));
+            () -> Core.answersFrom((prompts, endId, padId, most) -> List.of(), TOKENIZER, List.of("x"), 0, 72));
         assertTrue(wrong.getMessage().contains("batch"));
         wrong = assertThrows(IllegalArgumentException.class,
             () -> Evaluate.testFile(randomModel(1), TOKENIZER, List.of(), 2, 72, tests(4, 4), tmp, -1));

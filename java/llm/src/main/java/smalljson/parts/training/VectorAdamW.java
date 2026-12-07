@@ -21,7 +21,7 @@ final class VectorAdamW {
      * by operation and with no fma, so both give the same bits as the Python version.
      */
     static void update(float[] data, float[] grad, float[] m, float[] v, int start, int end, boolean decay,
-                       float keep, float keep1, float keep2, float beta2, float rootCorrection, float eps,
+                       float keep, float oneMinusBeta1, float oneMinusBeta2, float beta2, float rootCorrection, float eps,
                        float stepSize) {
         int i = start;
         for (; i + LANES <= end; i += LANES) {
@@ -31,13 +31,13 @@ final class VectorAdamW {
                 d = d.mul(keep);
             }
             FloatVector first = FloatVector.fromArray(SPECIES, m, i);
-            first = first.add(g.sub(first).mul(keep1));  // m + (1 - beta1) * (grad - m)
-            FloatVector second = FloatVector.fromArray(SPECIES, v, i).mul(beta2).add(g.mul(keep2).mul(g));
+            first = first.add(g.sub(first).mul(oneMinusBeta1));  // m + (1 - beta1) * (grad - m)
+            FloatVector second = FloatVector.fromArray(SPECIES, v, i).mul(beta2).add(g.mul(oneMinusBeta2).mul(g));
             FloatVector bottom = second.lanewise(VectorOperators.SQRT).div(rootCorrection).add(eps);
             first.intoArray(m, i);
             second.intoArray(v, i);
             d.sub(first.mul(stepSize).div(bottom)).intoArray(data, i);
         }
-        AdamW.plainUpdate(data, grad, m, v, i, end, decay, keep, keep1, keep2, beta2, rootCorrection, eps, stepSize);
+        AdamW.plainUpdate(data, grad, m, v, i, end, decay, keep, oneMinusBeta1, oneMinusBeta2, beta2, rootCorrection, eps, stepSize);
     }
 }

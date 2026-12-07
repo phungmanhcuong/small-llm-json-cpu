@@ -182,6 +182,13 @@ class CliTest {
     }
 
     @Test
+    void answersAreSavedUnderTheTestFilesName() {  // as Python's Path.stem
+        assertEquals("test_new", Evaluate.outputName("data/test_new.jsonl", 0));
+        assertEquals("test_new_first10", Evaluate.outputName("data/test_new.jsonl", 10));
+        assertEquals(".test", Evaluate.outputName("data/.test", 0));  // a name that starts with a dot keeps it
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void evaluateWritesAnswersAndScoresAndATrialKeepsTheFullResults() throws IOException {
         Path test = lab.resolve("data/test_same.jsonl");

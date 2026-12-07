@@ -144,7 +144,7 @@ public final class Train {
         settings.balanceWeight = balance;
         settings.trainLayers = (Integer) o.get("train_layers");
         settings.seed = (Integer) o.get("seed");
-        ByteLevelBpeTokenizer tokenizer = base.tokenizer(null);
+        ByteLevelBpeTokenizer tokenizer = base.tokenizer();
         settings.check(kind, (Integer) o.get("speedtest"));
         long trainable = 0;
         for (Parameter weight : model.weightsToTrain(settings.trainLayers)) {

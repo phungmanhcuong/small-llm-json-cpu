@@ -14,7 +14,7 @@ results tables.
 every other class is a detail of one of its steps.
 
 **One example.** Training shows the model a message and the JSON answer it should write, as one text. Only the
-last line, the answer, is scored:
+last line, the answer, counts in the loss:
 
 ```text
 <|im_start|>user
@@ -24,6 +24,14 @@ Turn this request into JSON: Hi! Please grab eleven parcels from Castle Street. 
 ```
 
 The text is cut into tokens: pieces of words, of which the model knows 49,152. Each token becomes a number.
+
+**How the loss reads a row.** At each place, the model guesses the next token. Take a row of 5 tokens: 2 from the
+prompt, then 2 from the answer, then the end token:
+
+| Place | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Token | prompt | prompt | answer | answer | end |
+| The guess made here is checked against | skipped: the next token is still the prompt | answer 1 | answer 2 | end | nothing: no token comes next |
 
 ```mermaid
 flowchart TD
@@ -39,10 +47,10 @@ flowchart TD
 
 | On the page | What it does | The details, one level down |
 |---|---|---|
-| `fineTune` | the training loop: step after step until the planned steps are done or the time is up; the learning rate rises for 5 steps, then falls | `Batcher`, `Schedule`, `RunLog` |
+| `fineTune` | the training loop: step after step until the planned steps are done or the time is up; the learning rate rises over the first 5 steps (the default), then falls | `Batcher`, `Schedule`, `RunLog` |
 | `step` | one step: forget the old gradients, measure the loss, find the gradients, clip them, move every weight | `AdamW`, `math.Tensor` |
 | `loss` | the model's output at place t is its guess for token t + 1; only the answer's tokens count | `LanguageModel`, `ModelKind`, `Functions.crossEntropy` |
-| `encode` | an example as a row of tokens: the prompt, then the answer; only the answer is scored | `PromptFormat`, `ByteLevelBpeTokenizer`, `Batcher.pad` |
+| `encode` | an example as a row of tokens: the prompt, then the answer; only the answer counts | `PromptFormat`, `ByteLevelBpeTokenizer`, `Batch.pad` |
 | `answers`, `write` | testing: the model writes each answer one token at a time, keeping a cache of what it has read | `LeftPaddedBatch`, `KVCache` |
 | `score` | an answer counts only if all 7 fields are exactly right | `StrictScorer` |
 
@@ -50,7 +58,10 @@ flowchart TD
 guesses were. A gradient says, for one weight, which way to move it to make the loss smaller; `backward()` finds
 them all ([lesson 5](../docs/learn/05-training.md) shows how). Clipping keeps one step from being too big, and AdamW
 moves every weight a little. When testing, a cache keeps what the model has already read, so each new token costs
-one short pass instead of reading the whole prompt again.
+one short pass instead of reading the whole prompt again; short prompts are padded on the left, so that every row's
+newest token sits in the last column. MoE adds a second, small loss, the balance loss: it keeps the router from
+sending every token to the same expert. That loss is made only in training mode, so `fineTune` always switches the
+model back to test mode at the end, even after an error.
 
 The page is real code that runs: the train, evaluate and try jobs call it, and the tests check it against
 PyTorch's numbers.
@@ -79,7 +90,7 @@ core; and inside the parts the way runs one way: layers, then the model, then th
 | `parts.training` | batches (which examples go together, and padding), the learning-rate schedule, AdamW, the settings, the run log |
 | `parts.model` | the transformer: token embeddings, 30 blocks of attention and feed-forward, a final norm, the output layer |
 | `parts.layers` | weight tables and the model operations (linear, attention, softmax, ...), each with its gradient |
-| `parts.kinds` | the three kinds of model, one folder each: `dense` (the model as it was pretrained), `looped` (the top layers run a second time, through learned gates), `moe` (in some layers, a router sends each token to 2 of 4 feed-forward experts) |
+| `parts.kinds` | the three kinds of model, one folder each: `dense` (the model as it was pretrained), `looped` (the top layers run a second time; each extra pass goes through a learned gate that starts at 0, so the looped model starts out the same as the dense one), `moe` (in every second layer, the feed-forward part becomes 4 copies, the experts, and a small router picks 2 of them for each token) |
 | `parts.evaluation` | strict scoring of written answers |
 
 **Support:**
@@ -119,8 +130,8 @@ for the MoE kind.
 For example, one run of comparison 3:
 
 ```bash
-java/smalljson.sh train --data data --extra gemini/gemini_train.jsonl --arch moe --schedule time --minutes 8.5 \
-    --steps 10000 --out model_moe
+JAVA_OPTS=-Xmx12g java/smalljson.sh train --data data --extra gemini/gemini_train.jsonl --arch moe --schedule time \
+    --minutes 8.5 --steps 10000 --out model_moe
 java/smalljson.sh evaluate --model model_moe --tests data/test_same.jsonl data/test_new.jsonl gemini/gemini_test.jsonl
 ```
 
@@ -141,7 +152,7 @@ and with the files the Python tests already used (Hugging Face's and PyTorch's o
 | The practice data | `data.py`, `phrasing.py` | `support.practicedata` | all 4 shipped data files: the same bytes (SHA-256) |
 | Gemini prompts and the checker | `gemini.py` | `support.gemini` | the prompts that were sent (SHA-256); the Python checker's exact verdict on 4,268 messages |
 | The tokenizer | `tokenizer.py` | `parts.tokenizer` | Hugging Face's token numbers (132 tricky texts, 200 prompts, 4,000 messages); 400 texts with characters of every Unicode group; broken UTF-8 |
-| Weight files, 16-bit numbers, the download | `weights.py`, `hub.py` | `support.storage`, `math.numbers` | a file with every number type written by Python: Java reads it and writes the same bytes; PyTorch's 16-bit rounding |
+| Weight files, 16-bit numbers, the download | `weights.py`, `hub.py`, `engine/bfloat16.py` | `support.storage`, `math.numbers` | a file with every number type written by Python: Java reads it and writes the same bytes; PyTorch's 16-bit rounding |
 | The engine | `engine/` | `math`, `parts.layers`, `parts.training` | each of 27 operations gives the Python engine's output and gradients; AdamW gives exactly the same bits |
 | The three kinds of model | `architectures/` | `parts.model`, `parts.kinds` | Hugging Face's scores (within 0.0001) and greedy answer on a tiny model; cache, padding, loop and MoE starts, saving and loading |
 | Training and testing | `training.py`, `evaluation.py` | `core`, `parts.training`, `parts.evaluation` | PyTorch's losses, gradients and weights after 2 steps, for all three kinds; Python's batches; every saved run in `runs/` scored again |
@@ -184,6 +195,9 @@ One training step of the real model (8 examples, about 740 tokens), measured ste
 | ... and the other loops (norms, SiLU, adding) on all threads too | 3.8 s | 8.05 s |
 | ... and the threads wait for each other less (one round per multiply) | | 5.8 s |
 | NumPy (Python version) | | 4.45 s |
+
+These are times for one fixed step. The README's [Java section](../README.md#the-java-version) compares whole
+8.5-minute runs instead: on average 6.13 s per step for Java and 5.46 s for NumPy.
 
 - The default garbage collector (G1) treats every table over 2 MB as a special "huge" object, and most of this
   model's temporary tables are 2 to 5 MB; its pauses grew with every step. The parallel collector has no such case.

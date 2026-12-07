@@ -107,7 +107,7 @@ public final class Evaluate {
         Checkpoint checkpoint = new Checkpoint(ModelFiles.modelFolder(modelName));
         Checkpoint.Loaded loaded = checkpoint.load();
         List<Example> shots = before ? firstTwo(new JsonlFile(Path.of(train)).examples()) : List.of();
-        ByteLevelBpeTokenizer tokenizer = checkpoint.tokenizer(null);
+        ByteLevelBpeTokenizer tokenizer = checkpoint.tokenizer();
         Path out = outputFolder(modelName, before, outOption);  // a trial run (--limit) gets its own file names
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("model", modelName);
@@ -116,7 +116,7 @@ public final class Evaluate {
             Files.createDirectories(out);
             for (String test : tests) {
                 String name = outputName(test, limit);
-                Map<String, Object> result = testFile(loaded.model(), tokenizer, shots, batch, 72, Path.of(test), out,
+                Map<String, Object> result = testFile(loaded.model(), tokenizer, shots, batch, PromptFormat.MAX_ANSWER_TOKENS, Path.of(test), out,
                                                       limit);
                 summary.put(name, result);
                 List<String> fields = new ArrayList<>();
@@ -216,7 +216,8 @@ public final class Evaluate {
     /** The name a test's answers are saved under: the file name without .jsonl, and _firstN for a trial run. */
     static String outputName(String path, int limit) {
         String name = Path.of(path).getFileName().toString();
-        String stem = name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : name;
+        int dot = name.lastIndexOf('.');  // as Python's Path.stem: a name like .test keeps its dot
+        String stem = dot > 0 ? name.substring(0, dot) : name;
         return stem + (limit > 0 ? "_first" + limit : "");
     }
 }

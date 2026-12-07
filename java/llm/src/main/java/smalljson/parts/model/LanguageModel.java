@@ -41,7 +41,10 @@ public final class LanguageModel extends Module {
         return model;
     }
 
-    /** Replaces the backbone (the looped kind wraps the dense one); the name "model" keeps its place. */
+    /**
+     * Replaces the backbone (the looped kind wraps the dense one); the name "model" keeps its place. The new
+     * backbone must keep the same embedding table, so that the tied output layer stays tied to it.
+     */
     public void setBackbone(Backbone replacement) {
         model = part("model", replacement);
     }

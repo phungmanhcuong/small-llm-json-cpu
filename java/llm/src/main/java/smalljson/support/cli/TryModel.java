@@ -39,7 +39,7 @@ public final class TryModel {
         Speed.note();
         Checkpoint checkpoint = new Checkpoint(Path.of(args[0]));
         LanguageModel model = checkpoint.load().model();
-        ByteLevelBpeTokenizer tokenizer = checkpoint.tokenizer(null);
+        ByteLevelBpeTokenizer tokenizer = checkpoint.tokenizer();
         List<String> messages = new ArrayList<>(Arrays.asList(args).subList(1, args.length));
         if (messages.isEmpty()) {
             try (BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
@@ -60,7 +60,8 @@ public final class TryModel {
 
     private static void answer(LanguageModel model, ByteLevelBpeTokenizer tokenizer, String message) {
         long started = System.nanoTime();
-        String text = Core.answers(model, tokenizer, List.of(new PromptFormat().prompt(message)), 1, 72).get(0).text();
+        String text = Core.answers(model, tokenizer, List.of(new PromptFormat().prompt(message)), 1,
+                                   PromptFormat.MAX_ANSWER_TOKENS).get(0).text();
         String shown;
         try {
             shown = Json.indent(Json.parse(text), 2);

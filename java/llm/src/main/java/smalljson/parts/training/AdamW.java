@@ -82,8 +82,8 @@ public final class AdamW {
     public void step() {
         boolean decay = weightDecay != 0;
         float keep = (float) (1 - lr * weightDecay);
-        float keep1 = (float) (1 - beta1);
-        float keep2 = (float) (1 - beta2);
+        float oneMinusBeta1 = (float) (1 - beta1);
+        float oneMinusBeta2 = (float) (1 - beta2);
         float beta2f = (float) beta2;
         float epsf = (float) eps;
         for (int w = 0; w < weights.size(); w++) {
@@ -100,10 +100,10 @@ public final class AdamW {
             float[] vw = v[w];
             Threads.parallelFor(data.length, PIECE, (start, end) -> {
                 if (MatMul.VECTORS) {
-                    VectorAdamW.update(data, grad, mw, vw, start, end, decay, keep, keep1, keep2, beta2f,
+                    VectorAdamW.update(data, grad, mw, vw, start, end, decay, keep, oneMinusBeta1, oneMinusBeta2, beta2f,
                                        rootCorrection, epsf, stepSize);
                 } else {
-                    plainUpdate(data, grad, mw, vw, start, end, decay, keep, keep1, keep2, beta2f, rootCorrection,
+                    plainUpdate(data, grad, mw, vw, start, end, decay, keep, oneMinusBeta1, oneMinusBeta2, beta2f, rootCorrection,
                                 epsf, stepSize);
                 }
             });
@@ -116,14 +116,14 @@ public final class AdamW {
      * data -= step_size * m / (sqrt(v) / root_correction + eps).
      */
     static void plainUpdate(float[] data, float[] grad, float[] m, float[] v, int start, int end, boolean decay,
-                            float keep, float keep1, float keep2, float beta2, float rootCorrection, float eps,
+                            float keep, float oneMinusBeta1, float oneMinusBeta2, float beta2, float rootCorrection, float eps,
                             float stepSize) {
         for (int i = start; i < end; i++) {
             if (decay) {
                 data[i] *= keep;
             }
-            m[i] += (grad[i] - m[i]) * keep1;  // the first average
-            v[i] = v[i] * beta2 + grad[i] * keep2 * grad[i];  // the second average, of the squared gradient
+            m[i] += (grad[i] - m[i]) * oneMinusBeta1;  // the first average: beta1 * m + (1 - beta1) * grad
+            v[i] = v[i] * beta2 + grad[i] * oneMinusBeta2 * grad[i];  // the second average, of the squared gradient
             float bottom = (float) Math.sqrt(v[i]) / rootCorrection + eps;
             data[i] -= m[i] * stepSize / bottom;
         }

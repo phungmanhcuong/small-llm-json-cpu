@@ -7,14 +7,14 @@ import smalljson.parts.layers.Module;
 import smalljson.parts.layers.Parameter;
 
 /**
- * The parts of one transformer layer, which every model kind uses (Python: architectures/common/blocks.py):
+ * One transformer layer and its parts, top-down, which every model kind uses (Python: architectures/common/blocks.py):
  *
  * <pre>
- *   RMSNorm          keeps each token's numbers near 1 in size
- *   RotaryEmbedding  tells attention where each token is (rotary positions)
+ *   Block            one layer: attention, then the feed-forward part, each added to the running numbers
  *   Attention        lets each token look at itself and the tokens before it
  *   FeedForward      works on each token alone (the "SwiGLU" design)
- *   Block            one layer: attention, then the feed-forward part, each added to the running numbers
+ *   RotaryEmbedding  tells attention where each token is (rotary positions)
+ *   RMSNorm          keeps each token's numbers near 1 in size
  * </pre>
  *
  * The shape notes use SmolLM2-135M's sizes: 576 numbers per token, 9 query heads and 3 key/value heads of 64 numbers
@@ -23,80 +23,33 @@ import smalljson.parts.layers.Parameter;
 public final class Blocks {
     private Blocks() {
     }
+    /** One layer. Each part adds its result to the running numbers (a "residual" connection). */
+    public static final class Block extends Module {
+        private final RMSNorm inputLayernorm;
+        private final Attention selfAttn;
+        private final RMSNorm postAttentionLayernorm;
+        private TokenPart mlp;
 
-    /** Divides each token's numbers by their root mean square, then multiplies them by learned weights. */
-    public static final class RMSNorm extends Module {
-        private final Parameter weight;
-        private final float eps;
-
-        public RMSNorm(int size, double eps) {
-            float[] ones = new float[size];
-            java.util.Arrays.fill(ones, 1f);
-            weight = weight("weight", new Parameter(ones, size));
-            this.eps = (float) eps;
+        public Block(ModelConfig config) {
+            inputLayernorm = part("input_layernorm", new RMSNorm(config.hiddenSize, config.rmsNormEps.doubleValue()));
+            selfAttn = part("self_attn", new Attention(config));
+            postAttentionLayernorm = part("post_attention_layernorm",
+                                          new RMSNorm(config.hiddenSize, config.rmsNormEps.doubleValue()));
+            mlp = part("mlp", new FeedForward(config.hiddenSize, config.intermediateSize));
         }
 
-        public Tensor forward(Tensor x) {
-            return Functions.rmsNorm(x, weight, eps);
-        }
-    }
-
-    /**
-     * Rotary positions (RoPE). Each query and key is cut into pairs of numbers, and each pair is turned by an angle
-     * that grows with the token's position. Then the score between two tokens depends on how far apart they are.
-     * Pair i turns at its own speed: theta^(-2i / head_dim) radians per position. Llama, and so SmolLM2, pairs number
-     * i with number i + head_dim/2. It has no weights: the angles follow from the positions alone.
-     */
-    public static final class RotaryEmbedding extends Module {
-        private final int headDim;
-        private double theta;
-
-        public RotaryEmbedding(int headDim, double theta) {
-            this.headDim = headDim;
-            this.theta = theta;
+        public TokenPart mlp() {
+            return mlp;
         }
 
-        public double theta() {
-            return theta;
+        /** Replaces the feed-forward part (the MoE kind puts its experts here); the name "mlp" keeps its place. */
+        public void setMlp(TokenPart replacement) {
+            mlp = part("mlp", replacement);
         }
 
-        /** Changes the turning speeds (a test uses it to show that the score check has teeth). */
-        public void setTheta(double theta) {
-            this.theta = theta;
-        }
-
-        /** The turning speed of each pair, in 32-bit numbers, worked out as the Python version does. */
-        float[] speeds() {
-            float[] speeds = new float[headDim / 2];
-            float base = (float) theta;
-            for (int i = 0; i < speeds.length; i++) {
-                float exponent = (float) (2 * i) / headDim;
-                speeds[i] = 1.0f / (float) Math.pow(base, exponent);
-            }
-            return speeds;
-        }
-
-        /** The cos and sin of every angle, (batch, length, head_dim) row after row, for positions (batch, length). */
-        public float[][] forward(int[][] positions) {
-            float[] speeds = speeds();
-            int batch = positions.length;
-            int length = positions[0].length;
-            float[] cos = new float[batch * length * headDim];
-            float[] sin = new float[cos.length];
-            int half = headDim / 2;
-            for (int b = 0; b < batch; b++) {
-                for (int t = 0; t < length; t++) {
-                    int at = (b * length + t) * headDim;
-                    for (int i = 0; i < half; i++) {  // the two numbers of a pair sit half a head apart
-                        float angle = (float) positions[b][t] * speeds[i];
-                        cos[at + i] = (float) Math.cos(angle);
-                        sin[at + i] = (float) Math.sin(angle);
-                        cos[at + half + i] = cos[at + i];
-                        sin[at + half + i] = sin[at + i];
-                    }
-                }
-            }
-            return new float[][] {cos, sin};
+        public Tensor forward(Tensor x, float[] cos, float[] sin, boolean[][] mask, KVCache.Entry cache) {
+            Tensor y = x.add(selfAttn.forward(inputLayernorm.forward(x), cos, sin, mask, cache));
+            return y.add(mlp.forward(postAttentionLayernorm.forward(y)));
         }
     }
 
@@ -194,33 +147,79 @@ public final class Blocks {
         }
     }
 
-    /** One layer. Each part adds its result to the running numbers (a "residual" connection). */
-    public static final class Block extends Module {
-        private final RMSNorm inputLayernorm;
-        private final Attention selfAttn;
-        private final RMSNorm postAttentionLayernorm;
-        private TokenPart mlp;
+    /**
+     * Rotary positions (RoPE). Each query and key is cut into pairs of numbers, and each pair is turned by an angle
+     * that grows with the token's position. Then the score between two tokens depends on how far apart they are.
+     * Pair i turns at its own speed: theta^(-2i / head_dim) radians per position. Llama, and so SmolLM2, pairs number
+     * i with number i + head_dim/2. It has no weights: the angles follow from the positions alone.
+     */
+    public static final class RotaryEmbedding extends Module {
+        private final int headDim;
+        private double theta;
 
-        public Block(ModelConfig config) {
-            inputLayernorm = part("input_layernorm", new RMSNorm(config.hiddenSize, config.rmsNormEps.doubleValue()));
-            selfAttn = part("self_attn", new Attention(config));
-            postAttentionLayernorm = part("post_attention_layernorm",
-                                          new RMSNorm(config.hiddenSize, config.rmsNormEps.doubleValue()));
-            mlp = part("mlp", new FeedForward(config.hiddenSize, config.intermediateSize));
+        public RotaryEmbedding(int headDim, double theta) {
+            this.headDim = headDim;
+            this.theta = theta;
         }
 
-        public TokenPart mlp() {
-            return mlp;
+        public double theta() {
+            return theta;
         }
 
-        /** Replaces the feed-forward part (the MoE kind puts its experts here); the name "mlp" keeps its place. */
-        public void setMlp(TokenPart replacement) {
-            mlp = part("mlp", replacement);
+        /** Changes the turning speeds (a test uses it to show that the score check has teeth). */
+        public void setTheta(double theta) {
+            this.theta = theta;
         }
 
-        public Tensor forward(Tensor x, float[] cos, float[] sin, boolean[][] mask, KVCache.Entry cache) {
-            Tensor y = x.add(selfAttn.forward(inputLayernorm.forward(x), cos, sin, mask, cache));
-            return y.add(mlp.forward(postAttentionLayernorm.forward(y)));
+        /** The turning speed of each pair, in 32-bit numbers, worked out as the Python version does. */
+        float[] speeds() {
+            float[] speeds = new float[headDim / 2];
+            float base = (float) theta;
+            for (int i = 0; i < speeds.length; i++) {
+                float exponent = (float) (2 * i) / headDim;
+                speeds[i] = 1.0f / (float) Math.pow(base, exponent);
+            }
+            return speeds;
+        }
+
+        /** The cos and sin of every angle, (batch, length, head_dim) row after row, for positions (batch, length). */
+        public float[][] forward(int[][] positions) {
+            float[] speeds = speeds();
+            int batch = positions.length;
+            int length = positions[0].length;
+            float[] cos = new float[batch * length * headDim];
+            float[] sin = new float[cos.length];
+            int half = headDim / 2;
+            for (int b = 0; b < batch; b++) {
+                for (int t = 0; t < length; t++) {
+                    int at = (b * length + t) * headDim;
+                    for (int i = 0; i < half; i++) {  // the two numbers of a pair sit half a head apart
+                        float angle = (float) positions[b][t] * speeds[i];
+                        cos[at + i] = (float) Math.cos(angle);
+                        sin[at + i] = (float) Math.sin(angle);
+                        cos[at + half + i] = cos[at + i];
+                        sin[at + half + i] = sin[at + i];
+                    }
+                }
+            }
+            return new float[][] {cos, sin};
+        }
+    }
+
+    /** Divides each token's numbers by their root mean square, then multiplies them by learned weights. */
+    public static final class RMSNorm extends Module {
+        private final Parameter weight;
+        private final float eps;
+
+        public RMSNorm(int size, double eps) {
+            float[] ones = new float[size];
+            java.util.Arrays.fill(ones, 1f);
+            weight = weight("weight", new Parameter(ones, size));
+            this.eps = (float) eps;
+        }
+
+        public Tensor forward(Tensor x) {
+            return Functions.rmsNorm(x, weight, eps);
         }
     }
 }

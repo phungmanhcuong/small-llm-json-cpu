@@ -64,6 +64,12 @@ public final class Checkpoint {
         }
     }
 
+    /** The model's tokenizer, splitting digits as its tokenizer.json says. */
+    public ByteLevelBpeTokenizer tokenizer() {
+        return tokenizer(null);
+    }
+
+    /** splitDigits null follows tokenizer.json; false copies the transformers library (see fromSpec). */
     public ByteLevelBpeTokenizer tokenizer(Boolean splitDigits) {
         return readTokenizer(folder.resolve("tokenizer.json"), splitDigits);
     }

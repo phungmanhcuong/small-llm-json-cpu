@@ -11,6 +11,8 @@ import smalljson.text.PythonText;
 public final class PromptFormat {
     /** The token that ends a turn; the model writes it when its answer is done. */
     public static final String END = "<|im_end|>";
+    /** The most tokens an answer may take when the model writes it: room for any 7-field answer (as in Python). */
+    public static final int MAX_ANSWER_TOKENS = 72;
     private static final String BEFORE_MESSAGE = "<|im_start|>user\nTurn this request into JSON: ";
     private static final String AFTER_MESSAGE = "<|im_end|>\n<|im_start|>assistant\n";
     /** The untrained model never saw the short prompt, so for a fair "before" score it gets these instructions. */

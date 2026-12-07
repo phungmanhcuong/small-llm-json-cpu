@@ -167,9 +167,9 @@ public final class Core {
     /** Testing: the answer the model writes for each prompt, a batch of prompts at a time. */
     public static List<WrittenAnswer> answers(LanguageModel model, ByteLevelBpeTokenizer tokenizer,
                                               List<String> prompts, int batch, int maxNewTokens) {
-        model.eval();  // test mode, the mirror of step()
-        return answers((ids, end, pad, most) -> write(model, ids, end, pad, most), tokenizer, prompts, batch,
-                       maxNewTokens);
+        model.eval();  // test mode, the mirror of step(). No kind is needed: it changed the model when it was built
+        return answersFrom((ids, end, pad, most) -> write(model, ids, end, pad, most), tokenizer, prompts, batch,
+                           maxNewTokens);
     }
 
     /**
@@ -236,8 +236,8 @@ public final class Core {
     }
 
     /** The same with any writer. An answer stops at the end token; finished says whether the writer wrote one. */
-    public static List<WrittenAnswer> answers(AnswerWriter writer, ByteLevelBpeTokenizer tokenizer,
-                                              List<String> prompts, int batch, int maxNewTokens) {
+    public static List<WrittenAnswer> answersFrom(AnswerWriter writer, ByteLevelBpeTokenizer tokenizer,
+                                                  List<String> prompts, int batch, int maxNewTokens) {
         if (batch < 1) {
             throw new IllegalArgumentException("batch must be at least 1");
         }
