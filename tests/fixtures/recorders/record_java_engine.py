@@ -19,10 +19,14 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from smalljson.architectures.common.backbone import LeftPaddedBatch  # after the line above: needs the repo root
-from smalljson.architectures.common.blocks import RotaryEmbedding
-from smalljson.engine import AdamW, Parameter, Tensor, clip_grad_norm
-from smalljson.engine import functions as F
+from smalljson.math import Tensor
+from smalljson.parts.layers import Parameter
+from smalljson.parts.layers import functions as F
+from smalljson.parts.model import (
+    LeftPaddedBatch,  # after the line above: needs the repo root
+    RotaryEmbedding,
+)
+from smalljson.parts.training import AdamW, clip_grad_norm
 
 rng = np.random.default_rng(7)
 

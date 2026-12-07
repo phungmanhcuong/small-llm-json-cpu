@@ -24,17 +24,18 @@ import smalljson.parts.training.TrainingSettings;
 import smalljson.text.PythonFloat;
 
 /**
- * How a language model learns a task, on one page. Read this first: each line names where the details are.
+ * How a language model learns a task, on one page; {@link Model} shows how the model computes. Each line names
+ * where the details are.
  *
  * <pre>
  * FINE-TUNING: a pretrained model learns from examples (fineTune; step, again and again)
  *   example      a message and its JSON answer                             parts.data.Example
  *   batch        the prompt's tokens, then the answer's; only the          encode(), parts.tokenizer, Batcher
  *                answer's tokens are scored
- *   numbers      the model reads the batch (token embeddings, 30 layers,   parts.model.LanguageModel
- *                a final norm): 576 numbers for every token                (dense, loop or moe: parts.kinds)
- *   scores       the output layer turns them into a score for each of     loss(); only where a token is
- *                the 49,152 possible next tokens                           scored, to save work
+ *   numbers      the model reads the batch (token embeddings, 30 layers,   Model.hiddenStates
+ *                a final norm): 576 numbers for every token
+ *   scores       the output layer turns them into a score for each of     Model.scores; only where a token
+ *                the 49,152 possible next tokens                           is scored, to save work
  *   loss         how wrong those scores were, on the answer's tokens       loss()
  *   gradients    loss.backward(): for every weight being trained, which    math.Tensor
  *                way the loss goes up
@@ -43,7 +44,7 @@ import smalljson.text.PythonFloat;
  *                then falls)
  *   kinds        a kind changes the model once, when it is built; in       parts.kinds
  *                training, MoE also adds a small balance loss
- * TESTING: the model writes each answer one token at a time (answers, write); an answer counts only if all 7
+ * TESTING: the model writes each answer one token at a time (answers; Model.write); an answer counts only if all 7
  * fields are exactly right (score, parts.evaluation.StrictScorer)
  * Loading and saving models, files and the command line: smalljson.support, the jobs that call this page.
  * The sizes here (30 layers, 576 numbers, 49,152 tokens) are SmolLM2-135M's; the code reads them from the model.

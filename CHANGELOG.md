@@ -1,11 +1,34 @@
 # Changelog
 
+## 0.3.0: the key ideas on two pages (7 December 2026)
+
+The code now shows the key ideas of a language model in two short pages, in Python and in Java, with the same
+layout in both. The programs do the same work as before and write the same files, bit for bit; saved models load
+as before.
+
+- **The model page** (new): [`core/model.py`](smalljson/core/model.py) and
+  [`Model.java`](java/llm/src/main/java/smalljson/core/Model.java) show how the model computes: token numbers, the
+  embedding, the layers (attention, then feed-forward), the final norm, the scores, and writing one token at a time.
+- **The training page:** [`core/training.py`](smalljson/core/training.py) (new in Python) and
+  [`Training.java`](java/llm/src/main/java/smalljson/core/Training.java) (`Core.java` until now) show how the model
+  learns: the loop, one step, the loss, an example as tokens; then answers and scoring.
+- **One file per idea** below the pages (`parts`): attention, feed-forward, RMSNorm, rotary positions, block,
+  cache, batch, schedule, AdamW, and so on. These classes hold the weights; the pages run them.
+- **The Python package has the Java version's levels:** `smalljson/core/`, `parts/`, `support/` and `math/`. The
+  scripts keep their names, options and output files. Imports changed: for example
+  `from smalljson.core.training import fine_tune` replaces `Trainer`, and `write(model, ...)` from
+  `smalljson.core.model` replaces `model.generate(...)`.
+- **A test guards the levels** in both languages: the pages and the parts never read or write files, and the parts
+  never use the pages.
+- **The docs follow:** the code tour starts with the two pages and lists every idea with its Python file and its
+  Java class.
+
 ## Java version, top-down (7 December 2026)
 
 The Java code now reads from the top down. The program does the same work as before and writes the same files, bit
 for bit.
 
-- **One page shows how the model learns:** [`Core.java`](java/llm/src/main/java/smalljson/core/Core.java). It
+- **One page shows how the model learns:** `Core.java` (since 0.3.0: [`Training.java`](java/llm/src/main/java/smalljson/core/Training.java)). It
   holds the training loop, one training step, the loss, how an example becomes a row of tokens (only the answer
   is scored), writing answers one token at a time, and scoring them. It is the real code that runs: the jobs call
   it, and the tests check it against PyTorch's numbers.

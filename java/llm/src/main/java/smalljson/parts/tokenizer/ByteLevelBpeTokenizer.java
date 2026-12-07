@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 
 /**
  * Text to token numbers and back, the way SmolLM2's tokenizer works: "byte-level BPE", the design GPT-2 introduced
- * (Python: tokenizer.py).
+ * (Python: parts/tokenizer/tokenizer.py).
  *
  * <ol>
  *   <li>Special tokens such as &lt;|im_start|&gt; are cut out first. Each one is a single token.</li>

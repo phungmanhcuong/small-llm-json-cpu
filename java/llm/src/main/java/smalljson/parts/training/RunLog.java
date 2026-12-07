@@ -11,7 +11,7 @@ import smalljson.parts.kinds.ModelKind;
 import smalljson.parts.layers.Module;
 
 /**
- * The record of a training run (Python: the log in Trainer.train): one row per step, printed as it happens, and the
+ * The record of a training run (Python: parts/training/run_log.py): one row per step, printed as it happens, and the
  * run record at the end. It only records; the core page decides when to stop.
  */
 public final class RunLog {

@@ -13,8 +13,8 @@ The commands assume you followed "Train it yourself" in the [README](../../READM
    with `tokenizer.encode(...)` ([lesson 3](03-tokens.md)).
 2. **The checker.** Write three messages that the `MessageChecker` wrongly rejects, even though they say
    the right answer. Hint: other ways to write a time or a day. What would you add to
-   `smalljson/gemini.py`, and what new test would prove your change?
-3. **A planted mistake.** In `smalljson/engine/functions.py`, find `rotary` and change
+   `smalljson/support/gemini.py`, and what new test would prove your change?
+3. **A planted mistake.** In `smalljson/parts/layers/functions.py`, find `rotary` and change
    `x.data * cos + swapped(x.data) * sin` to `x.data * cos - swapped(x.data) * sin`. Guess which tests will
    fail, then run `python3 -m pytest tests/test_model.py tests/test_engine.py`. Why does a gradient test fail
    too, although the gradient formula was not touched? Undo the change afterwards.
@@ -52,7 +52,7 @@ python3 evaluate.py --model m_lr --tests data/test_same.jsonl data/test_new.json
 12. **Several seeds.** Lesson 8's learning-rate idea is "likely, not proven". Train `dense` three times with
     `--seed 1`, `--seed 2` and `--seed 3`. How much do the scores move between seeds? Is the gap between
     the kinds bigger than that?
-13. **A new field.** Add a `colour` field (for example "red boxes"). What has to change: `task.py`, the
+13. **A new field.** Add a `colour` field (for example "red boxes"). What has to change: `parts/data/task.py`, the
     phrasebook, the message writer, the checker, the scorer? Which tests would you write first?
 
 Back to the start: [Lesson 1](01-the-job.md) · Words you may not know: [glossary](../glossary.md) · Where

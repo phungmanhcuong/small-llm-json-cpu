@@ -1,7 +1,7 @@
 # Lesson 1: The job
 
 **You will learn:** what the model must do, why this job is good for learning, and what "fine-tuning" means.
-**Code:** [`smalljson/task.py`](../../smalljson/task.py)
+**Code:** [`smalljson/parts/data/task.py`](../../smalljson/parts/data/task.py)
 
 ## One message in, one fixed answer out
 
@@ -60,7 +60,7 @@ Start Python in the repo folder and type the lines after `>>>`. The lines withou
 answers. Use the Python that has NumPy installed: after the README's quick start, that is `.venv/bin/python`.
 
 ```python
->>> from smalljson.task import Answer
+>>> from smalljson.parts.data.task import Answer
 >>> answer = Answer("pickup", "parcel", 11, "tomorrow", "13:45", "Castle Street", True)
 >>> answer.to_json()
 '{"action":"pickup","item":"parcel","quantity":11,"day":"tomorrow","time":"13:45","place":"Castle Street","urgent":true}'
@@ -75,7 +75,7 @@ Why fine-tune at all? Here is one test message, with the answer the untrained mo
 instructions and two worked examples in its prompt) and the answer after training. Both were saved in `runs/`:
 
 ```python
->>> from smalljson.data import JsonlFile
+>>> from smalljson.support.data import JsonlFile
 >>> before = JsonlFile("runs/before/predictions_test_same.jsonl").rows()[1]
 >>> after = JsonlFile("runs/dense_c2/predictions_test_same.jsonl").rows()[1]
 >>> print(before["message"])

@@ -11,7 +11,7 @@ import smalljson.parts.data.Task;
 import smalljson.text.Json;
 
 /**
- * Marks answers (Python: StrictScorer in evaluation.py). Right means: exactly one JSON object, the same 7 fields, and
+ * Marks answers (Python: parts/evaluation/scorer.py). Right means: exactly one JSON object, the same 7 fields, and
  * each value equal in value and in type.
  */
 public final class StrictScorer {

@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The model's sizes, as a Hugging Face config.json gives them (Python: architectures/common/config.py). The
+ * The model's sizes, as a Hugging Face config.json gives them (Python: parts/model/config.py). The
  * defaults are SmolLM2-135M's. Building from a config.json's settings is different: like Hugging Face,
  * {@link #fromMap} fills any setting the file leaves out with Llama's own default.
  */

@@ -2,7 +2,7 @@
 
 **You will learn:** how text becomes numbers, why a space belongs to the word after it, and how the model can
 copy a name it has never seen.
-**Code:** [`smalljson/tokenizer.py`](../../smalljson/tokenizer.py)
+**Code:** [`smalljson/parts/tokenizer/tokenizer.py`](../../smalljson/parts/tokenizer/tokenizer.py)
 
 A model works only with numbers. A **tokenizer** cuts text into small parts called **tokens** and gives each
 one a number. SmolLM2 knows 49,152 different tokens: common words such as " boxes", parts of rarer words,
@@ -41,7 +41,7 @@ as `Ċ`. An "é" is not one byte but two in UTF-8 (195 and 169), and each byte g
 (`Ã` and `©`):
 
 ```python
->>> from smalljson.tokenizer import ByteAlphabet
+>>> from smalljson.parts.tokenizer.tokenizer import ByteAlphabet
 >>> list("é".encode())   # "é" is two bytes in UTF-8
 [195, 169]
 >>> ByteAlphabet().to_chars("é".encode()), ByteAlphabet().to_chars(" \n".encode())
@@ -88,8 +88,8 @@ Here is one whole training example, exactly as the tokenizer gets it. The model 
 including the line `<|im_start|>assistant`; the last line is what it learns to write:
 
 ```python
->>> from smalljson.prompt import PromptFormat
->>> from smalljson.task import Answer
+>>> from smalljson.parts.data.prompt import PromptFormat
+>>> from smalljson.parts.data.task import Answer
 >>> chat = PromptFormat()
 >>> answer = Answer("pickup", "box", 3, "tomorrow", "17:00", "North Gate", False)
 >>> print(chat.prompt("Pick up 3 boxes from North Gate tomorrow at 5 pm") + chat.target(answer))
@@ -102,8 +102,8 @@ Turn this request into JSON: Pick up 3 boxes from North Gate tomorrow at 5 pm<|i
 To the model, all of it is one flat list of numbers. Here is the start of the answer turn, token by token:
 
 ```python
->>> from smalljson.tokenizer import ByteLevelBPETokenizer
->>> tokenizer = ByteLevelBPETokenizer.from_file("tests/fixtures/smollm2_tokenizer.json")
+>>> from smalljson.support.checkpoint import read_tokenizer
+>>> tokenizer = read_tokenizer("tests/fixtures/smollm2_tokenizer.json")
 >>> ids = tokenizer.encode('<|im_start|>assistant\n{"action":"pickup","quantity":11}<|im_end|>')
 >>> ids
 [1, 520, 9531, 198, 39428, 4667, 25535, 18188, 1110, 14460, 38845, 1799, 33, 33, 109, 2]
@@ -145,10 +145,10 @@ random messy texts ([`tests/fixtures/README.md`](../../tests/fixtures/README.md)
 ## Try it
 
 ```python
->>> from smalljson.tokenizer import ByteLevelBPETokenizer, PieceSplitter
+>>> from smalljson.parts.tokenizer.tokenizer import PieceSplitter
 >>> PieceSplitter().split("Please pick up 12 boxes")
 ['Please', ' pick', ' up', ' ', '1', '2', ' boxes']
->>> tokenizer = ByteLevelBPETokenizer.from_file("tests/fixtures/smollm2_tokenizer.json")
+>>> tokenizer = read_tokenizer("tests/fixtures/smollm2_tokenizer.json")
 >>> tokenizer.encode("Please pick up 12 boxes")
 [10180, 4491, 614, 216, 33, 34, 10155]
 >>> tokenizer.decode([10180, 4491, 614])

@@ -15,7 +15,7 @@ import smalljson.math.Tensor;
 
 /**
  * A part of a model: it holds weights (Parameters) and smaller parts (Modules), each under a name (Python:
- * engine/layers.py).
+ * parts/layers/layers.py).
  *
  * <p>A weight's full name joins the names on the way to it: the part {@code model} of the language model, its
  * {@code layers}, the layer number, {@code self_attn}, {@code q_proj}, {@code weight} give

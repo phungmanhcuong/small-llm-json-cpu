@@ -20,7 +20,7 @@ import smalljson.parts.model.LanguageModel;
 
 /**
  * The mixture-of-experts (MoE) kind: in every second layer, the feed-forward part becomes 4 copies ("experts"), and a
- * small router sends each token to 2 of them (Python: architectures/moe/model.py). The two choices get weights that
+ * small router sends each token to 2 of them (Python: parts/kinds/moe/model.py). The two choices get weights that
  * add up to 1, and the copies start equal, so the MoE model starts with exactly the dense model's answers ("sparse
  * upcycling").
  */

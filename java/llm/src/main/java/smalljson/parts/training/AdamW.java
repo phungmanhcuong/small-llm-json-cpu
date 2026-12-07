@@ -10,7 +10,7 @@ import smalljson.parts.layers.Parameter;
 
 /**
  * Moving the weights after a backward pass: the AdamW optimizer and gradient clipping, as PyTorch does them (Python:
- * engine/optim.py).
+ * parts/training/adamw.py).
  *
  * <p>AdamW keeps two running averages for each weight: of its gradient (momentum: steadier steps) and of its squared
  * gradient (its typical size: a weight with jumpy gradients takes smaller steps). Each step:

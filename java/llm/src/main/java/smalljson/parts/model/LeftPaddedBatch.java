@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * Prompts of different lengths, padded on the left so that every row ends at the same place, where the next token
- * goes (Python: LeftPaddedBatch in architectures/common/backbone.py). {@code real} marks the real tokens;
+ * goes (Python: parts/model/left_padded_batch.py). {@code real} marks the real tokens;
  * {@code positions} count only real tokens, so padding does not move them. Two prompts, [7, 8, 9] and [5, 6], with
  * pad 0:
  *

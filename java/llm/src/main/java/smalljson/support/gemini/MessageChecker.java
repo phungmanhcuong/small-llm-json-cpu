@@ -20,7 +20,7 @@ import smalljson.text.PythonText;
 
 /**
  * Decides whether a message says exactly its answer: every fact present, nothing that contradicts it (Python:
- * MessageChecker in gemini.py, rule for rule, with the same regular expressions read with Python's meaning).
+ * MessageChecker in support/gemini.py, rule for rule, with the same regular expressions read with Python's meaning).
  *
  * <p>When in doubt, it drops the message. A good message dropped by mistake costs one example; a wrong message
  * kept by mistake teaches the model a wrong answer.

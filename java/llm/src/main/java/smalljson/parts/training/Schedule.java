@@ -1,7 +1,7 @@
 package smalljson.parts.training;
 
 /**
- * The share of the full learning rate at each step (Python: StepSchedule and TimeSchedule in training.py). Both take
+ * The share of the full learning rate at each step (Python: parts/training/schedule.py). Both take
  * (step, elapsed seconds), so the core page calls either one the same way. Steps count from 0 here; the run record
  * counts them from 1.
  */

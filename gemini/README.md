@@ -10,7 +10,7 @@ that no code template would produce.
    (`gemini_data.py prompts`).
 2. **Gemini wrote one message per answer**, 100 answers per request, in its own style.
 3. **Code checked every message** (`gemini_data.py check`, with the `MessageChecker` class in
-   [`smalljson/gemini.py`](../smalljson/gemini.py)). The place, the number next to the item, the time,
+   [`smalljson/support/gemini.py`](../smalljson/support/gemini.py)). The place, the number next to the item, the time,
    exactly one day, the action and the urgency must all be in the text. A message that fails any check is
    dropped.
 

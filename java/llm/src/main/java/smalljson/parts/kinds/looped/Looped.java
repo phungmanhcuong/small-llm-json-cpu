@@ -15,7 +15,7 @@ import smalljson.parts.model.LayerStep;
 
 /**
  * The looped kind: keep all 30 layers, then run the top 15 a second time with the same weights (Python:
- * architectures/looped/model.py). Each extra pass is scaled by a learned gate that starts at 0, so the looped model
+ * parts/kinds/looped/model.py). Each extra pass is scaled by a learned gate that starts at 0, so the looped model
  * starts with exactly the dense model's answers and learns how much the extra depth should count.
  */
 public final class Looped extends ModelKind {

@@ -21,7 +21,7 @@ import java.util.Map;
 import smalljson.text.Json;
 
 /**
- * Reading and writing .safetensors weight files with plain Java (Python: weights.py). The format is simple:
+ * Reading and writing .safetensors weight files with plain Java (Python: support/weights.py). The format is simple:
  *
  * <pre>
  *   8 bytes   the length of the header (a little-endian unsigned number)

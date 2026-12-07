@@ -2,8 +2,10 @@
 
 **You will learn:** what happens in one training step, what the loss measures, how the learning rate changes
 during a run, and how training stays under a time limit.
-**Code:** [`smalljson/training.py`](../../smalljson/training.py), and [`smalljson/engine/`](../../smalljson/engine/)
-for the gradients and AdamW
+**Code:** start with the training page, [`smalljson/core/training.py`](../../smalljson/core/training.py); its parts
+are in [`smalljson/parts/training/`](../../smalljson/parts/training/) (AdamW, the schedules, the batches). The
+gradients are in [`smalljson/math/tensor.py`](../../smalljson/math/tensor.py) and
+[`smalljson/parts/layers/functions.py`](../../smalljson/parts/layers/functions.py)
 
 ## One training step
 
@@ -25,7 +27,7 @@ token, but only the predictions inside the answer count. So the model learns to 
 messages.
 
 The labels sit under the tokens. Under each answer token, the label is that token's own number. Under the
-prompt and the padding, it is -100 (`NOT_SCORED`): no token has that number, and `Trainer.losses` leaves those
+prompt and the padding, it is -100 (`NOT_SCORED`): no token has that number, and `loss` (in `core/training.py`) leaves those
 places out before it works out the loss.
 Then each position is trained to predict the label one place to its right, because a position predicts the
 next token: the last token of the prompt predicts the first token of the answer. Here is where the prompt
@@ -37,7 +39,7 @@ ends and the answer starts, in the example of "Try it" below:
 | its own label | -100 | -100 | 39428 (`{"`) | 4667 (`action`) |
 | what it is trained to predict: the label one place to the right | -100 (nothing) | 39428 (`{"`) | 4667 (`action`) | 25535 (`":"`) |
 
-In the code this shift is one line of `Trainer.losses`: `hidden[:, :-1]` (every position but the last) is
+In the code this shift is one line of `loss`: `hidden[:, :-1]` (every position but the last) is
 paired with `labels[:, 1:]` (every label but the first). Position i predicts token i + 1, so the last position
 is left out (no token comes after it), and so is the first label (no position comes before it).
 
@@ -71,7 +73,8 @@ One step, with small numbers. The model gives 3 possible tokens a score each, an
 ```python
 >>> import math
 >>> import numpy as np
->>> from smalljson.engine import Tensor, functions as F
+>>> from smalljson.math import Tensor
+>>> from smalljson.parts.layers import functions as F
 >>> scores = Tensor([2.0, 1.0, 0.1], requires_grad=True)   # the model's scores for tokens 0, 1 and 2
 >>> [round(p, 2) for p in F.softmax(scores).data.tolist()]   # softmax turns them into probabilities
 [0.66, 0.24, 0.1]
@@ -102,7 +105,7 @@ everything worked out from it. Writing answers needs no gradients, so it runs in
 tensors remember nothing: that saves memory and time.
 
 `loss.backward()` above found the gradient of each score. Libraries such as PyTorch do this for you; in this
-project, [`smalljson/engine/`](../../smalljson/engine/) does it, in two parts:
+project, [`smalljson/parts/layers/`](../../smalljson/parts/layers/) does it, in two parts:
 
 1. Every operation (add, multiply, matrix multiply, softmax, ...) makes a new `Tensor`. When a gradient is
    wanted, the new tensor also remembers its inputs and a small function, `pass_back`. Given the gradient of the new tensor, `pass_back` returns the gradient of
@@ -166,7 +169,7 @@ The weights of a model get their gradients the same way. Here is the weight tabl
 tokens. Its scores favour token 0, but the right token is token 1:
 
 ```python
->>> from smalljson.engine import Linear
+>>> from smalljson.parts.layers import Linear
 >>> table = Linear(3, 2)
 >>> table.weight.data[...] = [[1.0, 0.0, 2.0], [0.5, 0.5, 0.0]]
 >>> scores = table(Tensor([[1.0, 2.0, 3.0]]))   # scores 7 and 1.5
@@ -183,7 +186,7 @@ array([[ 1.99,  3.98,  5.98],
        [-1.99, -3.98, -5.98]], dtype=float32)
 ```
 
-That is why each training step starts by clearing the old gradients (`zero_grad` in `Trainer.train_step`).
+That is why each training step starts by clearing the old gradients (`zero_grad` in `step`, on the training page).
 
 The dense model in comparison 2 started at a loss of 1.9316<!--dense_c2/loss@1--> and ended at
 0.0001<!--dense_c2/loss@139-->.
@@ -269,15 +272,15 @@ limit shorter than one step can be passed by almost a whole step.)
 Look at the labels of one example: which tokens are scored?
 
 ```python
->>> import random
->>> from smalljson.data import DatasetBuilder
->>> from smalljson.tokenizer import ByteLevelBPETokenizer
->>> from smalljson.training import NOT_SCORED, Batcher
->>> tokenizer = ByteLevelBPETokenizer.from_file("tests/fixtures/smollm2_tokenizer.json")
+>>> from smalljson.core.training import encode, fine_tune
+>>> from smalljson.parts.training import NOT_SCORED
+>>> from smalljson.support.checkpoint import read_tokenizer
+>>> from smalljson.support.data import DatasetBuilder
+>>> tokenizer = read_tokenizer("tests/fixtures/smollm2_tokenizer.json")
 >>> example = DatasetBuilder(1).make_files(train=1, train_only=True)["train"][0]
 >>> example.message
 'Hello team. Is it possible to send over 3 pallets to Victoria Dock on Fri at 09:45? Thank you.'
->>> ids, labels, real = Batcher([example], tokenizer, 1, random.Random(0)).encode([example])
+>>> ids, labels, real = encode([example], tokenizer)
 >>> scored = labels[0] != NOT_SCORED
 >>> int((~scored).sum()), int(scored.sum())   # tokens in the prompt, tokens in the answer
 (44, 38)
@@ -301,7 +304,7 @@ still prompt, so nothing is scored there.
 The learning rate of a 60-step run, as a share of the peak:
 
 ```python
->>> from smalljson.training import StepSchedule
+>>> from smalljson.parts.training import StepSchedule
 >>> schedule = StepSchedule(planned=60, warmup=5)
 >>> [round(schedule.scale(step, elapsed=0), 2) for step in (0, 1, 2, 3, 4, 5, 30, 59)]
 [0.2, 0.4, 0.6, 0.8, 1.0, 0.98, 0.57, 0.1]
@@ -310,15 +313,16 @@ The learning rate of a 60-step run, as a share of the peak:
 Train a tiny random model for a few steps and watch its loss fall:
 
 ```python
->>> from smalljson.architectures import Dense, LanguageModel, ModelConfig
->>> from smalljson.engine import manual_seed
->>> from smalljson.training import Trainer, TrainingSettings
+>>> from smalljson.parts.kinds import Dense
+>>> from smalljson.parts.model import LanguageModel, ModelConfig
+>>> from smalljson.parts.layers import manual_seed
+>>> from smalljson.parts.training import TrainingSettings
 >>> manual_seed(0)   # the same random starting weights every time
 >>> model = LanguageModel(ModelConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=2,
 ...                                   num_attention_heads=4, num_key_value_heads=2, head_dim=8))
 >>> examples = DatasetBuilder(1).make_files(train=24, train_only=True)["train"]
->>> trainer = Trainer(model, Dense(), tokenizer, TrainingSettings(steps=6, batch=4, lr=0.003, warmup=1))
->>> run = trainer.train(examples)   # doctest: +ELLIPSIS
+>>> settings = TrainingSettings(steps=6, batch=4, lr=0.003, warmup=1)
+>>> run = fine_tune(model, Dense(), tokenizer, examples, settings)   # doctest: +ELLIPSIS
 step    1  loss ...
 >>> run["log"][0]["loss"] > run["log"][-1]["loss"]
 True

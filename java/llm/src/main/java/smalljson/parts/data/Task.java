@@ -4,7 +4,10 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-/** The job: turn a short delivery request into an {@link Answer} with seven fixed fields (Python: task.py). */
+/**
+ * The job: turn a short delivery request into an {@link Answer} with seven fixed fields (Python:
+ * parts/data/task.py).
+ */
 public final class Task {
     private Task() {
     }

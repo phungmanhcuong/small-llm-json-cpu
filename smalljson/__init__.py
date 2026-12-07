@@ -1,26 +1,27 @@
 """small-llm-json: teach a small language model one job (turn a delivery request into JSON) on a CPU.
 
-The package is split by idea, one class per job. A short map:
+Start with the two pages in core/; every other file is one idea, one level down:
 
-    task.py         Answer, Example          what the job is
-    phrasing.py     Phrasebook               how a message can say each part of an answer
-    data.py         DatasetBuilder           the practice data (answers first, then messages)
-    gemini.py       MessageChecker           messages written by Gemini, checked by code
-    tokenizer.py    ByteLevelBPETokenizer    text <-> token numbers
-    weights.py      SafetensorsFile          reading and writing weight files
-    hub.py          ModelFiles               downloading the pretrained model
-    engine/         Tensor, Module, AdamW    numbers that remember how to pass gradients back, layers, and the
-                                             optimizer: the parts a library like PyTorch gives, written here
-    architectures/  LanguageModel            the transformer (in common/), and its three kinds, one folder
-                    Dense, Looped,           each: dense/, looped/ and moe/
-                    MixtureOfExperts
-    checkpoint.py   Checkpoint               saving and loading a model of any kind
-    prompt.py       PromptFormat             what the model reads and writes
-    training.py     Trainer                  fine-tuning within a time limit
-    evaluation.py   Evaluator, StrictScorer  testing a model
-    results.py      ResultsTable             the README results table
-    __init__.py     use_threads,             how many CPU cores NumPy may use: set on the scripts' first lines,
-                    threads_option           before anything imports NumPy
+    core/model.py     how a language model computes: tokens, the embedding, the layers (attention, then
+                      feed-forward), the scores, and writing one token at a time
+    core/training.py  how it learns: the loop, one step, the loss, an example as tokens; answers and scoring
+    parts/            one file per idea; they compute, and never read or write files
+        data/         Answer, Example, PromptFormat      what the job is; what the model reads and writes
+        tokenizer/    ByteLevelBPETokenizer              text <-> token numbers
+        layers/       Module, Linear, Embedding          weight tables, and the math with its gradients
+        model/        Attention, FeedForward, RMSNorm,   the transformer's weights
+                      RotaryEmbedding, Block, Backbone,
+                      LanguageModel, KVCache
+        kinds/        Dense, Looped, MixtureOfExperts    the three kinds, one folder each
+        training/     AdamW, Batcher, Batch, schedules,  the pieces of training
+                      TrainingSettings, RunLog
+        evaluation/   StrictScorer                       an answer counts only if the whole JSON matches
+    math/             Tensor                             numbers that remember how to pass gradients back
+    support/          Checkpoint, SafetensorsFile,       files: saving and loading models, the download, the
+                      ModelFiles, DatasetBuilder,        practice data, the Gemini checker, the results table
+                      MessageChecker, ResultsTable
+    __init__.py       use_threads, threads_option        how many CPU cores NumPy may use: set on the scripts'
+                                                         first lines, before anything imports NumPy
 
 docs/code-tour.md draws how these fit together. NumPy is the only library used.
 """
@@ -31,7 +32,7 @@ import sys
 # This file must not import NumPy, nor any module that does: the scripts import smalljson and call use_threads
 # before NumPy loads. tests/test_cli.py checks it.
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 DEFAULT_THREADS = 8  # the scripts' --threads when it is not given: the training server has 8 cores
 
 # NumPy hands matrix multiplication to a math library. That library reads its number of threads once, when

@@ -1,44 +1,81 @@
 # Code tour
 
-Where each idea lives, and how the parts fit together. All the logic is in the `smalljson/` package, one class
-per job. The scripts at the top of the repo only read their command-line options and call the package.
+Where each idea lives, and how the parts fit together. The Python version (`smalljson/`) and the Java version
+(`java/`) have the same layout, so this tour fits both.
 
-The diagrams below show the Python version. The Java version has the same parts, but its training loop and answer
-loop sit on one page, [`Core.java`](../java/llm/src/main/java/smalljson/core/Core.java); see
-[the last section](#the-java-version).
+**Start with two pages.** Together they show every key idea of a language model, and how the ideas connect:
 
-## The package, file by file
-
-| File | Classes | Job | Lesson |
+| Page | What it shows | Python | Java |
 |---|---|---|---|
-| [`task.py`](../smalljson/task.py) | `Answer`, `Example` | what the job is: the 7 fields | [1](learn/01-the-job.md) |
-| [`phrasing.py`](../smalljson/phrasing.py) | `Phrasebook` | every way a message may say a number, a time, a day or an action | [2](learn/02-the-data.md) |
-| [`data.py`](../smalljson/data.py) | `AnswerSampler`, `MessageWriter`, `DatasetBuilder`, `JsonlFile` | the practice data: answer first, then the message | [2](learn/02-the-data.md) |
-| [`gemini.py`](../smalljson/gemini.py) | `GeminiPromptBuilder`, `MessageChecker`, `GeminiReplies` | Gemini's messages, checked by code | [2](learn/02-the-data.md) |
-| [`tokenizer.py`](../smalljson/tokenizer.py) | `ByteAlphabet`, `PieceSplitter`, `ByteLevelBPETokenizer` | text to token numbers and back | [3](learn/03-tokens.md) |
-| [`engine/tensor.py`](../smalljson/engine/tensor.py) | `Tensor`, `no_grad` | numbers that remember how they were made, so `backward()` can find every gradient | [5](learn/05-training.md) |
-| [`engine/functions.py`](../smalljson/engine/functions.py) | `linear`, `attention`, `softmax`, `cross_entropy`, ... | the math of each model part, each with its gradient formula | [4](learn/04-the-model.md), [5](learn/05-training.md) |
-| [`engine/layers.py`](../smalljson/engine/layers.py) | `Module`, `Parameter`, `Linear`, `Embedding`, `ModuleList` | weight tables, and finding every weight of a model by name | [4](learn/04-the-model.md) |
-| [`engine/optim.py`](../smalljson/engine/optim.py) | `AdamW`, `clip_grad_norm` | moving the weights after each step | [5](learn/05-training.md) |
-| [`engine/init.py`](../smalljson/engine/init.py) | `manual_seed` | random starting weights that a seed can repeat | [5](learn/05-training.md) |
-| [`engine/bfloat16.py`](../smalljson/engine/bfloat16.py) | `to_bfloat16`, `from_bfloat16` | 16-bit weights for the release files | [4](learn/04-the-model.md) |
-| [`architectures/common/`](../smalljson/architectures/common/) | `ModelConfig`, `RMSNorm`, `RotaryEmbedding`, `Attention`, `FeedForward`, `Block`, `Backbone`, `KVCache`, `LeftPaddedBatch`, `LanguageModel`, `ModelKind` | the transformer that all three kinds share, and writing answers | [4](learn/04-the-model.md) |
-| [`weights.py`](../smalljson/weights.py) | `SafetensorsFile` | reading and writing weight files | [4](learn/04-the-model.md) |
-| [`hub.py`](../smalljson/hub.py) | `ModelFiles` | downloading the base model, with fingerprint checks | [4](learn/04-the-model.md) |
-| [`checkpoint.py`](../smalljson/checkpoint.py) | `Checkpoint` | saving and loading a model folder of any kind | [7](learn/07-model-kinds.md) |
-| [`prompt.py`](../smalljson/prompt.py) | `PromptFormat` | what the model reads and what it must write | [5](learn/05-training.md) |
-| [`training.py`](../smalljson/training.py) | `TrainingSettings`, `StepSchedule`, `TimeSchedule`, `Batcher`, `Trainer` | fine-tuning within a time limit | [5](learn/05-training.md) |
-| [`evaluation.py`](../smalljson/evaluation.py) | `StrictScorer`, `Evaluator` | testing a model | [6](learn/06-testing.md) |
-| [`architectures/dense/`](../smalljson/architectures/dense/) | `Dense` | the model as it comes | [7](learn/07-model-kinds.md) |
-| [`architectures/looped/`](../smalljson/architectures/looped/) | `Looped`, `LoopedBackbone`, `GatedPass` | the top half of the layers runs again, through gates | [7](learn/07-model-kinds.md) |
-| [`architectures/moe/`](../smalljson/architectures/moe/) | `MixtureOfExperts`, `ExpertFeedForward` | experts and a router in every second layer | [7](learn/07-model-kinds.md) |
-| [`results.py`](../smalljson/results.py) | `RunRecord`, `ResultsTable`, `TrainingCharts` | the README table and the training charts, built from `runs/` | [8](learn/08-experiments.md) |
+| The model | how a language model computes: tokens, the embedding, the layers (attention, then feed-forward), the scores, and writing one token at a time | [`core/model.py`](../smalljson/core/model.py) | [`core/Model.java`](../java/llm/src/main/java/smalljson/core/Model.java) |
+| Training | how it learns: the loop, one step, the loss, an example as tokens; then testing: answers and scoring | [`core/training.py`](../smalljson/core/training.py) | [`core/Training.java`](../java/llm/src/main/java/smalljson/core/Training.java) |
 
-A good reading order: `task.py`, `data.py`, `tokenizer.py`, `architectures/common/`, `training.py`,
-`evaluation.py`, then `architectures/looped/` and `architectures/moe/`. Read `engine/` when you want to see how
-the math and the gradients work: it does what a library such as PyTorch would do, on NumPy alone.
+Everything else is a detail of one step on those pages, one level down.
 
-## How the model classes fit together
+## The levels
+
+| Level | Folder | What |
+|---|---|---|
+| 1. core | `smalljson/core/` | the two pages |
+| 2. parts | `smalljson/parts/` | one file per idea; they compute, and never read or write files |
+| 3. support | `smalljson/support/`, and the scripts at the top of the repo | files, the download, making the data, the jobs |
+| numbers | `smalljson/math/` | tensors that remember how they were made |
+
+A test keeps the levels honest ([`tests/test_levels.py`](../tests/test_levels.py), and `LevelsTest` in Java): the
+core and the parts never use support or files; the parts never use the core; inside the parts, the kinds may use
+the model and the model may use the layers, never the other way round.
+
+## The key ideas, one file each
+
+| Idea | What it does | Python (`smalljson/parts/`) | Java (`smalljson.parts`) | Lesson |
+|---|---|---|---|---|
+| Task | the 7 fields of an answer; one example | [`data/task.py`](../smalljson/parts/data/task.py) | `data.Task`, `Answer`, `Example` | [1](learn/01-the-job.md) |
+| Prompt | what the model reads and what it must write | [`data/prompt.py`](../smalljson/parts/data/prompt.py) | `data.PromptFormat` | [5](learn/05-training.md) |
+| Tokenizer | text to token numbers and back | [`tokenizer/tokenizer.py`](../smalljson/parts/tokenizer/tokenizer.py) | `tokenizer.ByteLevelBpeTokenizer` | [3](learn/03-tokens.md) |
+| Embedding, Linear | weight tables; `Module` finds every weight of a model by name | [`layers/layers.py`](../smalljson/parts/layers/layers.py) | `layers.Embedding`, `Linear`, `Module` | [4](learn/04-the-model.md) |
+| The math | each operation, with its gradient formula: `attention`, `softmax`, `cross_entropy`, ... | [`layers/functions.py`](../smalljson/parts/layers/functions.py) | `layers.Functions` | [4](learn/04-the-model.md), [5](learn/05-training.md) |
+| Attention | a token takes in what the tokens before it hold | [`model/attention.py`](../smalljson/parts/model/attention.py) | `model.Attention` | [4](learn/04-the-model.md) |
+| Rotary positions | tell attention where each token stands | [`model/rotary_embedding.py`](../smalljson/parts/model/rotary_embedding.py) | `model.RotaryEmbedding` | [4](learn/04-the-model.md) |
+| Feed-forward | works on each token alone | [`model/feed_forward.py`](../smalljson/parts/model/feed_forward.py) | `model.FeedForward` | [4](learn/04-the-model.md) |
+| RMSNorm | keeps each token's numbers near 1 in size | [`model/rms_norm.py`](../smalljson/parts/model/rms_norm.py) | `model.RMSNorm` | [4](learn/04-the-model.md) |
+| Block | the weights of one layer: attention, feed-forward, two norms | [`model/block.py`](../smalljson/parts/model/block.py) | `model.Block` | [4](learn/04-the-model.md) |
+| Backbone | the embedding, the layers in order, the final norm; the steps of a run | [`model/backbone.py`](../smalljson/parts/model/backbone.py) | `model.Backbone`, `LayerStep` | [4](learn/04-the-model.md) |
+| LanguageModel | the whole model's weights; which weights to train | [`model/language_model.py`](../smalljson/parts/model/language_model.py) | `model.LanguageModel` | [4](learn/04-the-model.md) |
+| Model sizes | read from `config.json` | [`model/config.py`](../smalljson/parts/model/config.py) | `model.ModelConfig` | [4](learn/04-the-model.md) |
+| Key/value cache | what attention worked out for the tokens already read | [`model/kv_cache.py`](../smalljson/parts/model/kv_cache.py) | `model.KVCache` | [4](learn/04-the-model.md) |
+| Left padding | prompts of different lengths as one block, for writing | [`model/left_padded_batch.py`](../smalljson/parts/model/left_padded_batch.py) | `model.LeftPaddedBatch` | [4](learn/04-the-model.md) |
+| The kinds | dense (the model as it comes); looped (the top half of the layers runs again, through gates); MoE (experts and a router in every second layer) | [`kinds/`](../smalljson/parts/kinds/) | `kinds.dense`, `kinds.looped`, `kinds.moe` | [7](learn/07-model-kinds.md) |
+| Batch | one training batch: tokens, labels, which tokens are real | [`training/batch.py`](../smalljson/parts/training/batch.py) | `training.Batch` | [5](learn/05-training.md) |
+| Batcher | which examples go together in each step | [`training/batcher.py`](../smalljson/parts/training/batcher.py) | `training.Batcher` | [5](learn/05-training.md) |
+| Schedule | the learning rate rises, then falls | [`training/schedule.py`](../smalljson/parts/training/schedule.py) | `training.Schedule` | [5](learn/05-training.md) |
+| AdamW | moves the weights after each step; gradient clipping | [`training/adamw.py`](../smalljson/parts/training/adamw.py) | `training.AdamW` | [5](learn/05-training.md) |
+| Settings, run log | every number that steers a run; what a run records | [`training/settings.py`](../smalljson/parts/training/settings.py), [`run_log.py`](../smalljson/parts/training/run_log.py) | `training.TrainingSettings`, `RunLog` | [5](learn/05-training.md) |
+| Strict scoring | an answer counts only if the whole JSON matches | [`evaluation/scorer.py`](../smalljson/parts/evaluation/scorer.py) | `evaluation.StrictScorer` | [6](learn/06-testing.md) |
+| Tensor | numbers that remember how they were made, so `backward()` can find every gradient | [`math/tensor.py`](../smalljson/math/tensor.py) | module `math`: `Tensor` | [5](learn/05-training.md) |
+
+A good reading order: the two pages; then attention, feed-forward and the rest of `parts/model/`; then
+`parts/training/`; then the kinds. Read `parts/layers/functions.py` and `math/tensor.py` when you want to see how
+the math and the gradients work: they do what a library such as PyTorch would do, on NumPy alone.
+
+## Support: files and jobs
+
+| File (`smalljson/support/`) | Classes | Job | Lesson |
+|---|---|---|---|
+| [`phrasing.py`](../smalljson/support/phrasing.py) | `Phrasebook` | every way a message may say a number, a time, a day or an action | [2](learn/02-the-data.md) |
+| [`data.py`](../smalljson/support/data.py) | `AnswerSampler`, `MessageWriter`, `DatasetBuilder`, `JsonlFile` | the practice data: answer first, then the message | [2](learn/02-the-data.md) |
+| [`gemini.py`](../smalljson/support/gemini.py) | `GeminiPromptBuilder`, `MessageChecker`, `GeminiReplies` | Gemini's messages, checked by code | [2](learn/02-the-data.md) |
+| [`weights.py`](../smalljson/support/weights.py) | `SafetensorsFile` | reading and writing weight files | [4](learn/04-the-model.md) |
+| [`hub.py`](../smalljson/support/hub.py) | `ModelFiles` | downloading the base model, with fingerprint checks | [4](learn/04-the-model.md) |
+| [`checkpoint.py`](../smalljson/support/checkpoint.py) | `Checkpoint` | saving and loading a model folder of any kind; reading `config.json` and `tokenizer.json` | [7](learn/07-model-kinds.md) |
+| [`evaluating.py`](../smalljson/support/evaluating.py) | `test_file`, `rescore` | a test file in, the answers and the scores out | [6](learn/06-testing.md) |
+| [`results.py`](../smalljson/support/results.py) | `RunRecord`, `ResultsTable`, `TrainingCharts` | the README table and the training charts, built from `runs/` | [8](learn/08-experiments.md) |
+
+The scripts at the top of the repo (`train.py`, `evaluate.py`, ...) only read their command-line options and call
+the pages and the support files.
+
+## How the model's classes fit together
+
+The classes hold the weights. The model page runs them.
 
 ```mermaid
 classDiagram
@@ -46,9 +83,7 @@ classDiagram
         +ModelConfig config
         +Backbone model
         +lm_head
-        +forward(ids)
-        +hidden_states(ids)
-        +generate(prompts, end_id, pad_id)
+        +weights_to_train(top_layers)
     }
     class Backbone {
         +embed_tokens
@@ -56,11 +91,11 @@ classDiagram
         +norm
         +rotary
         +build(config)
-        +run_layers()
+        +steps()
     }
     class LoopedBackbone {
         +extra_passes
-        +run_layers()
+        +steps()
     }
     class Block {
         +input_layernorm
@@ -71,7 +106,7 @@ classDiagram
     class ModelKind {
         +apply(model)
         +convert(model, seed)
-        +training_pass(model, ids, real)
+        +training_pass(model, real)
     }
     LanguageModel *-- Backbone
     Backbone "1" *-- "30" Block : layers
@@ -95,7 +130,16 @@ classDiagram
 - A line with a hollow triangle means "is a kind of": `Looped` is a kind of `ModelKind`.
 - A dotted arrow means "uses" or "changes".
 
-Every class in the drawing that holds weights is a `Module` ([`engine/layers.py`](../smalljson/engine/layers.py));
+The model page ([`core/model.py`](../smalljson/core/model.py)) has four functions that use these classes:
+
+| Function | What it does |
+|---|---|
+| `hidden_states(model, ids)` | the embedding, then every step of `Backbone.steps()` (one block each), then the final norm |
+| `block(layer, x, ...)` | one layer: attention, then feed-forward, each added to the running numbers |
+| `scores(model, hidden)` | the output layer: a score for each token that could come next |
+| `write(model, prompts, ...)` | writing: take the best-scoring token, add it, run again, with the cache |
+
+Every class in the drawing that holds weights is a `Module` ([`parts/layers/layers.py`](../smalljson/parts/layers/layers.py));
 the kinds (`ModelKind` and the three below it) and `KVCache` hold none, so they are plain classes. A `Module`
 finds its weights by looking through its own attributes. `model.state_dict()` gives a dictionary from each
 weight's name to its numbers. The name is the path to the weight, for example
@@ -105,27 +149,30 @@ names as in Hugging Face's weight files.
 in every run.
 
 A kind changes a loaded dense model in place. `Looped.apply` swaps `model.model` for a `LoopedBackbone` that
-takes over the same layers, and `MixtureOfExperts.apply` swaps 15 `mlp` parts for `ExpertFeedForward` parts
-made of copies of them. So the pretrained weights are kept, not built again at random.
+takes over the same layers and adds 15 gated steps, and `MixtureOfExperts.apply` swaps 15 `mlp` parts for
+`ExpertFeedForward` parts made of copies of them. So the pretrained weights are kept, not built again at random.
 
-## How `train.py` uses the classes
+## How `train.py` uses the pages
 
 ```mermaid
 sequenceDiagram
     participant S as train.py
     participant C as Checkpoint
-    participant T as Trainer
+    participant T as core/training.py
+    participant M as core/model.py
     participant K as ModelKind
     S->>C: load the base model (downloaded once by ModelFiles)
     C-->>S: LanguageModel and tokenizer
     S->>K: convert(model, seed): turn the dense model into the kind
-    S->>T: Trainer(model, kind, tokenizer, settings)
-    S->>T: train(examples)
+    S->>T: fine_tune(model, kind, tokenizer, examples, settings)
     loop every step, until the planned steps are done or the time is up
-        T->>T: Batcher: 8 examples as tokens and labels
-        T->>T: train_step begins: set the learning rate, clear the old gradients
-        T->>K: training_pass(model, ids, real)
-        K-->>T: the last layer's numbers, and the kind's extra loss (0 unless MoE)
+        T->>T: Batcher picks 8 examples; encode: tokens and labels
+        T->>T: step begins: set the learning rate, clear the old gradients
+        T->>K: training_pass(model, real): MoE learns which tokens are real
+        T->>M: hidden_states(model, ids)
+        M-->>T: the last layer's numbers
+        K-->>T: the kind's extra loss (0 unless MoE)
+        T->>M: scores, only where an answer token comes next
         T->>T: the answer loss, backward pass, clip, AdamW step
     end
     T-->>S: the run record: loss, time and learning rate of every step
@@ -141,21 +188,21 @@ flowchart LR
     I --> H["hidden states<br>(8, 90, 576)"]
     H --> S["scores, only where an<br>answer token comes next<br>(about 300, 49,152)"]
     S --> L["the loss:<br>one number"]
-    L --> G["a gradient for<br>each of the 135<br>million weights"]
-    G --> A["AdamW moves<br>every weight"]
+    L --> G["a gradient for<br>each weight<br>being trained"]
+    G --> A["AdamW moves<br>those weights"]
 ```
 
-## How `evaluate.py` uses the classes
+## How `evaluate.py` uses the pages
 
 ```mermaid
 flowchart LR
-    C["Checkpoint.load"] --> E["Evaluator"]
+    C["Checkpoint.load"] --> E["support/evaluating.py:<br>test_file"]
     F["JsonlFile:<br>test messages"] --> E
     E --> P["PromptFormat:<br>build each prompt"]
-    P --> K["ByteLevelBPETokenizer:<br>encode"]
-    K --> G["LanguageModel.generate:<br>32 at a time"]
+    P --> A["core/training.py: answers<br>(tokenizer: encode, 32 at a time)"]
+    A --> G["core/model.py: write"]
     G --> D["tokenizer: decode"]
-    D --> S["StrictScorer: score"]
+    D --> S["score<br>(StrictScorer)"]
     S --> O["predictions_*.jsonl<br>and summary.json"]
 ```
 
@@ -172,15 +219,16 @@ flowchart LR
 | [`test_weights.py`](../tests/test_weights.py) | weight files follow the safetensors format; downloads are checked byte by byte |
 | [`test_model.py`](../tests/test_model.py) | the same scores and answers as Hugging Face's own model code; the three kinds; saving and loading |
 | [`test_training.py`](../tests/test_training.py) | only the answer is scored; padding changes nothing; the schedules; a short run learns; a training step gives the losses, gradients and weights that PyTorch gave |
+| [`test_levels.py`](../tests/test_levels.py) | the levels hold: the core and the parts never use support or files; the parts never use the core |
 | [`test_evaluation.py`](../tests/test_evaluation.py) | the strict rule; the saved answers give the published scores again |
 | [`test_docs.py`](../tests/test_docs.py) | every link works, every number matches its source, and every `>>>` example in the docs runs |
 | [`test_results.py`](../tests/test_results.py) | the README table and the training charts match `runs/` |
 
 ## The Java version
 
-[`java/`](../java/) holds the same project in Java 17, with no libraries, and it reads from the top down. Start
-with [`Core.java`](../java/llm/src/main/java/smalljson/core/Core.java): how the model learns, on one page. One
-level down are the parts it connects (`smalljson.parts`: data, tokenizer, layers, model, kinds, training,
-evaluation), then the jobs and files around them (`smalljson.support`). The number work and the text handling are
-separate modules, `math` and `text`. Each script is a job of one Java command. The [Java guide](../java/README.md)
-maps every Python file to its Java place, and says how each part was checked against what the Python version made.
+[`java/`](../java/) holds the same project in Java 17, with no libraries, in the same layout: the two pages
+([`Model.java`](../java/llm/src/main/java/smalljson/core/Model.java) and [`Training.java`](../java/llm/src/main/java/smalljson/core/Training.java)), the parts
+(`smalljson.parts`: data, tokenizer, layers, model, kinds, training, evaluation), then the jobs and files around
+them (`smalljson.support`). The number work and the text handling are separate modules, `math` and `text`. Each
+script is a job of one Java command. The [Java guide](../java/README.md) says how each part was checked against
+what the Python version made.

@@ -15,23 +15,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from smalljson.data import DatasetBuilder  # after the line above: needs the repo root on the path
-from smalljson.tokenizer import ByteLevelBPETokenizer
-from smalljson.training import Batcher
-
-
-class Messages(Batcher):
-    """A batcher that hands out the batch's messages instead of encoding them."""
-
-    def encode(self, batch):
-        return [example.message for example in batch]
+from smalljson.core.training import encode
+from smalljson.parts.training import Batcher
+from smalljson.support.checkpoint import read_tokenizer
+from smalljson.support.data import DatasetBuilder  # after the line above: needs the repo root on the path
 
 
 def main():
     examples = DatasetBuilder(1).make_files(train=24, train_only=True)["train"]
-    tokenizer = ByteLevelBPETokenizer.from_file(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json")
-    order = list(itertools.islice(iter(Messages(examples, tokenizer, 4, random.Random(0))), 15))
-    ids, labels, real = next(iter(Batcher(examples, tokenizer, 4, random.Random(0))))
+    tokenizer = read_tokenizer(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json")
+    batches = itertools.islice(iter(Batcher(examples, 4, random.Random(0))), 15)
+    order = [[example.message for example in batch] for batch in batches]
+    ids, labels, real = encode(next(iter(Batcher(examples, 4, random.Random(0)))), tokenizer)
     out = ROOT / "tests" / "fixtures" / "java" / "batches.json"
     out.write_text(json.dumps({"batches": order, "first": {"ids": ids.tolist(), "labels": labels.tolist(),
                                                            "real": real.tolist()}}) + "\n", encoding="utf-8")

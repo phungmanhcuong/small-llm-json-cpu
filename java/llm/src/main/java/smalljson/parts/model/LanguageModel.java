@@ -10,7 +10,7 @@ import smalljson.parts.layers.Parameter;
 
 /**
  * The whole model: token numbers in, a score for every possible next token out (Python:
- * architectures/common/language_model.py). Two ways in; the core page writes answers with it:
+ * parts/model/language_model.py). Two ways in; the core page writes answers with it:
  *
  * <pre>
  *   forward(ids)        scores ("logits") for the next token at every position of whole texts

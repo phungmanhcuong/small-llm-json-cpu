@@ -18,8 +18,8 @@ import smalljson.text.PythonFormat;
 
 /**
  * The README results table and the training charts, built from the files in runs/, so they cannot drift from the
- * evidence (Python: results.py). runs/NAME/ holds, for each model: run.json (settings, the loss at every step, the
- * training time; missing for the untrained model), predictions_*.jsonl and summary_strict.json (the scores).
+ * evidence (Python: support/results.py). runs/NAME/ holds, for each model: run.json (settings, the loss at every step,
+ * the training time; missing for the untrained model), predictions_*.jsonl and summary_strict.json (the scores).
  */
 public final class Results {
     private Results() {

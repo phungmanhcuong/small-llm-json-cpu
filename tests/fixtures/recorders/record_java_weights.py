@@ -17,7 +17,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from smalljson.weights import SafetensorsFile  # after the line above: needs the repo root on the path
+from smalljson.support.weights import SafetensorsFile  # after the line above: needs the repo root on the path
 
 METADATA = {"format": "pt", "note": "caf" + chr(0xE9)}  # a non-ASCII note: written as é in the header
 

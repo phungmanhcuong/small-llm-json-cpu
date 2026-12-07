@@ -8,7 +8,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-/** The prompt text and the answer text (Python: smalljson/prompt.py and smalljson/task.py). */
+/** The prompt text and the answer text (Python: parts/data/prompt.py and parts/data/task.py). */
 class PromptFormatTest {
     @Test
     void anAnswerSurvivesTheTripThroughAMap() {  // toMap() keeps the quantity as an Integer; JSON gives a Long

@@ -8,7 +8,7 @@ import smalljson.text.PythonText;
 
 /**
  * How a message can say each part of an answer: the action, the number, the item, the day and the time. The data
- * maker picks from these lists. The Gemini checker uses the time and number lists too (Python: phrasing.py).
+ * maker picks from these lists. The Gemini checker uses the time and number lists too (Python: support/phrasing.py).
  */
 public final class Phrasebook {
     private Phrasebook() {

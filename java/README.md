@@ -8,10 +8,26 @@ Each Python script is a job of one Java command, with the same options and the s
 reads and writes the same files as the Python version: the data, the model folders, the run records, the
 results tables.
 
-## Start here: the core on one page
+## Start here: two pages
 
-[`Core.java`](llm/src/main/java/smalljson/core/Core.java) shows how the model learns, in one file. Read it first:
-every other class is a detail of one of its steps.
+Two files show every key idea of a language model, as real code that runs. Read them first: every other class is a
+detail of one of their steps. The Python version has the same two pages (`smalljson/core/model.py` and
+`training.py`) and the same layout below them.
+
+- [`Model.java`](llm/src/main/java/smalljson/core/Model.java): how the model **computes**. Token numbers go in; each
+  token becomes 576 numbers; 30 layers change them (attention, then feed-forward); the output layer gives a score to
+  every token that could come next. Writing an answer is the same run again and again, one new token each time.
+- [`Training.java`](llm/src/main/java/smalljson/core/Training.java): how the model **learns**. The training loop, one
+  step, the loss, how an example becomes tokens; then testing: answers and scoring.
+
+| On the model page | What it does | The details, one level down |
+|---|---|---|
+| `hiddenStates` | the embedding, then every layer in turn, then the final norm: 576 numbers for each token | `Embedding`, `RotaryEmbedding`, `Backbone.steps`, `RMSNorm` |
+| `block` | one layer: attention, then feed-forward, each added to the running numbers | `Attention`, `FeedForward`, `Block` |
+| `scores` | the output layer: a score for each of the 49,152 tokens that could come next | `Linear` (tied to the embedding table) |
+| `write` | writing: take the best-scoring token, add it, run again; a cache keeps what was already read | `LeftPaddedBatch`, `KVCache` |
+
+The rest of this section follows the training page.
 
 The model starts from weights that were already trained on a lot of text, so it already writes fluent text.
 Training here only has to teach it one answer format, and that takes minutes, even on a laptop.
@@ -53,9 +69,9 @@ flowchart TD
 |---|---|---|
 | `fineTune` | the training loop: step after step until the planned steps are done or the time is up; the learning rate rises over the first 5 steps (the default), then falls | `Batcher`, `Schedule`, `RunLog` |
 | `step` | one step: forget the old gradients, measure the loss, find the gradients, clip them, move every weight being trained | `AdamW`, `math.Tensor` |
-| `loss` | the model's output at place t is its guess for token t + 1; only the answer's tokens count | `LanguageModel`, `ModelKind`, `Functions.crossEntropy` |
+| `loss` | the model's output at place t is its guess for token t + 1; only the answer's tokens count | `Model.hiddenStates`, `Model.scores`, `ModelKind`, `Functions.crossEntropy` |
 | `encode` | an example as a row of tokens: the prompt, then the answer; only the answer counts | `PromptFormat`, `ByteLevelBpeTokenizer`, `Batch.pad` |
-| `answers`, `write` | testing: the model writes each answer one token at a time, keeping a cache of what it has read | `LeftPaddedBatch`, `KVCache` |
+| `answers` | testing: the model writes an answer for each prompt, a batch at a time | `Model.write`, `PromptFormat` |
 | `score` | an answer counts only if all 7 fields are exactly right | `StrictScorer` |
 
 **The words on the page.**
@@ -104,17 +120,17 @@ flowchart TD
 - A *kind* (dense, looped or MoE) changes the model once, when it is built, so testing needs no kind. Training
   still goes through the kind, so that MoE can add its balance loss.
 
-The page is real code that runs: the train, evaluate and try jobs call it, and the tests check it against
-PyTorch's numbers.
+Both pages are real code that runs: the train, evaluate and try jobs call them, and the tests check them against
+PyTorch's and Hugging Face's numbers.
 
 ## The levels
 
-The code reads from the top down: the page, then the parts it connects, then the jobs and files around them.
+The code reads from the top down: the two pages, then the parts they connect, then the jobs and files around them.
 
 | Level | Where | What | May use |
 |---|---|---|---|
-| 1. core | `smalljson.core` | the one page | parts, foundations |
-| 2. parts | `smalljson.parts.*` | the pieces the page connects; they compute, and never read or write files | other parts (one way: see below), foundations |
+| 1. core | `smalljson.core` | the two pages: `Model` and `Training` | parts, foundations |
+| 2. parts | `smalljson.parts.*` | the pieces the pages connect, one file per idea; they hold the weights and compute, and never read or write files | other parts (one way: see below), foundations |
 | 3. support | `smalljson.support.*` | the jobs, the files, making the practice data, the results tables | everything |
 | foundations | the Maven modules [`math`](math/) and [`text`](text/) | numbers, tensors and gradients; JSON and strings, as Python writes them | nothing |
 
@@ -122,14 +138,14 @@ Two checks keep the levels honest. The build: a module sees only the modules it 
 the language model. And `LevelsTest`: the core and the parts never use support or files; the parts never use the
 core; and inside the parts, the kinds may use the model and the model may use the layers, never the other way round.
 
-**The parts**, from the example to the score (after the page, read them in this order):
+**The parts**, from the example to the score (after the pages, read them in this order):
 
 | Package | What it holds |
 |---|---|
 | `parts.data` | the task (7 fields), one example (a message and its answer), the prompt text |
 | `parts.tokenizer` | text to token numbers and back: SmolLM2's byte-level BPE |
 | `parts.training` | batches (which examples go together, and padding), the learning-rate schedule, AdamW, the settings, the run log |
-| `parts.model` | the transformer: token embeddings, 30 blocks of attention and feed-forward, a final norm, the output layer |
+| `parts.model` | the transformer's weights, one file per idea: `Attention`, `FeedForward`, `RMSNorm`, `RotaryEmbedding`, `Block` (one layer), `Backbone` (embeddings, 30 blocks, a final norm), `LanguageModel` (with the output layer), `KVCache`, `LeftPaddedBatch` |
 | `parts.layers` | weight tables and the model operations (linear, attention, softmax, ...), each with its gradient |
 | `parts.kinds` | the three kinds of model, one folder each: `dense` (the model as it was pretrained), `looped` (the top 15 layers run a second time; each second pass adds gate × its change to every token's numbers, where the gate is one learned number that starts at 0, so at first the looped model gives the same results as the dense one), `moe` (in every second layer, the feed-forward part becomes 4 copies, the experts, and a small router picks 2 of them for each token) |
 | `parts.evaluation` | strict scoring of written answers |
@@ -193,15 +209,15 @@ and with the files the Python tests already used (Hugging Face's and PyTorch's o
 |---|---|---|---|
 | Python's random numbers | `random.Random` | `math.random.PythonRandom` | numbers recorded from Python, 6 seeds |
 | Python's JSON text | `json.dumps`, float `repr` | `text.Json`, `text.PythonFloat` | texts recorded from Python, 900+ floats |
-| The answer, the prompt | `task.py`, `prompt.py` | `parts.data` | the exact prompt and answer text |
-| The practice data | `data.py`, `phrasing.py` | `support.practicedata` | all 4 shipped data files: the same bytes (SHA-256) |
-| Gemini prompts and the checker | `gemini.py` | `support.gemini` | the prompts that were sent (SHA-256); the Python checker's exact verdict on 4,268 messages |
-| The tokenizer | `tokenizer.py` | `parts.tokenizer` | Hugging Face's token numbers (132 tricky texts, 200 prompts, 4,000 messages); 400 texts with characters of every Unicode group; broken UTF-8 |
-| Weight files, 16-bit numbers, the download | `weights.py`, `hub.py`, `engine/bfloat16.py` | `support.storage`, `math.numbers` | a file with every number type written by Python: Java reads it and writes the same bytes; PyTorch's 16-bit rounding |
-| The engine | `engine/` | `math`, `parts.layers`, `parts.training` | each of 27 operations gives the Python engine's output and gradients; AdamW gives exactly the same bits |
-| The three kinds of model | `architectures/` | `parts.model`, `parts.kinds` | Hugging Face's scores (within 0.0001) and greedy answer on a tiny model; cache, padding, loop and MoE starts, saving and loading |
-| Training and testing | `training.py`, `evaluation.py` | `core`, `parts.training`, `parts.evaluation` | PyTorch's losses, gradients and weights after 2 steps, for all three kinds (from PyTorch's own start values for the gates and routers); Python's batches; every saved run in `runs/` scored again |
-| The jobs, the results tables | the scripts, `results.py` | `support.cli`, `support.results` | the scripts' tests, end to end; the README and lesson tables rebuilt character for character |
+| The answer, the prompt | `parts/data/` | `parts.data` | the exact prompt and answer text |
+| The practice data | `support/data.py`, `phrasing.py` | `support.practicedata` | all 4 shipped data files: the same bytes (SHA-256) |
+| Gemini prompts and the checker | `support/gemini.py` | `support.gemini` | the prompts that were sent (SHA-256); the Python checker's exact verdict on 4,268 messages |
+| The tokenizer | `parts/tokenizer/` | `parts.tokenizer` | Hugging Face's token numbers (132 tricky texts, 200 prompts, 4,000 messages); 400 texts with characters of every Unicode group; broken UTF-8 |
+| Weight files, 16-bit numbers, the download | `support/weights.py`, `hub.py`, `math/bfloat16.py` | `support.storage`, `math.numbers` | a file with every number type written by Python: Java reads it and writes the same bytes; PyTorch's 16-bit rounding |
+| The engine | `math/`, `parts/layers/`, `parts/training/adamw.py` | `math`, `parts.layers`, `parts.training` | each of 27 operations gives the Python engine's output and gradients; AdamW gives exactly the same bits |
+| The model and its three kinds | `core/model.py`, `parts/model/`, `parts/kinds/` | `core.Model`, `parts.model`, `parts.kinds` | Hugging Face's scores (within 0.0001) and greedy answer on a tiny model; cache, padding, loop and MoE starts, saving and loading |
+| Training and testing | `core/training.py`, `parts/training/`, `parts/evaluation/` | `core.Training`, `parts.training`, `parts.evaluation` | PyTorch's losses, gradients and weights after 2 steps, for all three kinds (from PyTorch's own start values for the gates and routers); Python's batches; every saved run in `runs/` scored again |
+| The jobs, the results tables | the scripts, `support/results.py` | `support.cli`, `support.results` | the scripts' tests, end to end; the README and lesson tables rebuilt character for character |
 
 Each Java test was also shown to fail on a planted mistake (a wrong sign, a missing word in a list, a changed
 rounding rule). Where a test missed one, a new test was added until it was caught.
@@ -273,22 +289,22 @@ On the training server (8 ARM cores, the one all runs used):
   be cut into tokens differently. None of the test texts has one.
 - **Not ported:** the engine's `@` operator (no model uses it) and the lessons' Python examples.
 
-## Where each Python file went
+## Python and Java, side by side
 
-| Python | Java |
+Both versions have the same levels and the same ideas, so a file is easy to find in the other language:
+
+| Python (`smalljson/`) | Java (`smalljson.`) |
 |---|---|
-| `training.py` | `core.Core` (the loop, the step, the loss, the batch rows), `parts.training` (batches, schedule, settings, run log) |
-| `evaluation.py` | `core.Core` (the answer loop and scoring), `parts.evaluation.StrictScorer`, `support.cli.Evaluate` (test files) |
-| `task.py`, `prompt.py` | `parts.data` |
-| `tokenizer.py` | `parts.tokenizer` (reading `tokenizer.json`: `support.storage.Checkpoint`) |
-| `engine/tensor.py` | `math.Tensor`, with `MatMul`, `VectorMatMul` and `Broadcast` |
-| `engine/bfloat16.py` | `math.numbers.BFloat16` |
-| `engine/functions.py`, `engine/layers.py`, `engine/init.py` | `parts.layers` (random numbers: `math.random.SeededRandom`) |
-| `engine/optim.py` | `parts.training.AdamW`, with `VectorAdamW` |
-| `architectures/common/` | `parts.model`; `ModelKind` is in `parts.kinds`; writing answers token by token (`generate`) is `core.Core.write` |
-| `architectures/dense/`, `looped/`, `moe/` | `parts.kinds.dense`, `parts.kinds.looped`, `parts.kinds.moe` |
-| `checkpoint.py`, `weights.py`, `hub.py` | `support.storage` |
-| `data.py`, `phrasing.py` | `support.practicedata` (the `.jsonl` files: `support.storage.JsonlFile`) |
-| `gemini.py` | `support.gemini` |
-| `results.py` | `support.results` |
+| `core/model.py`, `core/training.py` | `core.Model`, `core.Training` |
+| `parts/data/`, `parts/tokenizer/` | `parts.data`, `parts.tokenizer` (reading `tokenizer.json`: `support.storage.Checkpoint`) |
+| `parts/layers/` (`functions.py`, `layers.py`, `init.py`) | `parts.layers` (random numbers: `math.random.SeededRandom`) |
+| `parts/model/` (one file per idea) | `parts.model` (one class per idea) |
+| `parts/kinds/dense/`, `looped/`, `moe/` | `parts.kinds.dense`, `parts.kinds.looped`, `parts.kinds.moe` |
+| `parts/training/` (`adamw.py`, `batch.py`, `batcher.py`, `schedule.py`, `settings.py`, `run_log.py`) | `parts.training` (`AdamW` with `VectorAdamW`, `Batch`, `Batcher`, `Schedule`, `TrainingSettings`, `RunLog`) |
+| `parts/evaluation/scorer.py` | `parts.evaluation.StrictScorer` |
+| `math/tensor.py`, `math/bfloat16.py` | module `math`: `Tensor` (with `MatMul`, `VectorMatMul`, `Broadcast`), `numbers.BFloat16` |
+| `support/checkpoint.py`, `weights.py`, `hub.py` | `support.storage` |
+| `support/data.py`, `phrasing.py` | `support.practicedata` (the `.jsonl` files: `support.storage.JsonlFile`) |
+| `support/gemini.py`, `support/results.py` | `support.gemini`, `support.results` |
+| `support/evaluating.py` | `support.cli.Evaluate` (test files) |
 | the scripts | `support.cli`, one job each |

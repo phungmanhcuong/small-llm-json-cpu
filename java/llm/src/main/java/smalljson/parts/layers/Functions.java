@@ -10,7 +10,7 @@ import smalljson.math.Threads;
 
 /**
  * The operations a language model needs, each with its forward step and its backward step (Python:
- * engine/functions.py). Each takes tensors, works out its result, and returns a Tensor with a pass-back function:
+ * parts/layers/functions.py). Each takes tensors, works out its result, and returns a Tensor with a pass-back function:
  * given the gradient of the result, it returns the gradients of the inputs. The formulas come from the chain rule.
  *
  * <pre>

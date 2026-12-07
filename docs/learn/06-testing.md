@@ -2,7 +2,9 @@
 
 **You will learn:** how a model's answers are produced and scored, why the rule is strict, and how anyone can
 check the published scores.
-**Code:** [`smalljson/evaluation.py`](../../smalljson/evaluation.py)
+**Code:** `answers` and `score` on the training page, [`smalljson/core/training.py`](../../smalljson/core/training.py);
+`write` on the model page, [`smalljson/core/model.py`](../../smalljson/core/model.py); the strict rule in
+[`smalljson/parts/evaluation/scorer.py`](../../smalljson/parts/evaluation/scorer.py)
 
 ## From test message to score
 
@@ -68,7 +70,7 @@ end token, false if it ran out of room first. Reading the mistakes teaches more 
 from the first trained model (`r1`) on new wording:
 
 ```python
->>> from smalljson.data import JsonlFile
+>>> from smalljson.support.data import JsonlFile
 >>> row = JsonlFile("runs/r1/predictions_test_new.jsonl").rows()[40]
 >>> row["message"]
 'Good morning. Plan for this Monday at quarter to 5 in the evening: drop off nine envelopes to Pebble Wharf. No rush. Thank you.'
@@ -94,7 +96,7 @@ python3 make_results.py --check             # checks that the README table match
 ## Try it
 
 ```python
->>> from smalljson.evaluation import StrictScorer
+>>> from smalljson.parts.evaluation import StrictScorer
 >>> right = {"action": "pickup", "item": "box", "quantity": 3, "day": "Monday", "time": "17:30",
 ...          "place": "Mill Lane", "urgent": True}
 >>> scorer = StrictScorer()

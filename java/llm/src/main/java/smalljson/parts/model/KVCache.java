@@ -9,7 +9,7 @@ import smalljson.parts.layers.Functions;
 
 /**
  * The keys and values of every token so far. With it, each new token of an answer needs one short step through the
- * model, not a run over the whole text again (Python: KVCache in architectures/common/backbone.py).
+ * model, not a run over the whole text again (Python: parts/model/kv_cache.py).
  *
  * <p>Each layer pass has its own numbered entry. The dense layers use entries 0 to 29, their own layer numbers. A
  * model that runs a layer a second time gives that pass an entry of its own (30 and up), so it never overwrites the

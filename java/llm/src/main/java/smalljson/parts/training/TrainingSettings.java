@@ -5,7 +5,7 @@ import java.util.Map;
 
 import smalljson.parts.kinds.ModelKind;
 
-/** Every number that steers a training run (Python: TrainingSettings in training.py), with the same defaults. */
+/** Every number that steers a training run (Python: parts/training/settings.py), with the same defaults. */
 public final class TrainingSettings {
     /** Planned optimizer steps; null means 60 for schedule "steps" and no limit for "time". */
     public Integer steps = null;

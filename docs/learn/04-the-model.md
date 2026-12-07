@@ -2,10 +2,12 @@
 
 **You will learn:** what happens between "token numbers in" and "a score for every next token out":
 embeddings, attention, the feed-forward part, and where the 135 million weights are.
-**Code:** [`smalljson/architectures/common/`](../../smalljson/architectures/common/): `blocks.py` holds the parts
-of one layer (RMSNorm, rotary positions, attention, the feed-forward part), `backbone.py` the stack of layers,
-and `language_model.py` the whole model, `LanguageModel`. The math of each part is in
-[`smalljson/engine/functions.py`](../../smalljson/engine/functions.py).
+**Code:** start with the model page, [`smalljson/core/model.py`](../../smalljson/core/model.py): it runs the whole
+model in a few lines. The parts it uses are in [`smalljson/parts/model/`](../../smalljson/parts/model/), one file
+per idea: `attention.py`, `feed_forward.py`, `rms_norm.py`, `rotary_embedding.py`, `block.py` (the weights of
+one layer), `backbone.py` (the stack of layers) and `language_model.py` (the whole model's weights). The math of
+each part is in
+[`smalljson/parts/layers/functions.py`](../../smalljson/parts/layers/functions.py).
 
 ## The big picture
 
@@ -60,7 +62,8 @@ SiLU on a few numbers. A `Tensor` holds a table of numbers (a NumPy array); [les
 what else it keeps.
 
 ```python
->>> from smalljson.engine import Tensor, functions as F
+>>> from smalljson.math import Tensor
+>>> from smalljson.parts.layers import functions as F
 >>> F.silu(Tensor([-3.0, -1.0, 0.0, 1.0, 3.0]))
 Tensor([-0.1423 -0.2689  0.      0.7311  2.8577])
 ```
@@ -177,11 +180,11 @@ hand barely moves in a second, but it tells hours apart.
 ## What a weight table does
 
 Most of the model's weights sit in weight tables: `Linear` in the code
-([`engine/layers.py`](../../smalljson/engine/layers.py)). A table with 3 inputs and 2 outputs holds 3 × 2
+([`parts/layers/layers.py`](../../smalljson/parts/layers/layers.py)). A table with 3 inputs and 2 outputs holds 3 × 2
 weights; each output is a weighted sum of all the inputs:
 
 ```python
->>> from smalljson.engine import Linear
+>>> from smalljson.parts.layers import Linear
 >>> table = Linear(3, 2)
 >>> table.weight.data[...] = [[1.0, 0.0, 2.0], [0.5, 0.5, 0.0]]   # set the 6 weights by hand
 >>> table(Tensor([[1.0, 2.0, 3.0]]))   # 1x1 + 0x2 + 2x3 = 7, and 0.5x1 + 0.5x2 + 0x3 = 1.5
@@ -288,41 +291,44 @@ The repo has a tiny random model with the same design: 4 layers instead of 30, 3
 of 576, and 96 tokens instead of 49,152. Its tokens mean nothing, but a test checks that it gives exactly
 the scores that Hugging Face's own code gives for it.
 
-`generate` takes a list of prompts (here one prompt, so the list holds one list of token numbers).
+`write` takes the model and a list of prompts (here one prompt, so the list holds one list of token numbers).
 `end_id=-1` means "never stop early": this random model would otherwise stop whenever it happened to write the
 end token. `pad_id` is the filler for prompts of different lengths, which this single prompt does not need.
 
 ```python
->>> from smalljson.checkpoint import Checkpoint, count_weights
+>>> from smalljson.core.model import hidden_states, scores, write
+>>> from smalljson.support.checkpoint import Checkpoint
 >>> model, kind = Checkpoint("tests/fixtures/tiny_llama").load()
 >>> model.config.num_hidden_layers, model.config.hidden_size
 (4, 32)
->>> count_weights(model)
+>>> model.count_weights()
 40224
->>> scores = model(np.array([[5, 17, 42]]))
->>> scores.shape   # 1 text, 3 positions, a score for each of the 96 tokens
+>>> hidden = hidden_states(model, np.array([[5, 17, 42]]))   # 1 text, 3 positions, 32 numbers each
+>>> next_scores = scores(model, hidden)
+>>> next_scores.shape   # 1 text, 3 positions, a score for each of the 96 tokens
 (1, 3, 96)
->>> next_token = scores.data[0, -1].argmax().item()   # the last position's highest score
->>> model.generate([[5, 17, 42]], end_id=-1, pad_id=0, max_new_tokens=1) == [[next_token]]
+>>> next_token = next_scores.data[0, -1].argmax().item()   # the last position's highest score
+>>> write(model, [[5, 17, 42]], end_id=-1, pad_id=0, max_new_tokens=1) == [[next_token]]
 True
 >>> model.model.embed_tokens(np.array([[5, 17, 42]])).shape   # 32 numbers per token in this tiny model
 (1, 3, 32)
->>> model.generate([[5, 17, 42, 9, 77, 3]], end_id=-1, pad_id=0, max_new_tokens=5)
+>>> write(model, [[5, 17, 42, 9, 77, 3]], end_id=-1, pad_id=0, max_new_tokens=5)
 [[10, 45, 58, 45, 43]]
 ```
 
 `scores.data` is the NumPy array inside the result. What do its 3 positions mean? Each token may only look
 back, so position 0 has seen `[5]` and guesses the token after 5, position 1 has seen `[5, 17]` and guesses the
 token after 17, and position 2 has seen `[5, 17, 42]` and guesses the next new token. Training runs every
-position at once, and scores those whose next token is part of the answer ([lesson 5](05-training.md)). Writing only needs the last one, so `generate` takes the last position's
+position at once, and scores those whose next token is part of the answer ([lesson 5](05-training.md)). Writing
+only needs the last one, so `write` takes the last position's
 numbers (`[:, -1]`) and works out scores only for that position. The check above shows it: the first token
-`generate` writes is the last position's best score. (Why prompts of different lengths are padded on the left
+`write` writes is the last position's best score. (Why prompts of different lengths are padded on the left
 when they are written in one batch: [lesson 6](06-testing.md).)
 
 Check the weight table above with the real model's sizes:
 
 ```python
->>> from smalljson.architectures import ModelConfig
+>>> from smalljson.parts.model import ModelConfig
 >>> c = ModelConfig()   # SmolLM2-135M's sizes are the defaults
 >>> attention = 2 * c.hidden_size * c.num_attention_heads * c.head_dim + 2 * c.hidden_size * c.num_key_value_heads * c.head_dim
 >>> feed_forward = 3 * c.hidden_size * c.intermediate_size

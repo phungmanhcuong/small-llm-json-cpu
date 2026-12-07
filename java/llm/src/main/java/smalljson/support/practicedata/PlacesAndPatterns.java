@@ -2,7 +2,7 @@ package smalljson.support.practicedata;
 
 import java.util.List;
 
-/** The place names and sentence patterns of the practice data (Python: the lists at the top of data.py). */
+/** The place names and sentence patterns of the practice data (Python: the lists at the top of support/data.py). */
 public final class PlacesAndPatterns {
     private PlacesAndPatterns() {
     }

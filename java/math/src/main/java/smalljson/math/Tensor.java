@@ -12,7 +12,7 @@ import java.util.Set;
 
 /**
  * An array of 32-bit numbers that remembers how it was made, so that a loss can send gradients back to it (Python:
- * engine/tensor.py).
+ * math/tensor.py).
  *
  * <p>Training needs, for every weight, its gradient: how much the loss would change if that weight changed a little.
  * This class finds gradients the way PyTorch does ("automatic differentiation"), in a small way:

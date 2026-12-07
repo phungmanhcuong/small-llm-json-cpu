@@ -2,8 +2,8 @@
 
 **You will learn:** how to make training data whose answers are always right, why there are three test
 files, and how to use another AI's writing safely.
-**Code:** [`smalljson/data.py`](../../smalljson/data.py), [`smalljson/phrasing.py`](../../smalljson/phrasing.py),
-[`smalljson/gemini.py`](../../smalljson/gemini.py)
+**Code:** [`smalljson/support/data.py`](../../smalljson/support/data.py), [`smalljson/support/phrasing.py`](../../smalljson/support/phrasing.py),
+[`smalljson/support/gemini.py`](../../smalljson/support/gemini.py)
 
 ## Answer first, then the message
 
@@ -46,7 +46,7 @@ Each file has 200 messages, and no test message appears in the training data. Th
 shows the difference:
 
 ```python
->>> from smalljson.data import DatasetBuilder, JsonlFile
+>>> from smalljson.support.data import DatasetBuilder, JsonlFile
 >>> files = DatasetBuilder(20261206).make_files()   # the same files make_data.py writes into data/
 >>> print(files["test_same"][0].message)
 Could you take back thirteen envelopes to Bay Road at half past 7 in the evening on Monday?
@@ -87,7 +87,7 @@ Pick an answer, then write a message for it:
 
 ```python
 >>> import random
->>> from smalljson.data import TRAIN_PATTERNS, TRAIN_PLACES, AnswerSampler, MessageWriter
+>>> from smalljson.support.data import TRAIN_PATTERNS, TRAIN_PLACES, AnswerSampler, MessageWriter
 >>> rng = random.Random(7)
 >>> answer, quarter_to = AnswerSampler(TRAIN_PLACES).sample(rng)   # quarter_to: say the time as "quarter to ..."?
 >>> answer
@@ -99,7 +99,7 @@ Answer(action='return', item='envelope', quantity=13, day='Monday', time='09:00'
 Check messages against that answer. An empty list means "says every fact":
 
 ```python
->>> from smalljson.gemini import MessageChecker
+>>> from smalljson.support.gemini import MessageChecker
 >>> checker = MessageChecker()
 >>> checker.problems("pls send back 13 envelopes to Garden Court, Mon 9am", answer)
 []

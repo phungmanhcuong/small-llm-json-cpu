@@ -9,8 +9,11 @@ with no GPU.
 
 - **Every part is in this repo, in plain Python.** The model, the tokenizer, the training loop and the
   tests are written out in readable classes. The only library is NumPy ([`dependencies.txt`](dependencies.txt)):
-  even the math that trains the model (the gradients and the optimizer) is written here, in
-  [`smalljson/engine/`](smalljson/engine/).
+  even the math that trains the model (the gradients and the optimizer) is written here.
+- **Two pages show the key ideas.** [`core/model.py`](smalljson/core/model.py) shows how a language model computes:
+  tokens, the embedding, the layers (attention, then feed-forward), the scores, and writing one token at a time.
+  [`core/training.py`](smalljson/core/training.py) shows how it learns: the loop, one step, the loss. Every other
+  file is one idea, one level down ([code tour](docs/code-tour.md)).
 - **Every number comes from the evidence.** The scores on this page come from the files in
   [`runs/`](runs/), and a test fails if the page and the files disagree.
 
@@ -220,9 +223,10 @@ its answers without any randomness. Every answer it gave is in `my_results/predi
 ## The Java version
 
 The folder [`java/`](java/) holds the same project in Java 17, with no libraries: each script is a job of one Java
-command (see the [Java guide](java/README.md)). Its code reads from the top down: one page,
-[`Core.java`](java/llm/src/main/java/smalljson/core/Core.java), shows how the model learns; then come the parts it
-connects, then the jobs and files around them. Its tests check it against what the Python version made: the same
+command (see the [Java guide](java/README.md)). It has the same layout as the Python code: two pages,
+[`Model.java`](java/llm/src/main/java/smalljson/core/Model.java) (how the model computes) and
+[`Training.java`](java/llm/src/main/java/smalljson/core/Training.java) (how it learns); then the parts they
+connect, one file per idea; then the jobs and files around them. Its tests check it against what the Python version made: the same
 data files byte for byte, the Gemini checker's exact verdicts, Hugging Face's token numbers and scores, and
 PyTorch's losses, gradients and weights after two training steps.
 
@@ -246,7 +250,7 @@ another order, so each Java run is a new try of the same experiment, not a copy 
 
 | Path | What it holds |
 |---|---|
-| [`smalljson/`](smalljson/) | all the code, one class per job: data, tokenizer, model, training, testing ([code tour](docs/code-tour.md)) |
+| [`smalljson/`](smalljson/) | all the code: `core/` (the two pages), `parts/` (one file per idea), `support/` (files and data), `math/` (tensors) ([code tour](docs/code-tour.md)) |
 | `make_data.py` | writes the practice data; code picks each answer first |
 | `gemini_data.py`, [`gemini/`](gemini/) | the 600 Gemini-written messages and the code that checked them |
 | `train.py` | fine-tunes the model on a CPU, within a time limit |

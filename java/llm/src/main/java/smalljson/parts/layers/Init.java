@@ -3,7 +3,7 @@ package smalljson.parts.layers;
 import smalljson.math.random.SeededRandom;
 
 /**
- * Random starting weights, from one random number generator that a seed can reset (Python: engine/init.py).
+ * Random starting weights, from one random number generator that a seed can reset (Python: parts/layers/init.py).
  *
  * <p>The same seed gives the same "random" weights every time, so a run can be repeated exactly. The numbers differ
  * from the Python version's for the same seed: it uses NumPy's generator, this uses Java's, through

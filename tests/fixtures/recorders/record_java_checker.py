@@ -22,9 +22,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
 from smalljson import gemini  # after the line above: needs the repo root on the path
-from smalljson.data import DatasetBuilder, JsonlFile
-from smalljson.gemini import MessageChecker
-from smalljson.task import DAYS, Answer
+from smalljson.parts.data.task import DAYS, Answer
+from smalljson.support.data import DatasetBuilder, JsonlFile
+from smalljson.support.gemini import MessageChecker
 
 CHECKER = MessageChecker()
 

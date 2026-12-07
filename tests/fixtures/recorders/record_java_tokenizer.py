@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from smalljson.tokenizer import ByteLevelBPETokenizer  # after the line above: needs the repo root on the path
+from smalljson.support.checkpoint import read_tokenizer  # after the line above: needs the repo root on the path
 
 CHARACTERS = {  # Unicode group: examples
     "Lu": "AЖ", "Ll": "aж", "Lt": chr(0x1C5), "Lm": chr(0x2B0) + chr(0x30FC) + chr(0x3005), "Lo": "中א" + chr(0x20000),
@@ -30,8 +30,8 @@ SHAPES = ("a{c}b", " {c}{c}", "x {c}1", "{c}'s", "1{c}2", "{c} {c}", "{c}\n\n{c}
 
 
 def main():
-    with_digits = ByteLevelBPETokenizer.from_file(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json")
-    without = ByteLevelBPETokenizer.from_file(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json",
+    with_digits = read_tokenizer(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json")
+    without = read_tokenizer(ROOT / "tests" / "fixtures" / "smollm2_tokenizer.json",
                                               split_digits=False)
     cases = []
     for group, characters in CHARACTERS.items():

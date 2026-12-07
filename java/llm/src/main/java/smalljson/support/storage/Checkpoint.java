@@ -25,8 +25,8 @@ import smalljson.parts.tokenizer.ByteLevelBpeTokenizer;
 import smalljson.text.Json;
 
 /**
- * One model folder, of any kind (Python: checkpoint.py). It reads folders saved by smalljson 0.2 (Python or Java),
- * by smalljson 0.1 (the v0.1.0 release models) and by Hugging Face. A model folder holds:
+ * One model folder, of any kind (Python: support/checkpoint.py). It reads folders saved by smalljson 0.2 and later
+ * (Python or Java), by smalljson 0.1 (the v0.1.0 release models) and by Hugging Face. A model folder holds:
  *
  * <pre>
  *   config.json        the sizes (Hugging Face's format)

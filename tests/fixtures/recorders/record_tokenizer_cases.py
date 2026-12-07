@@ -3,7 +3,7 @@
   raw   the tokenizers library reading tokenizer.json as written (every digit is split off first)
   auto  transformers 5 AutoTokenizer, which builds a GPT2Tokenizer and drops the digit step
 
-The project's own tokenizer (smalljson/tokenizer.py) must match both: "raw" with the file's settings, "auto" with
+The project's own tokenizer (smalljson/parts/tokenizer/tokenizer.py) must match both: "raw" with the file's settings, "auto" with
 split_digits=False. Needs transformers and tokenizers, which the project itself does not use. Build data/ first (python make_data.py data), then from the repo root:
 
     python tests/fixtures/recorders/record_tokenizer_cases.py <folder with tokenizer.json> . tests/fixtures/tokenizer_cases.json

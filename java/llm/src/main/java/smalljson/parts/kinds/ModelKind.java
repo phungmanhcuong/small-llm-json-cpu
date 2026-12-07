@@ -9,7 +9,7 @@ import smalljson.parts.model.LanguageModel;
 
 /**
  * What every kind of model (dense, looped, mixture of experts) has in common (Python:
- * architectures/common/kind.py). A kind turns the dense model into itself; each kind overrides only what it needs.
+ * parts/kinds/kind.py). A kind turns the dense model into itself; each kind overrides only what it needs.
  *
  * <p>In each training step, training wraps the model's run in {@link #trainingPass}: the MoE kind uses it to learn
  * which tokens are real and to hand over its extra loss; the other kinds have nothing to do. A kind is saved as

@@ -14,12 +14,12 @@ sys.path.insert(0, sys.argv[2])
 from tokenizers import Tokenizer
 from transformers import AutoTokenizer
 
-from smalljson.tokenizer import ByteLevelBPETokenizer
+from smalljson.support.checkpoint import read_tokenizer
 
 folder = sys.argv[1].rstrip("/") + "/"
 raw, auto = Tokenizer.from_file(folder + "tokenizer.json"), AutoTokenizer.from_pretrained(folder)
-ours = ByteLevelBPETokenizer.from_file(folder + "tokenizer.json")
-ours_auto = ByteLevelBPETokenizer.from_file(folder + "tokenizer.json", split_digits=False)
+ours = read_tokenizer(folder + "tokenizer.json")
+ours_auto = read_tokenizer(folder + "tokenizer.json", split_digits=False)
 pieces = (list("abcxyzABCXYZ.,:;!?-'\"()[]{}<>/\\|@#$%^&*_+=~`") + [" ", " ", " ", "  ", "\t", "\n", "\r", "\x0b", "\x0c", "\x1c", "\x1f", "\x85", "\xa0", "\u2028", "\u3000", "\u200b", "\u00ad"]
           + list("0123456789٣٤५६²³½¼Ⅻ①") + list("éüßøçñÉİıœ") + list("дЖщ東京駅北서울مرحباשלוםहिंदी") + ["\u0301", "\u0303", "\ufe0f"]
           + list("📦🚚👍🏽❤🇻🇳") + ["'s", "'S", "'ll", "'LL", "'re", "'ve", "'m", "'d", "'t", " 's", "n't"]

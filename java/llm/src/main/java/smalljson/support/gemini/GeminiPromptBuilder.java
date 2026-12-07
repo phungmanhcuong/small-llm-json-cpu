@@ -20,7 +20,7 @@ import smalljson.text.PythonText;
 
 /**
  * Picks the answers first, then writes the prompts that ask Gemini for one message per answer (Python:
- * GeminiPromptBuilder in gemini.py).
+ * GeminiPromptBuilder in support/gemini.py).
  *
  * <p>It draws its random numbers in its own order (the time first), because the published prompts and answers were
  * made that way: the same seed must give the same files. The prompt keys ("JOB slj_r1_data1_u0") are the ones those

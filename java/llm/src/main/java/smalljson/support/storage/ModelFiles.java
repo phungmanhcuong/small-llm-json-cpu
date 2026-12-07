@@ -17,7 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Downloading the pretrained model from Hugging Face with plain Java, once, into a local folder (Python: hub.py).
+ * Downloading the pretrained model from Hugging Face with plain Java, once, into a local folder (Python:
+ * support/hub.py).
  *
  * <p>Everything is pinned: one exact revision of the model, and the SHA-256 fingerprint of every file. So everyone
  * gets the same bytes, and a file that was changed or cut short is caught.

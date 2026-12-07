@@ -2,7 +2,7 @@
 
 **You will learn:** three ways to build a model from the same layers (dense, looped, mixture of experts), and
 why changing a trained model's shape must keep its answers at the start.
-**Code:** [`smalljson/architectures/`](../../smalljson/architectures/): one folder per kind (`dense/`, `looped/`,
+**Code:** [`smalljson/parts/kinds/`](../../smalljson/parts/kinds/): one folder per kind (`dense/`, `looped/`,
 `moe/`), and `common/` for the parts they share. `train.py --arch` picks the kind.
 
 All three start from the same pretrained model, SmolLM2-135M-Instruct, with its 30 layers
@@ -127,7 +127,8 @@ two biggest shares are kept, and they are scaled to add up to 1 again:
 
 ```python
 >>> import numpy as np
->>> from smalljson.engine import Tensor, functions as F
+>>> from smalljson.math import Tensor
+>>> from smalljson.parts.layers import functions as F
 >>> scores = Tensor([2.0, 1.0, 0.5, 3.0])   # the router's scores for experts 0, 1, 2 and 3
 >>> shares = F.softmax(scores)
 >>> shares
@@ -214,20 +215,20 @@ Turn the tiny model from [lesson 4](04-the-model.md) into each kind and count th
 layers from 1; Python counts from 0, so index 2 is the third layer:
 
 ```python
->>> from smalljson.checkpoint import Checkpoint, count_weights
->>> from smalljson.architectures import Looped, MixtureOfExperts
+>>> from smalljson.support.checkpoint import Checkpoint
+>>> from smalljson.parts.kinds import Looped, MixtureOfExperts
 >>> dense, _ = Checkpoint("tests/fixtures/tiny_llama").load()
->>> count_weights(dense)
+>>> dense.count_weights()
 40224
 >>> looped, _ = Checkpoint("tests/fixtures/tiny_llama").load()
 >>> Looped().apply(looped)   # 4 layers (index 0 to 3), then the top 2 (index 2 and 3) again
 >>> [(extra.layer_index, extra.cache_entry) for extra in looped.model.extra_passes]   # (layer index, cache entry)
 [(2, 4), (3, 5)]
->>> count_weights(looped)   # one gate number per extra pass
+>>> looped.count_weights()   # one gate number per extra pass
 40226
 >>> moe, _ = Checkpoint("tests/fixtures/tiny_llama").load()
 >>> MixtureOfExperts().apply(moe)   # layers 2 and 4 (index 1 and 3) get 4 experts each
->>> count_weights(moe)
+>>> moe.count_weights()
 77344
 ```
 
