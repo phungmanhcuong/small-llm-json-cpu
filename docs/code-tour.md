@@ -3,6 +3,10 @@
 Where each idea lives, and how the parts fit together. All the logic is in the `smalljson/` package, one class
 per job. The scripts at the top of the repo only read their command-line options and call the package.
 
+The diagrams below show the Python version. The Java version has the same parts, but its training loop and answer
+loop sit on one page, [`Core.java`](../java/llm/src/main/java/smalljson/core/Core.java); see
+[the last section](#the-java-version).
+
 ## The package, file by file
 
 | File | Classes | Job | Lesson |

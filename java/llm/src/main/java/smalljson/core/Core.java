@@ -143,7 +143,7 @@ public final class Core {
                 }
             }
         }
-        Tensor picked = hidden.reshape(rows * length, hidden.dim(-1)).rows(ints(scored));  // (scored places, 576)
+        Tensor picked = hidden.reshape(rows * length, hidden.dim(2)).rows(ints(scored));  // (scored places, 576)
         return new Losses(Functions.crossEntropy(model.lmHead().forward(picked), ints(targets)), pass.extraLoss());
     }
 

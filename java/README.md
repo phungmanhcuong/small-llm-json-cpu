@@ -56,21 +56,35 @@ flowchart TD
 
 **The words on the page.**
 
-- A *weight* is one of the model's 135 million numbers.
-- The *loss* says how wrong the guesses were. It is the cross-entropy: the 49,152 scores become chances that add
-  up to 1, and the loss is minus the log of the chance given to the right token. It is near 0 when the model is sure
-  and right, and large when it is wrong.
-- A *gradient* says, for one weight, which way the loss goes up; each step moves the weight a little the other way.
-  `backward()` finds all of them ([lesson 5](../docs/learn/05-training.md) shows how).
-- *Clipping* caps the length of all the gradients together at 1, so one odd batch cannot throw training off.
-  *AdamW* then moves every weight, each by a step size of its own.
-- *Padding.* In training it goes on the right, after the text, where no real token looks at it. In testing, short
-  prompts are padded on the left, so that every prompt ends in the last column, where the next token is read; a
-  *cache* keeps what the model has already read, so each new token costs one short pass.
-- *MoE* (mixture of experts) is one of the three kinds: a small router sends each token to 2 of 4 experts. In
-  training it adds a second, small loss, the *balance loss*, which keeps the router from sending every token to the
-  same expert. That loss is made only in training mode, so `fineTune` switches the model back to test mode at the
-  end, even after an error.
+- A *weight* is one of the model's numbers: 134.5 million in the dense kind (the model as it was pretrained), 15
+  more in the looped kind, and 254 million in the MoE kind.
+- *Inside the model*, each token becomes a list of 576 numbers. Then 30 layers change those numbers, one layer
+  after the other. In each layer, attention mixes in what the earlier tokens hold, and the feed-forward part works
+  on each token alone. At the end, the output layer turns each token's 576 numbers into 49,152 scores, one for each
+  token that could come next.
+- The *loss* says how wrong the guesses were. The 49,152 scores become chances that add up to 1 (softmax). For one
+  token, the loss is minus the log of the chance given to the right token: about 0.01 when that chance is 0.99, and
+  4.6 when it is 0.01. A step's loss is the average over all the answer tokens in the batch. This loss is called
+  cross-entropy.
+- A *gradient* says, for one weight, which way the loss goes up. Each step moves the weight a little the other way.
+  `backward()` finds the gradients of all the weights ([lesson 5](../docs/learn/05-training.md) shows how).
+- *Clipping*: take all the gradients as one long list of numbers and measure its size (the square root of the sum
+  of the squares). If the size is above 1, every gradient is shrunk by the same factor, so one odd batch cannot
+  throw training off.
+- *AdamW* then moves every weight. Each weight gets a step size of its own, based on its recent gradients.
+- The *learning rate* sets how big the steps are. It rises over the first steps, so the steps stay small while
+  AdamW has seen only a few gradients; then it falls, so the last steps make only small changes. With a time limit,
+  the loop stops before a step that would end past it, judging by how long the last step took.
+- *Padding*: all rows of a batch must be the same length, so short rows are filled up. A token looks only at itself
+  and the tokens before it. In training, the padding goes at the end of a row, where no real token looks at it. In
+  testing, it goes at the start, so the last token of every prompt lines up in the last column; the next token of
+  every row is read from that one column, and a mask hides the padding.
+- A *cache* keeps what the model worked out for the tokens it has already read, so each new token costs one short
+  pass instead of reading everything again.
+- *MoE* (mixture of experts) is one of the three kinds. In every second layer, the feed-forward part becomes 4
+  copies, the experts, and a small router sends each token to 2 of them. In training, MoE adds a second, small
+  loss, the *balance loss*, which keeps the router from sending every token to the same expert. That loss is made
+  only in training mode, so `fineTune` always switches the model back to test mode at the end, even after an error.
 
 The page is real code that runs: the train, evaluate and try jobs call it, and the tests check it against
 PyTorch's numbers.
@@ -99,7 +113,7 @@ core; and inside the parts the way runs one way: layers, then the model, then th
 | `parts.training` | batches (which examples go together, and padding), the learning-rate schedule, AdamW, the settings, the run log |
 | `parts.model` | the transformer: token embeddings, 30 blocks of attention and feed-forward, a final norm, the output layer |
 | `parts.layers` | weight tables and the model operations (linear, attention, softmax, ...), each with its gradient |
-| `parts.kinds` | the three kinds of model, one folder each: `dense` (the model as it was pretrained), `looped` (the top layers run a second time; each extra pass adds gate × change to the numbers, and the gate is learned and starts at 0, so at first it adds nothing and the looped model starts out the same as the dense one), `moe` (in every second layer, the feed-forward part becomes 4 copies, the experts, and a small router picks 2 of them for each token) |
+| `parts.kinds` | the three kinds of model, one folder each: `dense` (the model as it was pretrained), `looped` (the top 15 layers run a second time; each second pass adds gate × its change to every token's numbers, where the gate is one learned number that starts at 0, so at first the looped model gives the same results as the dense one), `moe` (in every second layer, the feed-forward part becomes 4 copies, the experts, and a small router picks 2 of them for each token) |
 | `parts.evaluation` | strict scoring of written answers |
 
 **Support:**
@@ -177,8 +191,8 @@ rounding rule). Where a test missed one, a new test was added until it was caugh
 Some differences between Python and Java needed care:
 
 - **Regular expressions.** In Python, `\w`, `\s` and `\d` match letters, spaces and digits of any language (and
-  `\b`, the edge of a word, uses the same idea of a letter); in Java, by default, only the plain English ones. `text.PyRegex` writes them out as explicit lists, so the
-  checker's patterns mean the same in both.
+  `\b`, the edge of a word, uses the same idea of a letter); in Java, by default, only the plain English ones.
+  `text.PyRegex` writes them out as explicit lists, so the checker's patterns mean the same in both.
 - **Characters.** Java keeps an emoji (and some rare letters) as two halves; Python as one character. The
   tokenizer works on whole characters, as Python does.
 - **Broken text.** For the bytes `ED A0 80` (not valid UTF-8), Python writes three "�" and Java's own decoder one;
