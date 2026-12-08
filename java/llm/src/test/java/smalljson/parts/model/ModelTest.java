@@ -81,7 +81,7 @@ class ModelTest {
     static LanguageModel asIfTrained(LanguageModel model) {
         for (Module module : model.modules()) {
             if (module instanceof GatedPass) {
-                ((GatedPass) module).gate.data()[0] = 0.5f;
+                ((GatedPass) module).gate().data()[0] = 0.5f;
             }
         }
         return model;
@@ -248,7 +248,7 @@ class ModelTest {
             extraLoss(moe, PROMPT, real);
         }
         ExpertFeedForward part = MixtureOfExperts.expertParts(moe).get(0);
-        assertEquals(2 * 16, java.util.Arrays.stream(part.rowsPerExpert).sum());  // each real token to 2 experts
+        assertEquals(2 * 16, java.util.Arrays.stream(part.rowsPerExpert()).sum());  // each real token to 2 experts
         assertThrows(IllegalArgumentException.class,  // 10 tokens; the prompt has 24
             () -> extraLoss(moe, PROMPT, new boolean[2][5]));
     }
@@ -262,7 +262,7 @@ class ModelTest {
         assertTrue(biggestDifference(scores(loop, PROMPT), before) < 1e-6);
         List<String> passes = new ArrayList<>();
         for (GatedPass pass : ((LoopedBackbone) loop.backbone()).extraPasses()) {
-            passes.add(pass.layerIndex + ":" + pass.cacheEntry);
+            passes.add(pass.layerIndex() + ":" + pass.cacheEntry());
         }
         assertEquals(List.of("2:4", "3:5"), passes);  // 4 layers, then the top 2 again
         assertEquals(weights + 2, loop.countWeights());  // one gate number per extra pass
@@ -451,7 +451,7 @@ class ModelTest {
         assertEquals(3, kind.start());
         List<Integer> layers = new ArrayList<>();
         for (GatedPass pass : ((LoopedBackbone) deeper.backbone()).extraPasses()) {
-            layers.add(pass.layerIndex);
+            layers.add(pass.layerIndex());
         }
         assertEquals(List.of(3, 4, 5), layers);
     }

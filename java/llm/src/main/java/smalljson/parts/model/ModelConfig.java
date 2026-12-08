@@ -47,8 +47,9 @@ public final class ModelConfig {
             throw new IllegalArgumentException("num_attention_heads must be a multiple of num_key_value_heads: each "
                                                + "key/value head serves the same number of query heads");
         }
-        if (rmsNormEps == null || ropeTheta == null) {
-            throw new IllegalArgumentException("rms_norm_eps and rope_theta must be set");
+        if (rmsNormEps == null || ropeTheta == null || !(rmsNormEps.doubleValue() > 0) || !(ropeTheta.doubleValue() > 0)
+            || Double.isInfinite(rmsNormEps.doubleValue()) || Double.isInfinite(ropeTheta.doubleValue())) {
+            throw new IllegalArgumentException("rms_norm_eps and rope_theta must be numbers above 0");
         }
     }
 
@@ -59,7 +60,8 @@ public final class ModelConfig {
 
     /**
      * Starts from SmolLM2-135M's sizes; change what differs, by name, then build:
-     * {@code ModelConfig.builder().hiddenSize(32).numHiddenLayers(2).build()}.
+     * {@code ModelConfig.builder().numHiddenLayers(2).build()} is SmolLM2 with 2 layers. Sizes that belong together
+     * must be changed together: hiddenSize, numAttentionHeads, numKeyValueHeads and headDim.
      */
     public static Builder builder() {
         return new Builder();
@@ -218,6 +220,9 @@ public final class ModelConfig {
         }
         if (values.get("rope_theta") == null) {  // newer files keep it under rope_parameters; Llama's default is 10,000
             values.put("rope_theta", truthy(rope.get("rope_theta")) ? rope.get("rope_theta") : (Object) 10000.0);
+        }
+        if (whole(values.get("num_attention_heads")) <= 0) {
+            throw new IllegalArgumentException(source + ": num_attention_heads must be above 0");
         }
         if (values.get("head_dim") == null) {
             values.put("head_dim", whole(values.get("hidden_size")) / whole(values.get("num_attention_heads")));

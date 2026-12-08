@@ -37,20 +37,20 @@ class MoeTest {
         java.util.Arrays.fill(real, 16, 20, false);  // the second row is shorter: 4 padding positions
         Tensor x = numbers(0, 2, 10, 32);
         float[] full = part.forward(x).data();
-        part.real = real;
+        part.startTrainingPass(real);
         float[] masked = part.forward(x).data();
-        int[] routed = part.rowsPerExpert.clone();
+        int[] routed = part.rowsPerExpert();
         for (int t = 0; t < 16; t++) {  // real tokens get the same answer
             for (int c = 0; c < 32; c++) {
                 assertEquals(full[t * 32 + c], masked[t * 32 + c], 1e-6);
             }
         }
         assertEquals(2 * 16, java.util.Arrays.stream(routed).sum());  // the experts ran on real tokens only
-        float withMask = part.balanceLoss.item();
-        part.real = null;
+        float withMask = part.balanceLoss().item();
+        part.startTrainingPass(null);
         part.forward(new Tensor(java.util.Arrays.copyOf(x.data(), 16 * 32), 1, 16, 32));
-        assertEquals(withMask, part.balanceLoss.item(), 1e-6);  // the balance loss counts the real tokens alone
-        part.real = new boolean[5];
+        assertEquals(withMask, part.balanceLoss().item(), 1e-6);  // the balance loss counts the real tokens alone
+        part.startTrainingPass(new boolean[5]);
         assertThrows(IllegalArgumentException.class, () -> part.forward(x));  // a mask that does not fit
     }
 
@@ -77,12 +77,12 @@ class MoeTest {
         model.train(true);
         Model.scores(model, Model.hiddenStates(model, ids));
         for (ExpertFeedForward part : MixtureOfExperts.expertParts(model)) {
-            assertNotNull(part.balanceLoss);
+            assertNotNull(part.balanceLoss());
         }
         model.eval();
         Model.scores(model, Model.hiddenStates(model, ids));
         for (ExpertFeedForward part : MixtureOfExperts.expertParts(model)) {
-            assertNull(part.balanceLoss);
+            assertNull(part.balanceLoss());
         }
     }
 }

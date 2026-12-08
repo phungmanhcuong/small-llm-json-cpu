@@ -27,14 +27,32 @@ public final class Looped extends ModelKind {
      * first run's keys.
      */
     public static final class GatedPass extends Module {
-        public final int layerIndex;  // which layer runs again
-        public final int cacheEntry;  // its own entry in the key/value cache
-        public final Parameter gate;
+        private final int layerIndex;  // which layer runs again
+        private final int cacheEntry;  // its own entry in the key/value cache
+        private final Parameter gate;
 
         public GatedPass(int layerIndex, int cacheEntry) {
             this.layerIndex = layerIndex;
             this.cacheEntry = cacheEntry;
             gate = weight("gate", new Parameter(new float[1]));
+        }
+
+        public int layerIndex() {
+            return layerIndex;
+        }
+
+        public int cacheEntry() {
+            return cacheEntry;
+        }
+
+        /** The learned number that says how much of the pass's change to keep; it starts at 0. */
+        public Parameter gate() {
+            return gate;
+        }
+
+        /** This pass as a step of the model's run. */
+        public LayerStep toStep() {
+            return new LayerStep.Gated(layerIndex, cacheEntry, gate);
         }
     }
 
@@ -60,7 +78,7 @@ public final class Looped extends ModelKind {
         public List<LayerStep> steps() {
             List<LayerStep> steps = super.steps();
             for (GatedPass extra : extraPasses) {
-                steps.add(new LayerStep.Gated(extra.layerIndex, extra.cacheEntry, extra.gate));
+                steps.add(extra.toStep());
             }
             return steps;
         }

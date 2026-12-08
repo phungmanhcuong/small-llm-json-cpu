@@ -92,6 +92,6 @@ public final class LeftPaddedBatch {
         }
         real = longer;
         positions = positions.next();
-        return new PaddedMask(real, real[0].length);  // PaddedMask copies the flags
+        return new PaddedMask(real, real[0].length);  // one line per row: (1 x tokens so far); the flags are copied
     }
 }

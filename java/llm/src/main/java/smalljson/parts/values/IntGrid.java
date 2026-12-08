@@ -25,6 +25,9 @@ public abstract class IntGrid {
             throw new IllegalArgumentException(what + ": give at least one row");
         }
         width = rows[0].length;
+        if (width == 0) {
+            throw new IllegalArgumentException(what + ": give at least one number in every row");
+        }
         cells = new int[rows.length][];
         for (int row = 0; row < rows.length; row++) {
             if (rows[row].length != width) {

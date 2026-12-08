@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -53,6 +52,7 @@ class ValuesTest {
     @Test
     void gridsRefuseWhatTheyCannotHold() {
         assertThrows(IllegalArgumentException.class, () -> new TokenIds(new int[0][]));
+        assertThrows(IllegalArgumentException.class, () -> new TokenIds(new int[][] {{}}));  // a row with no number
         assertThrows(IllegalArgumentException.class, () -> new TokenIds(new int[][] {{1, 2}, {3}}));  // ragged
         assertThrows(IllegalArgumentException.class, () -> new TokenIds(new int[][] {{1, -2}}));
         assertThrows(IllegalArgumentException.class, () -> new Positions(new int[][] {{-1}}));
@@ -66,8 +66,10 @@ class ValuesTest {
         // 2 new tokens after 2 in the cache: the first new one sees 3 tokens, the second all 4
         assertArrayEquals(new boolean[] {true, true, true, false, true, true, true, true},
                           new CausalMask().rows(1, 2, 4)[0]);
-        assertTrue(CausalMask.allows(1, 1, 3, 3));
-        assertFalse(CausalMask.allows(1, 2, 3, 3), "a token looked ahead");
+        assertTrue(new CausalMask().allows(0, 1, 1, 3, 3));
+        assertFalse(new CausalMask().allows(0, 1, 2, 3, 3), "a token looked ahead");
+        assertEquals(new CausalMask(), new CausalMask());
+        assertEquals(new CausalMask().hashCode(), new CausalMask().hashCode());
     }
 
     @Test
@@ -78,8 +80,11 @@ class ValuesTest {
         assertFalse(mask.allows(0, 0, 1));
         assertTrue(mask.allows(0, 1, 0));
         assertFalse(mask.allows(1, 1, 0));
-        boolean[][] rows = mask.rows(2, 2, 2);
-        assertSame(rows, mask.rows(2, 2, 2), "the flags are handed out without copying, for the loop");
+        assertTrue(mask.allows(0, 1, 0, 2, 2), "the same answer through the question every mask answers");
+        mask.rows(2, 2, 2)[0][1] = true;  // an array the mask handed out
+        assertFalse(mask.allows(0, 0, 1), "the mask handed out its own flags");
+        assertArrayEquals(new boolean[] {true, false, true, true}, mask.rows(2, 2, 2)[0]);
+        assertThrows(IndexOutOfBoundsException.class, () -> mask.allows(0, 0, 2));  // inside the array, outside the row
         assertEquals(new PaddedMask(new boolean[][] {{true, false, true, true}, {true, false, false, true}}, 2), mask);
     }
 
@@ -90,6 +95,8 @@ class ValuesTest {
         assertThrows(IllegalArgumentException.class, () -> mask.rows(1, 1, 2));  // 1 query, the mask has 2
         PaddedMask three = new PaddedMask(new boolean[3][4], 2);
         assertThrows(IllegalArgumentException.class, () -> three.rows(2, 2, 2));  // 3 rows of flags, a batch of 2
+        assertThrows(IllegalArgumentException.class, () -> mask.rows(2, 2, 2));  // 1 row of flags is not for every row
+        assertThrows(IllegalArgumentException.class, () -> new CausalMask().rows(1, 0, 3));
         PaddedMask blind = new PaddedMask(new boolean[][] {{true, false, false, false}}, 2);
         assertThrows(IllegalArgumentException.class, () -> blind.rows(1, 2, 2));  // the second query sees nothing
         assertThrows(IllegalArgumentException.class, () -> new PaddedMask(new boolean[][] {{true, true, true}}, 2));

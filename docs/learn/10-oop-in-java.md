@@ -28,8 +28,8 @@ Matrix t = c.transpose();
 Matrix d = a.plus(b).scaled(0.5f);
 ```
 
-Java has no operators for classes: you cannot write `a * b` for two matrices. So the operators are methods with
-plain names: `times`, `plus`, `minus`, `scaled`, `transpose`.
+Java does not let you define operators for your own classes: you cannot make `a * b` work for two matrices. So
+the operators are methods with plain names: `times`, `plus`, `minus`, `scaled`, `transpose`.
 
 What the class gives you:
 
@@ -38,6 +38,11 @@ What the class gives you:
 - **Code that reads like the math.** In [`Functions.linear`](../../java/llm/src/main/java/smalljson/parts/layers/Functions.java)
   the line is `w.times(all.transpose()).transpose()`, and the comment above it says the same thing.
 - **One place to look.** How a matrix is laid out in memory (row after row) is written once, in `Matrix`.
+
+There are two ways to make a matrix, and the names say which is which. `new Matrix(array, rows, columns)` uses your
+array as it is: a view, with no copy. `Matrix.copyOf(array, from, rows, columns)` copies a piece of a longer array.
+A method like `copyOf` that makes an object is called a static factory; it can have a name that says what it does,
+which a constructor cannot.
 
 One thing to know: a `Matrix` is plain numbers. It does not remember how it was made, so no gradient flows through
 it. Only a [`Tensor`](../../java/math/src/main/java/smalljson/math/Tensor.java) does that (lesson 5). The model's
@@ -55,7 +60,7 @@ the promise.
 ```java
 Shape shape = Shape.of(8, 12, 576);
 shape.count();          // 55,296 numbers
-shape.with(-1, 49152);  // a NEW shape (8, 12, 49152); `shape` itself stays as it was
+shape.with(-1, 49152);  // a NEW shape (8, 12, 49152): -1 means the last axis; `shape` itself stays as it was
 ```
 
 To keep the promise, `Shape.of` copies the array it is given, and `sizes()` hands out a copy. If it kept your
@@ -113,10 +118,14 @@ public Tensor gated(Tensor before, Tensor after) {
 ```
 
 Now [`LayerStep`](../../java/llm/src/main/java/smalljson/parts/model/LayerStep.java) is an interface with two
-small classes, and each one knows only its own case:
+small classes, and each one knows only its own case. They are written as records. A `record` is Java's short way
+to write a small class that only holds values: `record Plain(int layer, int cacheEntry)` gives you two private
+final fields, a constructor, the methods `layer()` and `cacheEntry()`, and `equals`, `hashCode` and `toString`.
 
 ```java
 public interface LayerStep {
+    int layer();        // which layer runs
+    int cacheEntry();   // where it keeps its keys and values
     Tensor result(Tensor before, Tensor after);
 
     record Plain(int layer, int cacheEntry) implements LayerStep {
@@ -133,8 +142,8 @@ public interface LayerStep {
 }
 ```
 
-The model page ([`Model.java`](../../java/llm/src/main/java/smalljson/core/Model.java)) asks every step the same
-question and does not know which kind it has:
+The model page (the class [`Model`](../../java/llm/src/main/java/smalljson/core/Model.java)) asks every step the
+same question and does not know which kind it has:
 
 ```java
 x = step.result(x, block(...));
@@ -144,7 +153,7 @@ The same idea appears in other places of the code:
 
 | Interface or parent | Its kinds | Who calls it without knowing which kind |
 |---|---|---|
-| `Schedule` | `Steps`, `Time` | the training loop asks for the learning rate's share |
+| `Schedule` | `Steps`, `Time` | the training loop asks which share of the full learning rate to use (a number from 0.1 to 1) |
 | `LayerStep` | `Plain`, `Gated` | the model page asks for a step's result |
 | `AttentionMask` | `CausalMask`, `PaddedMask` | attention asks where a token may look |
 | `ModelKind` | `Dense`, `Looped`, `MixtureOfExperts` | training asks the kind for its extra loss |
@@ -156,9 +165,10 @@ between two cases that will stay two, an `if` is fine. The gated step is a close
 looped kind is a real second case with its own data (the gate).
 
 **Keep method calls out of the innermost loop.** Attention works out a score for every pair of tokens. If it
-asked the mask "may this one look at that one?" with a method call for every pair, the loop would get slower. So
-the mask is asked once, for plain arrays of flags (`mask.rows(...)`), and the loop reads the arrays. Polymorphism
-picks what to do; the hot loop then does it on plain arrays.
+asked the mask "may this one look at that one?" (`mask.allows(...)`) inside that loop, there would be a method
+call for every pair, in every layer. So attention calls `mask.rows(...)` once: the mask answers the question for
+every pair, into plain arrays of flags, and the loop then reads the arrays. Polymorphism picks what to do; the hot
+loop does it on plain arrays.
 
 ## 4. Inheritance, and when not to use it
 
@@ -180,9 +190,10 @@ and the rotary positions take `Positions`. Passing one for the other no longer c
 arrays, it did, and gave wrong numbers. Note that no method takes "an `IntGrid`": that would let either child in,
 and lose this check.
 
-A parent can also fix the order of work and leave one step to its children. `AttentionMask.rows` asks the child
-for its flags (`flags(...)`, which each kind of mask writes its own way), then checks them the same way for
-every kind: the right sizes, and no token that may look at nothing.
+A parent can also fix the order of work and leave one step to its children. `AttentionMask` is an abstract
+class. Its method `allows(...)` is `abstract`: the parent has no answer, so each kind of mask must write its own.
+Its method `rows(...)` is `final`: no child can change it. `rows` asks `allows` about every pair and checks the
+result the same way for every kind: no token may be left with nothing to look at.
 
 **When not to inherit:**
 
@@ -203,13 +214,19 @@ hand one to any method and know it comes back the same.
 Three things in Java that look like "never changes" but are not:
 
 - **`final` on an array field fixes the field, not the array.** `private final int[] sizes` can never point to
-  another array, but `sizes[0] = 5` still works. That is why `Shape` copies arrays in and out.
+  another array, but code that holds the array can still write `sizes[0] = 5`. That is why `Shape` copies arrays
+  in and out.
 - **A `record` with an array inside compares the arrays by identity**, not by their numbers. Two records with
   equal arrays are not `equals`. So `Angles`, which holds two arrays, is a normal class with its own `equals`.
   `LayerStep.Plain`, with two whole numbers, is a record.
 - **A view shares its array.** `tensor.asMatrix(rows, columns)` gives a `Matrix` on the tensor's own numbers,
   with no copy, because copying 28 million numbers for every multiplication would be slow. The matrix's
   operations never change it, but if the tensor's numbers change, the matrix sees it.
+
+**Equal objects.** By default, two Java objects are `equals` only when they are the very same object. A class
+whose objects stand for values says otherwise: two `Shape` objects with the same sizes are equal. Such a class
+writes its own `equals`, and with it `hashCode`, because Java expects equal objects to give the same hash code.
+`Matrix`, `Shape`, `IntGrid`, `Angles` and the masks all do this.
 
 ## 6. Did the program change?
 
@@ -248,7 +265,9 @@ All in the Java version. Run the tests with `mvn -f java/pom.xml test` after eac
 2. **A third schedule.** Add `Schedule.Constant`, whose share is always 1. Which lines of the training loop
    must change to use it? (Look at `Training.fineTune`: only the line that picks the schedule.)
 3. **A third mask.** Add `WindowMask`: a token sees itself and only the 4 tokens before it. Which class do you
-   extend, and which one method do you write? What does the parent check for you?
+   extend, and which methods must you write? What does the parent check for you? Careful: there can be more keys
+   than queries (the cache), and then query number `query` is key number `keys - queries + query`; look at how
+   `CausalMask` handles that.
 4. **Break a promise, and watch a test catch it.** In `Shape.of`, remove `.clone()`. Which test in `ShapeTest`
    fails, and what does its message tell you?
 

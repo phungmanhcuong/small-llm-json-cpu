@@ -300,6 +300,11 @@ public final class Functions {
         int d = q.dim(3);
         int kvHeads = k.dim(1);
         int total = k.dim(2);
+        if (kvHeads <= 0 || heads % kvHeads != 0 || !k.shape().equals(v.shape()) || k.dim(0) != batch || k.dim(3) != d) {
+            throw new IllegalArgumentException("attention needs keys and values of one shape, for the same batch and "
+                + "head size as the queries, and query heads that are a multiple of the key/value heads: q "
+                + q.shape() + ", k " + k.shape() + ", v " + v.shape());
+        }
         int group = heads / kvHeads;
         int rows = group * fresh;  // the queries of one group: the first head's tokens, then the second's, ...
         boolean[][] allowed = mask.rows(batch, fresh, total);  // checked; one for all rows, or one per row

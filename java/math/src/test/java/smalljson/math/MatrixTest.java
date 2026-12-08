@@ -125,5 +125,7 @@ class MatrixTest {
         assertThrows(IllegalArgumentException.class, () -> a.minus(a.transpose()));
         assertThrows(IndexOutOfBoundsException.class, () -> a.get(2, 0));
         assertThrows(IndexOutOfBoundsException.class, () -> a.get(0, 3));  // inside the array, outside the row
+        assertThrows(IndexOutOfBoundsException.class, () -> Matrix.copyOf(new float[] {1f, 2f}, 0, 2, 2));  // too short
+        assertThrows(IndexOutOfBoundsException.class, () -> Matrix.copyOf(new float[4], -1, 1, 2));
     }
 }

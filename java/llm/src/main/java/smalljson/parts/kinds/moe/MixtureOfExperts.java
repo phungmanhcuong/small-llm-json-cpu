@@ -27,7 +27,7 @@ import smalljson.parts.model.LanguageModel;
 public final class MixtureOfExperts extends ModelKind {
     /**
      * {@code experts} copies of a feed-forward part, and a router that sends each token to {@code topk} of them.
-     * trainingPass (below) sets {@code real} (which tokens are real, not padding) before a pass, clears it after,
+     * trainingPass (below) tells it which tokens are real, not padding, before a pass (startTrainingPass), clears that after,
      * and reads {@code balanceLoss}. These fields carry MoE-only data past the shared Backbone and Block, whose
      * methods stay the same for every kind.
      */
@@ -35,10 +35,31 @@ public final class MixtureOfExperts extends ModelKind {
         private final ModuleList<FeedForward> experts;
         private final Linear router;
         private final int topk;
-        boolean[] real;  // set by training: which positions are real tokens (not padding)
-        Tensor balanceLoss;  // the load-balancing loss of the last forward pass
+        private boolean[] real;  // set by training: which positions are real tokens (not padding)
+        private Tensor balanceLoss;  // the load-balancing loss of the last forward pass
         /** How many token rows each expert got in the last pass (to check that padding goes to no expert). */
-        public int[] rowsPerExpert;
+        private int[] rowsPerExpert;
+
+        /** How many tokens each expert got in the last forward pass (a copy). */
+        public int[] rowsPerExpert() {
+            return rowsPerExpert.clone();
+        }
+
+        /** Before a training pass: which positions are real tokens, one flag per token of the batch, row after row. */
+        void startTrainingPass(boolean[] realTokens) {
+            real = realTokens;
+        }
+
+        /** The load-balancing loss of the last forward pass in training mode, or null. */
+        Tensor balanceLoss() {
+            return balanceLoss;
+        }
+
+        /** After a training pass: forget the real-token flags and the balance loss, so that neither is used again. */
+        void endTrainingPass() {
+            real = null;
+            balanceLoss = null;
+        }
 
         public ExpertFeedForward(FeedForward feedForward, int count, int topk) {
             int width = feedForward.gateProj().weight().dim(1);
@@ -202,7 +223,11 @@ public final class MixtureOfExperts extends ModelKind {
         for (int index = 0; index < count; index++) {
             if ((index + 1) % every == 0) {
                 Block layer = model.backbone().layers().get(index);
-                layer.setMlp(new ExpertFeedForward((FeedForward) layer.mlp(), experts, topk));
+                if (!(layer.mlp() instanceof FeedForward dense)) {
+                    throw new IllegalStateException("layer " + index + " has no dense feed-forward part to turn into "
+                                                    + "experts (was this model changed already?)");
+                }
+                layer.setMlp(new ExpertFeedForward(dense, experts, topk));
             }
         }
     }
@@ -238,7 +263,7 @@ public final class MixtureOfExperts extends ModelKind {
                 System.arraycopy(real[b], 0, flat, b * real[b].length, real[b].length);
             }
             for (ExpertFeedForward part : parts) {
-                part.real = flat;
+                part.startTrainingPass(flat);
             }
         }
 
@@ -246,8 +271,8 @@ public final class MixtureOfExperts extends ModelKind {
         public Tensor extraLoss() {
             List<Tensor> losses = new ArrayList<>();
             for (ExpertFeedForward part : parts) {
-                if (part.balanceLoss != null) {
-                    losses.add(part.balanceLoss);
+                if (part.balanceLoss() != null) {
+                    losses.add(part.balanceLoss());
                 }
             }
             if (losses.isEmpty()) {
@@ -263,8 +288,7 @@ public final class MixtureOfExperts extends ModelKind {
         @Override
         public void close() {
             for (ExpertFeedForward part : parts) {
-                part.real = null;
-                part.balanceLoss = null;
+                part.endTrainingPass();
             }
         }
     }

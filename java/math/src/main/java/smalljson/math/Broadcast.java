@@ -45,8 +45,8 @@ final class Broadcast {
         if (from.equals(to)) {
             return data;
         }
-        int[] shape = from.sizes;
-        int[] out = to.sizes;
+        int[] shape = from.sizesForReading();
+        int[] out = to.sizesForReading();
         float[] full = new float[to.count()];
         if (data.length == 1) {
             Arrays.fill(full, data[0]);
@@ -75,8 +75,8 @@ final class Broadcast {
         if (wanted.equals(result)) {
             return grad;
         }
-        int[] out = result.sizes;
-        int[] shape = wanted.sizes;
+        int[] out = result.sizesForReading();
+        int[] shape = wanted.sizesForReading();
         double[] sums = new double[wanted.count()];
         if (sums.length == 1) {
             for (float value : grad) {
@@ -108,7 +108,7 @@ final class Broadcast {
 
     /** The numbers with their axes reordered: axis i of the result is axis order[i] of the input. */
     static float[] permute(float[] data, Shape of, int[] order) {
-        int[] shape = of.sizes;
+        int[] shape = of.sizesForReading();
         int[] inSteps = new int[shape.length];
         for (int i = shape.length - 1, step = 1; i >= 0; i--) {
             inSteps[i] = step;

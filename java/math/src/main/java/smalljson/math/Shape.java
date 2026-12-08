@@ -7,8 +7,7 @@ import java.util.Arrays;
  * never changes; {@link #with} and {@link #without} return a new one. The shape () holds one number.
  */
 public final class Shape {
-    /** The sizes. Classes of this package read the array but never change it. */
-    final int[] sizes;
+    private final int[] sizes;
     private final int count;
 
     private Shape(int[] sizes) {
@@ -46,6 +45,11 @@ public final class Shape {
     /** How many numbers a tensor of this shape holds; a shape () holds one. */
     public int count() {
         return count;
+    }
+
+    /** The sizes without a copy, for this package's own loops, which read the array and never change it. */
+    int[] sizesForReading() {
+        return sizes;
     }
 
     /** The sizes as a new array. */

@@ -3,13 +3,16 @@ package smalljson.math;
 import java.util.Arrays;
 
 /**
- * A table of 32-bit numbers with rows and columns, and the operations of matrix arithmetic. Java has no operators
- * for classes, so they are methods: {@code a.times(b)} for A . B, {@code a.transpose()}, {@code a.plus(b)},
+ * A table of 32-bit numbers with rows and columns, and the operations of matrix arithmetic. Java does not let a
+ * class define its own operators, so they are methods: {@code a.times(b)} for A . B, {@code a.transpose()}, {@code a.plus(b)},
  * {@code a.minus(b)}, {@code a.scaled(2f)}.
  *
  * <p>The numbers sit in one array, row after row: the number in row r, column c is {@code data[r * columns + c]}.
  * A Matrix does not copy the array it is given: {@link Tensor#asMatrix} hands out a tensor's own numbers as a
  * table, at no cost. An operation never changes its matrix; it returns a new one.
+ *
+ * <p>A Matrix is plain numbers: it does not remember how it was made, so no gradient flows through it. Only a
+ * {@link Tensor} does that. The model's operations use matrices inside, for the multiplying, and return tensors.
  *
  * <p>{@link #times} is the work that takes almost all of a training step. It hands the arrays to a
  * {@link MatrixProduct}: the fast vector loops when Java has them, the plain loops otherwise.
@@ -41,6 +44,10 @@ public final class Matrix {
 
     /** A copy of one (rows x columns) table out of a longer array, starting at number {@code from}. */
     public static Matrix copyOf(float[] source, int from, int rows, int columns) {
+        if (from < 0 || rows < 0 || columns < 0 || (long) from + (long) rows * columns > source.length) {
+            throw new IndexOutOfBoundsException("a " + rows + " x " + columns + " table from number " + from
+                                                + " does not lie inside an array of " + source.length);
+        }
         return new Matrix(Arrays.copyOfRange(source, from, from + rows * columns), rows, columns);
     }
 

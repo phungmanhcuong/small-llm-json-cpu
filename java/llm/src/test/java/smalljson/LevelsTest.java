@@ -44,7 +44,7 @@ class LevelsTest {
         {"smalljson/parts/", "smalljson\\s*\\.\\s*core\\s*\\.", "the parts never use the core page"},
         {"smalljson/core/", FILES, "the core never reads or writes files"},
         {"smalljson/parts/", FILES, "the parts never read or write files"},
-        {"smalljson/parts/values/", "smalljson\\s*\\.\\s*parts\\s*\\.\\s*(?!values\\b)[a-z]+\\s*\\.",
+        {"smalljson/parts/values/", "smalljson\\s*\\.\\s*parts\\s*\\.\\s*(?!values\\b)(\\w+|\\*)",
          "the small value classes come before every other part"},
         {"smalljson/parts/layers/", "smalljson\\s*\\.\\s*parts\\s*\\.\\s*(model|kinds)\\s*\\.",
          "layers come before the model and kinds"},
@@ -92,6 +92,7 @@ class LevelsTest {
         assertEquals(1, broken("smalljson/parts/model/X.java", "import smalljson.parts.kinds.ModelKind;").size());
         assertEquals(1, broken("smalljson/parts/values/X.java", "import smalljson.parts.model.Block;").size());
         assertEquals(1, broken("smalljson/parts/values/X.java", "import smalljson.parts.layers.Linear;").size());
+        assertEquals(1, broken("smalljson/parts/values/X.java", "import smalljson.parts.*;").size());
         assertEquals(0, broken("smalljson/parts/values/X.java", "import smalljson.parts.values.TokenIds;").size());
         assertEquals(0, broken("smalljson/parts/data/X.java", "// smalljson.support.storage reads the file").size());
         assertEquals(0, broken("smalljson/support/cli/X.java", "import smalljson.core.Training;").size());

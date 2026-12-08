@@ -29,5 +29,10 @@ class ModelConfigTest {
         // 9 query heads cannot share 2 key/value heads evenly
         assertThrows(IllegalArgumentException.class, () -> ModelConfig.builder().numKeyValueHeads(2).build());
         assertThrows(IllegalArgumentException.class, () -> ModelConfig.builder().ropeTheta(null).build());
+        assertThrows(IllegalArgumentException.class, () -> ModelConfig.builder().ropeTheta(0.0).build());
+        assertThrows(IllegalArgumentException.class, () -> ModelConfig.builder().rmsNormEps(-1.0).build());
+        assertThrows(IllegalArgumentException.class, () -> ModelConfig.builder().rmsNormEps(Double.NaN).build());
+        assertThrows(IllegalArgumentException.class,
+                     () -> ModelConfig.fromMap(java.util.Map.of("num_attention_heads", 0), "test"));
     }
 }

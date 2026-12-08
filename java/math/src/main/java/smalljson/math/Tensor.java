@@ -397,7 +397,7 @@ public class Tensor {
 
     /** The same numbers in another shape that holds as many. */
     public Tensor reshape(Shape newShape) {
-        return reshape(newShape.sizes);
+        return reshape(newShape.sizesForReading());
     }
 
     /** The same numbers in another shape; one size may be -1 ("whatever is left"). */
@@ -424,13 +424,19 @@ public class Tensor {
 
     /** Swaps two axes, for example (batch, length, heads, 64) to (batch, heads, length, 64). */
     public Tensor transpose(int first, int second) {
-        int[] order = new int[shape.rank()];
+        int rank = shape.rank();
+        int a = first < 0 ? rank + first : first;  // -1 is the last axis, as in Shape
+        int b = second < 0 ? rank + second : second;
+        if (a < 0 || a >= rank || b < 0 || b >= rank) {
+            throw new IndexOutOfBoundsException("no axes " + first + " and " + second + " in the shape " + shape);
+        }
+        int[] order = new int[rank];
         for (int i = 0; i < order.length; i++) {
             order[i] = i;
         }
-        order[first] = second;
-        order[second] = first;
-        Shape out = shape.with(first, shape.dim(second)).with(second, shape.dim(first));
+        order[a] = b;
+        order[b] = a;
+        Shape out = shape.with(a, shape.dim(b)).with(b, shape.dim(a));
         return result(Broadcast.permute(data, shape, order), out, new Tensor[] {this},
             g -> new float[][] {Broadcast.permute(g, out, order)});
     }
