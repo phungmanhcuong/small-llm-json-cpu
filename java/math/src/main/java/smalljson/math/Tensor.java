@@ -38,7 +38,7 @@ public class Tensor {
 
     /** The numbers, row after row. Weights are changed in place by the optimizer; other tensors never change. */
     public final float[] data;
-    final int[] shape;
+    private final Shape shape;
     /** The gradient after a backward pass (weights and inputs only), or null. */
     public float[] grad;
     /** Whether a gradient is wanted. Weights set it (Parameter, a subclass); operations pass it on. */
@@ -47,12 +47,15 @@ public class Tensor {
     private PassBack passBack;
 
     public Tensor(float[] data, int... shape) {
-        if (data.length != count(shape)) {
-            throw new IllegalArgumentException("the shape " + Arrays.toString(shape) + " does not hold "
-                                               + data.length + " numbers");
+        this(data, Shape.of(shape));
+    }
+
+    public Tensor(float[] data, Shape shape) {
+        if (data.length != shape.count()) {
+            throw new IllegalArgumentException("the shape " + shape + " does not hold " + data.length + " numbers");
         }
         this.data = data;
-        this.shape = shape.clone();
+        this.shape = shape;
     }
 
     /** One number, shape (). */
@@ -61,7 +64,11 @@ public class Tensor {
     }
 
     public static Tensor zeros(int... shape) {
-        return new Tensor(new float[count(shape)], shape);
+        return zeros(Shape.of(shape));
+    }
+
+    public static Tensor zeros(Shape shape) {
+        return new Tensor(new float[shape.count()], shape);
     }
 
     // ----- gradients on and off
@@ -89,7 +96,7 @@ public class Tensor {
      * wanted: gradients are on, and at least one parent needs one. It is public so that new operations can be
      * written outside this package, as the model's operations (softmax, attention, ...) are.
      */
-    public static Tensor result(float[] data, int[] shape, Tensor[] parents, PassBack passBack) {
+    public static Tensor result(float[] data, Shape shape, Tensor[] parents, PassBack passBack) {
         Tensor out = new Tensor(data, shape);
         if (gradientsOn) {
             for (Tensor parent : parents) {
@@ -106,16 +113,25 @@ public class Tensor {
 
     // ----- looking at a tensor
 
-    public int[] shape() {
-        return shape.clone();
+    public Shape shape() {
+        return shape;
     }
 
+    /** The size along one axis; -1 is the last axis. */
     public int dim(int axis) {
-        return shape[axis < 0 ? shape.length + axis : axis];
+        return shape.dim(axis);
     }
 
     public int ndim() {
-        return shape.length;
+        return shape.rank();
+    }
+
+    /**
+     * The same numbers as a table of rows and columns, for matrix arithmetic. Nothing is copied: the matrix reads
+     * this tensor's own array.
+     */
+    public Matrix asMatrix(int rows, int columns) {
+        return new Matrix(data, rows, columns);
     }
 
     public int size() {
@@ -137,18 +153,6 @@ public class Tensor {
     /** The same numbers, as a tensor that remembers nothing: no gradient flows through it. */
     public Tensor detach() {
         return new Tensor(data, shape);
-    }
-
-    /** How many numbers a shape holds; a shape () holds one. */
-    public static int count(int[] shape) {
-        long count = 1;
-        for (int size : shape) {
-            if (size < 0) {
-                throw new IllegalArgumentException("a negative size in " + Arrays.toString(shape));
-            }
-            count *= size;
-        }
-        return Math.toIntExact(count);
     }
 
     // ----- the backward pass
@@ -251,7 +255,7 @@ public class Tensor {
     // ----- arithmetic with broadcasting: a smaller array is used again along the axes it lacks (as in NumPy)
 
     public Tensor add(Tensor other) {
-        int[] out = Broadcast.shape(shape, other.shape);
+        Shape out = shape.broadcast(other.shape);
         float[] a = Broadcast.expand(data, shape, out);
         float[] b = Broadcast.expand(other.data, other.shape, out);
         float[] sum = new float[a.length];
@@ -265,7 +269,7 @@ public class Tensor {
     }
 
     public Tensor sub(Tensor other) {
-        int[] out = Broadcast.shape(shape, other.shape);
+        Shape out = shape.broadcast(other.shape);
         float[] a = Broadcast.expand(data, shape, out);
         float[] b = Broadcast.expand(other.data, other.shape, out);
         float[] difference = new float[a.length];
@@ -286,7 +290,7 @@ public class Tensor {
     }
 
     public Tensor mul(Tensor other) {
-        int[] out = Broadcast.shape(shape, other.shape);
+        Shape out = shape.broadcast(other.shape);
         float[] a = Broadcast.expand(data, shape, out);
         float[] b = Broadcast.expand(other.data, other.shape, out);
         float[] product = new float[a.length];
@@ -309,7 +313,7 @@ public class Tensor {
     }
 
     public Tensor div(Tensor other) {
-        int[] out = Broadcast.shape(shape, other.shape);
+        Shape out = shape.broadcast(other.shape);
         float[] a = Broadcast.expand(data, shape, out);
         float[] b = Broadcast.expand(other.data, other.shape, out);
         float[] quotient = new float[a.length];
@@ -363,6 +367,11 @@ public class Tensor {
 
     // ----- shape
 
+    /** The same numbers in another shape that holds as many. */
+    public Tensor reshape(Shape newShape) {
+        return reshape(newShape.sizes);
+    }
+
     /** The same numbers in another shape; one size may be -1 ("whatever is left"). */
     public Tensor reshape(int... newShape) {
         int[] sizes = newShape.clone();
@@ -378,25 +387,22 @@ public class Tensor {
         if (unknown >= 0) {
             sizes[unknown] = known == 0 ? 0 : (int) (data.length / known);
         }
-        if (count(sizes) != data.length) {
-            throw new IllegalArgumentException("cannot reshape " + Arrays.toString(shape) + " into "
-                                               + Arrays.toString(newShape));
+        Shape reshaped = Shape.of(sizes);
+        if (reshaped.count() != data.length) {
+            throw new IllegalArgumentException("cannot reshape " + shape + " into " + Arrays.toString(newShape));
         }
-        return result(data, sizes, new Tensor[] {this}, g -> new float[][] {g});
+        return result(data, reshaped, new Tensor[] {this}, g -> new float[][] {g});
     }
 
     /** Swaps two axes, for example (batch, length, heads, 64) to (batch, heads, length, 64). */
     public Tensor transpose(int first, int second) {
-        int[] order = new int[shape.length];
+        int[] order = new int[shape.rank()];
         for (int i = 0; i < order.length; i++) {
             order[i] = i;
         }
         order[first] = second;
         order[second] = first;
-        int[] out = new int[shape.length];
-        for (int i = 0; i < out.length; i++) {
-            out[i] = shape[order[i]];
-        }
+        Shape out = shape.with(first, shape.dim(second)).with(second, shape.dim(first));
         return result(Broadcast.permute(data, shape, order), out, new Tensor[] {this},
             g -> new float[][] {Broadcast.permute(g, out, order)});
     }
@@ -405,9 +411,8 @@ public class Tensor {
      * The rows given by number (along the first axis): x[rows] in NumPy. A row picked twice gets both gradients.
      */
     public Tensor rows(int[] index) {
-        int width = shape.length == 0 ? 1 : data.length / Math.max(1, shape[0]);
-        int[] out = shape.clone();
-        out[0] = index.length;
+        int width = shape.rank() == 0 ? 1 : data.length / Math.max(1, shape.dim(0));
+        Shape out = shape.with(0, index.length);
         float[] picked = new float[index.length * width];
         for (int r = 0; r < index.length; r++) {
             System.arraycopy(data, index[r] * width, picked, r * width, width);
@@ -432,7 +437,7 @@ public class Tensor {
         for (float value : data) {
             total += value;
         }
-        return result(new float[] {(float) total}, new int[0], new Tensor[] {this}, g -> {
+        return result(new float[] {(float) total}, Shape.of(), new Tensor[] {this}, g -> {
             float[] back = new float[data.length];
             Arrays.fill(back, g[0]);
             return new float[][] {back};
@@ -441,16 +446,16 @@ public class Tensor {
 
     /** The sums along one axis (-1 is the last); keepDims keeps that axis with size 1. */
     public Tensor sum(int axis, boolean keepDims) {
-        int a = axis < 0 ? shape.length + axis : axis;
+        int a = axis < 0 ? shape.rank() + axis : axis;
         int outer = 1;
         int inner = 1;
         for (int i = 0; i < a; i++) {
-            outer *= shape[i];
+            outer *= shape.dim(i);
         }
-        for (int i = a + 1; i < shape.length; i++) {
-            inner *= shape[i];
+        for (int i = a + 1; i < shape.rank(); i++) {
+            inner *= shape.dim(i);
         }
-        int along = shape[a];
+        int along = shape.dim(a);
         float[] sums = new float[outer * inner];
         for (int o = 0; o < outer; o++) {
             for (int i = 0; i < inner; i++) {
@@ -461,16 +466,7 @@ public class Tensor {
                 sums[o * inner + i] = (float) total;
             }
         }
-        int[] out = keepDims ? shape.clone() : new int[shape.length - 1];
-        if (keepDims) {
-            out[a] = 1;
-        } else {
-            for (int i = 0, j = 0; i < shape.length; i++) {
-                if (i != a) {
-                    out[j++] = shape[i];
-                }
-            }
-        }
+        Shape out = keepDims ? shape.with(a, 1) : shape.without(a);
         final int outerCount = outer;
         final int innerCount = inner;
         return result(sums, out, new Tensor[] {this}, g -> {
@@ -519,6 +515,6 @@ public class Tensor {
 
     @Override
     public String toString() {
-        return "Tensor" + Arrays.toString(shape);
+        return "Tensor" + shape;
     }
 }

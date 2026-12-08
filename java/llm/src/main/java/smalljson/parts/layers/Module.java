@@ -134,9 +134,9 @@ public class Module {
         for (Map.Entry<String, Tensor> entry : weights.entrySet()) {
             Parameter target = own.get(entry.getKey());
             if (target != null) {
-                if (!Arrays.equals(target.shape(), entry.getValue().shape())) {
+                if (!target.shape().equals(entry.getValue().shape())) {
                     throw new IllegalArgumentException(entry.getKey() + ": the file has shape "
-                        + Arrays.toString(entry.getValue().shape()) + ", the model " + Arrays.toString(target.shape()));
+                        + entry.getValue().shape() + ", the model " + target.shape());
                 }
                 System.arraycopy(entry.getValue().data, 0, target.data, 0, target.data.length);
             }

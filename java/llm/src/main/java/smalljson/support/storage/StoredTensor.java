@@ -8,7 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import smalljson.math.Tensor;
+import smalljson.math.Shape;
 import smalljson.math.numbers.BFloat16;
 import smalljson.math.numbers.Float16;
 import smalljson.math.numbers.Unsigned;
@@ -32,7 +32,7 @@ public final class StoredTensor {
         if (!SIZES.containsKey(dtype)) {
             throw new IllegalArgumentException("numbers of type " + dtype + " cannot be stored in a safetensors file");
         }
-        if ((long) Tensor.count(shape) * SIZES.get(dtype) != bytes.length) {
+        if ((long) Shape.of(shape).count() * SIZES.get(dtype) != bytes.length) {
             throw new IllegalArgumentException("the shape " + Arrays.toString(shape) + " does not fit the bytes");
         }
         this.dtype = dtype;
@@ -103,7 +103,7 @@ public final class StoredTensor {
     }
 
     public int size() {
-        return Tensor.count(shape);
+        return Shape.of(shape).count();
     }
 
     /** The numbers as 32-bit floats, as NumPy's {@code np.asarray(values, dtype=np.float32)} gives them. */

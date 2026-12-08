@@ -90,7 +90,7 @@ class TensorTest {
             }
             Tensor out = operation(name, (Map<String, Object>) c.get("extra")).apply(inputs);
             Map<String, Object> expected = (Map<String, Object>) c.get("output");
-            assertArrayEquals(ints(expected.get("shape")), out.shape(), name + ": shape");
+            assertArrayEquals(ints(expected.get("shape")), out.shape().sizes(), name + ": shape");
             assertClose(floats(expected.get("data")), out.data, name + ": output");
             out.backward(floats(c.get("upstream")));
             List<Object> grads = (List<Object>) c.get("grads");

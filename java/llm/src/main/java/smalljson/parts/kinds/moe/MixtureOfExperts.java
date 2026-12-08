@@ -41,7 +41,7 @@ public final class MixtureOfExperts extends ModelKind {
         public int[] rowsPerExpert;
 
         public ExpertFeedForward(FeedForward feedForward, int count, int topk) {
-            int width = feedForward.gateProj().weight().shape()[1];
+            int width = feedForward.gateProj().weight().dim(1);
             List<FeedForward> copies = new ArrayList<>();
             for (int i = 0; i < count; i++) {
                 copies.add(feedForward.copy());

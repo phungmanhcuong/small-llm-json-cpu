@@ -37,7 +37,7 @@ class FunctionsTest {
             case "linear":
                 return t -> Functions.linear(t.get(0), t.get(1));
             case "embedding":
-                return t -> Functions.embedding(ints(extra.get("ids")), ints(extra.get("ids_shape")), t.get(0));
+                return t -> Functions.embedding(ints(extra.get("ids")), smalljson.math.Shape.of(ints(extra.get("ids_shape"))), t.get(0));
             case "rms_norm":
                 return t -> Functions.rmsNorm(t.get(0), t.get(1), 1e-5f);
             case "silu":
@@ -94,7 +94,7 @@ class FunctionsTest {
             }
             Tensor out = operation(name, (Map<String, Object>) c.get("extra")).apply(inputs);
             Map<String, Object> expected = (Map<String, Object>) c.get("output");
-            assertArrayEquals(ints(expected.get("shape")), out.shape(), name + ": shape");
+            assertArrayEquals(ints(expected.get("shape")), out.shape().sizes(), name + ": shape");
             assertClose(floats(expected.get("data")), out.data, name + ": output");
             out.backward(floats(c.get("upstream")));
             List<Object> grads = (List<Object>) c.get("grads");

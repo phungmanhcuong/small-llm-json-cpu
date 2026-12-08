@@ -41,27 +41,29 @@ final class Broadcast {
     }
 
     /** The numbers of an array of `shape`, repeated to fill `out`. The array itself when nothing is repeated. */
-    static float[] expand(float[] data, int[] shape, int[] out) {
-        if (Arrays.equals(shape, out)) {
+    static float[] expand(float[] data, Shape from, Shape to) {
+        if (from.equals(to)) {
             return data;
         }
-        float[] full = new float[Tensor.count(out)];
+        int[] shape = from.sizes;
+        int[] out = to.sizes;
+        float[] full = new float[to.count()];
         if (data.length == 1) {
             Arrays.fill(full, data[0]);
             return full;
         }
         int[] steps = steps(shape, out);
         int[] place = new int[out.length];
-        int from = 0;
+        int at = 0;
         for (int i = 0; i < full.length; i++) {
-            full[i] = data[from];
+            full[i] = data[at];
             for (int axis = out.length - 1; axis >= 0; axis--) {  // the next place, like an odometer
                 place[axis]++;
-                from += steps[axis];
+                at += steps[axis];
                 if (place[axis] < out[axis]) {
                     break;
                 }
-                from -= steps[axis] * place[axis];
+                at -= steps[axis] * place[axis];
                 place[axis] = 0;
             }
         }
@@ -69,11 +71,13 @@ final class Broadcast {
     }
 
     /** The gradient of a broadcast array: the gradient of the result, added up over every repeat of each number. */
-    static float[] reduce(float[] grad, int[] out, int[] shape) {
-        if (Arrays.equals(shape, out)) {
+    static float[] reduce(float[] grad, Shape result, Shape wanted) {
+        if (wanted.equals(result)) {
             return grad;
         }
-        double[] sums = new double[Tensor.count(shape)];
+        int[] out = result.sizes;
+        int[] shape = wanted.sizes;
+        double[] sums = new double[wanted.count()];
         if (sums.length == 1) {
             for (float value : grad) {
                 sums[0] += value;
@@ -103,7 +107,8 @@ final class Broadcast {
     }
 
     /** The numbers with their axes reordered: axis i of the result is axis order[i] of the input. */
-    static float[] permute(float[] data, int[] shape, int[] order) {
+    static float[] permute(float[] data, Shape of, int[] order) {
+        int[] shape = of.sizes;
         int[] inSteps = new int[shape.length];
         for (int i = shape.length - 1, step = 1; i >= 0; i--) {
             inSteps[i] = step;

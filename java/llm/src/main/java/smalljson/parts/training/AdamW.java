@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import smalljson.math.MatMul;
+import smalljson.math.Matrix;
 import smalljson.math.Threads;
 import smalljson.parts.layers.Parameter;
 
@@ -99,7 +99,7 @@ public final class AdamW {
             float[] mw = m[w];
             float[] vw = v[w];
             Threads.parallelFor(data.length, PIECE, (start, end) -> {
-                if (MatMul.VECTORS) {
+                if (Matrix.VECTORS) {
                     VectorAdamW.update(data, grad, mw, vw, start, end, decay, keep, oneMinusBeta1, oneMinusBeta2, beta2f,
                                        rootCorrection, epsf, stepSize);
                 } else {

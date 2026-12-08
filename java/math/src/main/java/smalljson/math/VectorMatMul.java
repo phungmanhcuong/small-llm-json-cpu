@@ -5,7 +5,7 @@ import jdk.incubator.vector.VectorSpecies;
 
 /**
  * The fast loops, with the JDK's vector API (an "incubator" module of Java 17: start Java with
- * {@code --add-modules jdk.incubator.vector}). {@link MatMul} uses them when that module is there.
+ * {@code --add-modules jdk.incubator.vector}). {@link Matrix} uses them when that module is there.
  *
  * <p>Matrix multiply, C = A . B, all tables row after row. B is first copied into "panels" of 16 columns (4 vectors
  * of 4 numbers on an ARM or Apple CPU), so that the numbers the inner loop needs sit next to each other. Then each
@@ -18,22 +18,20 @@ import jdk.incubator.vector.VectorSpecies;
  * of threads. It differs from the plain loop in {@link MatMul} in the last bits only: an fma rounds once where a
  * multiply and an add round twice.
  */
-final class VectorMatMul {
+final class VectorMatMul implements MatrixProduct {
     private static final VectorSpecies<Float> SPECIES = FloatVector.SPECIES_PREFERRED;
     private static final int LANES = SPECIES.length();
     private static final int ROWS = 4;  // rows of C in one small block
     private static final int PANEL = 4 * LANES;  // columns of C in one small block (4 vectors)
     private static final int DEPTH = 256;  // the part of k done in one pass, so a panel of B stays in the cache
 
-    private VectorMatMul() {
-    }
-
     /**
      * C (m x n) = A (m x k) . B (k x n); on all threads when {@code parallel}. All of B is packed first, then each
      * thread takes some rows of C and goes through every pass of the shared length k for them: the threads never wait
      * for each other between passes.
      */
-    static float[] multiply(float[] a, float[] b, int m, int k, int n, boolean parallel) {
+    @Override
+    public float[] multiply(float[] a, float[] b, int m, int k, int n, boolean parallel) {
         float[] c = new float[m * n];
         int panels = (n + PANEL - 1) / PANEL;
         int blocks = (m + ROWS - 1) / ROWS;

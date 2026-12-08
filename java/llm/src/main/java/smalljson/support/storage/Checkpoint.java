@@ -143,7 +143,7 @@ public final class Checkpoint {
             Map<String, StoredTensor> weights = new LinkedHashMap<>();
             for (Map.Entry<String, Parameter> weight : model.stateDict().entrySet()) {
                 if (!(tied && weight.getKey().equals("lm_head.weight"))) {  // the tied output layer is the embedding table
-                    weights.put(weight.getKey(), StoredTensor.ofFloats(weight.getValue().shape(), weight.getValue().data));
+                    weights.put(weight.getKey(), StoredTensor.ofFloats(weight.getValue().shape().sizes(), weight.getValue().data));
                 }
             }
             new SafetensorsFile(folder.resolve("model.safetensors")).write(weights, null, half);

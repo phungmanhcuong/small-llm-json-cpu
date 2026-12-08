@@ -4,7 +4,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import smalljson.math.MatMul;
+import smalljson.math.Matrix;
+import smalljson.math.Shape;
 import smalljson.math.Tensor;
 import smalljson.math.Threads;
 
@@ -27,7 +28,7 @@ public final class Functions {
 
     /** The numbers of one row of a table: how many numbers there are per row (the last axis). */
     private static int last(Tensor x) {
-        return x.ndim() == 0 ? 1 : x.dim(-1);
+        return x.shape().last();
     }
 
     /** The fewest rows a thread gets, so that each gets at least Threads.PIECE numbers. */
@@ -45,29 +46,29 @@ public final class Functions {
         int inputs = last(x);
         int tokens = x.data.length / inputs;
         int outputs = weight.dim(0);
+        Matrix w = weight.asMatrix(outputs, inputs);
+        Matrix all = x.asMatrix(tokens, inputs);  // every token of every row, one under the other
         // y^T = weight . x^T, then turned back: the big weight table is read as it is, never copied
-        float[] yT = MatMul.multiply(weight.data, MatMul.transpose(x.data, tokens, inputs), outputs, inputs, tokens);
-        int[] shape = x.shape();
-        shape[shape.length - 1] = outputs;
-        return Tensor.result(MatMul.transpose(yT, outputs, tokens), shape, new Tensor[] {x, weight}, g -> new float[][] {
-            x.requiresGrad() ? MatMul.multiply(g, weight.data, tokens, outputs, inputs) : null,
-            weight.requiresGrad()
-                ? MatMul.multiply(MatMul.transpose(g, tokens, outputs), x.data, outputs, tokens, inputs) : null});
+        Matrix y = w.times(all.transpose()).transpose();
+        return Tensor.result(y.data(), x.shape().with(-1, outputs), new Tensor[] {x, weight}, g -> {
+            Matrix grad = new Matrix(g, tokens, outputs);
+            return new float[][] {
+                x.requiresGrad() ? grad.times(w).data() : null,
+                weight.requiresGrad() ? grad.transpose().times(all).data() : null};
+        });
     }
 
     /**
      * The rows of {@code table} for the token numbers {@code ids} (shape {@code idsShape}). Gradient: each picked row
      * gets the gradient of its place; a token that appears twice gets both.
      */
-    public static Tensor embedding(int[] ids, int[] idsShape, Tensor table) {
+    public static Tensor embedding(int[] ids, Shape idsShape, Tensor table) {
         int width = table.dim(1);
         float[] rows = new float[ids.length * width];
         for (int t = 0; t < ids.length; t++) {
             System.arraycopy(table.data, ids[t] * width, rows, t * width, width);
         }
-        int[] shape = Arrays.copyOf(idsShape, idsShape.length + 1);
-        shape[idsShape.length] = width;
-        return Tensor.result(rows, shape, new Tensor[] {table}, g -> {
+        return Tensor.result(rows, idsShape.then(width), new Tensor[] {table}, g -> {
             float[] grad = new float[table.data.length];
             // Each thread takes some columns, for every token in order: a token that appears twice adds up the same way
             Threads.parallelFor(width, 8, (first, last) -> {
@@ -311,10 +312,10 @@ public final class Functions {
         Threads.parallelFor(batch * kvHeads, 1, (start, end) -> {
             for (int pair = start; pair < end; pair++) {
                 int b = pair / kvHeads;
-                float[] queries = Arrays.copyOfRange(q.data, pair * rows * d, (pair + 1) * rows * d);
-                float[] keys = Arrays.copyOfRange(k.data, pair * total * d, (pair + 1) * total * d);
-                float[] values = Arrays.copyOfRange(v.data, pair * total * d, (pair + 1) * total * d);
-                float[] p = MatMul.multiplyHere(queries, MatMul.transpose(keys, total, d), rows, d, total);
+                Matrix queries = Matrix.copyOf(q.data, pair * rows * d, rows, d);
+                Matrix keys = Matrix.copyOf(k.data, pair * total * d, total, d);
+                Matrix values = Matrix.copyOf(v.data, pair * total * d, total, d);
+                float[] p = queries.timesHere(keys.transpose()).data();  // the scores, then (below) the shares
                 boolean[] rowMask = allowed[allowed.length == 1 ? 0 : b];
                 for (int r = 0; r < rows; r++) {
                     int t = r % fresh;
@@ -324,7 +325,7 @@ public final class Functions {
                     softmaxRow(p, r * total, total, p);
                 }
                 shares[pair] = p;
-                System.arraycopy(MatMul.multiplyHere(p, values, rows, total, d), 0, out, pair * rows * d, rows * d);
+                new Matrix(p, rows, total).timesHere(values).copyInto(out, pair * rows * d);
             }
         });
         return Tensor.result(out, q.shape(), new Tensor[] {q, k, v}, g -> {
@@ -334,11 +335,11 @@ public final class Functions {
             Threads.parallelFor(batch * kvHeads, 1, (start, end) -> {
                 for (int pair = start; pair < end; pair++) {
                     float[] p = shares[pair];
-                    float[] gOut = Arrays.copyOfRange(g, pair * rows * d, (pair + 1) * rows * d);
-                    float[] queries = Arrays.copyOfRange(q.data, pair * rows * d, (pair + 1) * rows * d);
-                    float[] keys = Arrays.copyOfRange(k.data, pair * total * d, (pair + 1) * total * d);
-                    float[] values = Arrays.copyOfRange(v.data, pair * total * d, (pair + 1) * total * d);
-                    float[] gp = MatMul.multiplyHere(gOut, MatMul.transpose(values, total, d), rows, d, total);
+                    Matrix gOut = Matrix.copyOf(g, pair * rows * d, rows, d);
+                    Matrix queries = Matrix.copyOf(q.data, pair * rows * d, rows, d);
+                    Matrix keys = Matrix.copyOf(k.data, pair * total * d, total, d);
+                    Matrix values = Matrix.copyOf(v.data, pair * total * d, total, d);
+                    float[] gp = gOut.timesHere(values.transpose()).data();
                     float[] gScores = new float[gp.length];
                     for (int r = 0; r < rows; r++) {
                         double dot = 0;
@@ -349,9 +350,10 @@ public final class Functions {
                             gScores[s] = p[s] * (gp[s] - (float) dot);
                         }
                     }
-                    float[] gQueries = MatMul.multiplyHere(gScores, keys, rows, total, d);
-                    float[] gKeys = MatMul.multiplyHere(MatMul.transpose(gScores, rows, total), queries, total, rows, d);
-                    float[] gValues = MatMul.multiplyHere(MatMul.transpose(p, rows, total), gOut, total, rows, d);
+                    Matrix scoreGrad = new Matrix(gScores, rows, total);
+                    float[] gQueries = scoreGrad.timesHere(keys).data();
+                    float[] gKeys = scoreGrad.transpose().timesHere(queries).data();
+                    float[] gValues = new Matrix(p, rows, total).transpose().timesHere(gOut).data();
                     for (int i = 0; i < gQueries.length; i++) {
                         gq[pair * rows * d + i] = gQueries[i] * scale;
                     }
@@ -412,7 +414,7 @@ public final class Functions {
             total += logP[r * width + targets[r]];
         }
         float loss = (float) (-total / rows);
-        return Tensor.result(new float[] {loss}, new int[0], new Tensor[] {logits}, g -> {
+        return Tensor.result(new float[] {loss}, Shape.of(), new Tensor[] {logits}, g -> {
             float share = g[0] / rows;
             float[] grad = new float[logP.length];
             Threads.parallelFor(rows, 1, (first, last) -> {
@@ -468,9 +470,7 @@ public final class Functions {
                 values[r * k + j] = x.data[r * width + order[j]];
             }
         }
-        int[] shape = x.shape();
-        shape[shape.length - 1] = k;
-        Tensor top = Tensor.result(values, shape, new Tensor[] {x}, g -> {
+        Tensor top = Tensor.result(values, x.shape().with(-1, k), new Tensor[] {x}, g -> {
             float[] full = new float[x.data.length];
             for (int r = 0; r < rows; r++) {
                 for (int j = 0; j < k; j++) {
@@ -505,15 +505,15 @@ public final class Functions {
 
     /** Joins tensors along an axis. The gradient is cut back into the same pieces. */
     public static Tensor cat(List<Tensor> tensors, int axis) {
-        int[] shape = tensors.get(0).shape();
-        int a = axis < 0 ? shape.length + axis : axis;
+        Shape shape = tensors.get(0).shape();
+        int a = axis < 0 ? shape.rank() + axis : axis;
         int outer = 1;
         int inner = 1;
         for (int i = 0; i < a; i++) {
-            outer *= shape[i];
+            outer *= shape.dim(i);
         }
-        for (int i = a + 1; i < shape.length; i++) {
-            inner *= shape[i];
+        for (int i = a + 1; i < shape.rank(); i++) {
+            inner *= shape.dim(i);
         }
         int along = 0;
         List<Integer> sizes = new ArrayList<>();
@@ -521,7 +521,6 @@ public final class Functions {
             sizes.add(t.dim(a));
             along += t.dim(a);
         }
-        shape[a] = along;
         float[] out = new float[outer * along * inner];
         for (int o = 0; o < outer; o++) {
             int at = 0;
@@ -534,7 +533,7 @@ public final class Functions {
         final int outerCount = outer;
         final int innerCount = inner;
         final int alongCount = along;
-        return Tensor.result(out, shape, tensors.toArray(new Tensor[0]), g -> {
+        return Tensor.result(out, shape.with(a, along), tensors.toArray(new Tensor[0]), g -> {
             float[][] pieces = new float[tensors.size()][];
             int at = 0;
             for (int p = 0; p < pieces.length; p++) {

@@ -40,7 +40,7 @@ public final class FeedForward extends TokenPart {
         Parameter weight = linear.weight();
         Parameter copy = new Parameter(weight.data.clone(), weight.shape());
         copy.setRequiresGrad(weight.requiresGrad());
-        return new Linear(weight.shape()[1], weight.shape()[0], copy);
+        return new Linear(weight.dim(1), weight.dim(0), copy);
     }
 
     @Override

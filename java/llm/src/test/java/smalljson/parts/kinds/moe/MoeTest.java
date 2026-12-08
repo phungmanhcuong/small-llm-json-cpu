@@ -21,7 +21,7 @@ import smalljson.parts.model.LanguageModel;
 class MoeTest {
     private static Tensor numbers(long seed, int... shape) {
         Random random = new Random(seed);
-        float[] values = new float[Tensor.count(shape)];
+        float[] values = new float[smalljson.math.Shape.of(shape).count()];
         for (int i = 0; i < values.length; i++) {
             values[i] = (float) random.nextGaussian();
         }
