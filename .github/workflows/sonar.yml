@@ -1,0 +1,24 @@
+# Shared SonarQube analysis (phungmanhcuong/sonar-ci). Settings: sonar-project.properties.
+name: sonar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    uses: phungmanhcuong/sonar-ci/.github/workflows/sonar.yml@ac37c3f1cdbaaebe5c3328739fcaa9aeb070e7e6 # v1.0.0
+    with:
+      language: python
+      setup-command: "pip install numpy pytest pytest-cov"
+      test-command: "python -m pytest -q --cov=. --cov-report=xml:coverage.xml"
+      build-command: "mvn -B -q -f java/pom.xml -DskipTests compile"
+      python-version: "3.13"
+      java-version: "17"
+      java: true
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
