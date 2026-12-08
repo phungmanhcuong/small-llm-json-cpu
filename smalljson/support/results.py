@@ -123,7 +123,7 @@ class TrainingCharts(GeneratedBlock):
     learning rate. Mermaid draws them from the numbers in each run.json."""
 
     START, END = "<!-- charts:start -->", "<!-- charts:end -->"
-    RUNS = (("dense_c2", "dense"), ("loop_v2", "gated looped"), ("moe_c2", "mixture of experts"))
+    RUN_LABELS = (("dense_c2", "dense"), ("loop_v2", "gated looped"), ("moe_c2", "mixture of experts"))
     LINE_COLOUR = '%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#1f6feb"}}}}%%'  # readable when dark
 
     def chart(self, title, y_name, values, top):
@@ -133,7 +133,7 @@ class TrainingCharts(GeneratedBlock):
 
     def markdown(self):
         parts = []
-        for name, label in self.RUNS:
+        for name, label in self.RUN_LABELS:
             log = RunRecord(self.runs / name).run["log"]
             parts.append(self.chart(f"{label} ({name}): answer loss at each step", "loss",
                                     [row["loss"] for row in log], 2))

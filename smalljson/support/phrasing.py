@@ -9,13 +9,13 @@ class Phrasebook:
 
     The word lists belong to the class (ClassVar: one copy, shared by every Phrasebook)."""
 
-    VERBS: ClassVar[dict] = {
+    VERB_CHOICES: ClassVar[dict] = {
         "pickup": ("pick up", "collect", "come and get", "grab"),
         "delivery": ("deliver", "drop off", "bring", "send over"),
         "return": ("return", "send back", "take back"),
         "cancel": ("cancel the pickup of", "cancel the delivery of", "call off the order of"),
     }
-    PLACE_WORDS: ClassVar[dict] = {"pickup": ("from", "at"), "delivery": ("to", "at"), "return": ("to", "from"),
+    PLACE_WORD_CHOICES: ClassVar[dict] = {"pickup": ("from", "at"), "delivery": ("to", "at"), "return": ("to", "from"),
                                    "cancel": ("at", "for")}
     PLURALS: ClassVar[dict] = {"box": "boxes", "envelope": "envelopes", "parcel": "parcels", "bag": "bags",
                                "pallet": "pallets"}
@@ -25,12 +25,12 @@ class Phrasebook:
 
     @classmethod
     def verbs(cls, action):
-        return cls.VERBS[action]
+        return cls.VERB_CHOICES[action]
 
     @classmethod
     def place_words(cls, action):
         """The small word before the place: "from North Gate" for a pickup, "to North Gate" for a delivery."""
-        return cls.PLACE_WORDS[action]
+        return cls.PLACE_WORD_CHOICES[action]
 
     @classmethod
     def plural(cls, item):

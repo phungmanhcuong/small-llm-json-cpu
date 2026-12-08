@@ -14,12 +14,12 @@ public final class Phrasebook {
     private Phrasebook() {
     }
 
-    private static final Map<String, List<String>> VERBS = Map.of(
+    private static final Map<String, List<String>> VERB_CHOICES = Map.of(
         "pickup", List.of("pick up", "collect", "come and get", "grab"),
         "delivery", List.of("deliver", "drop off", "bring", "send over"),
         "return", List.of("return", "send back", "take back"),
         "cancel", List.of("cancel the pickup of", "cancel the delivery of", "call off the order of"));
-    private static final Map<String, List<String>> PLACE_WORDS = Map.of(
+    private static final Map<String, List<String>> PLACE_WORD_CHOICES = Map.of(
         "pickup", List.of("from", "at"), "delivery", List.of("to", "at"), "return", List.of("to", "from"),
         "cancel", List.of("at", "for"));
     private static final Map<String, String> PLURALS = Map.of(
@@ -29,12 +29,12 @@ public final class Phrasebook {
         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty");
 
     public static List<String> verbs(String action) {
-        return VERBS.get(action);
+        return VERB_CHOICES.get(action);
     }
 
     /** The small word before the place: "from North Gate" for a pickup, "to North Gate" for a delivery. */
     public static List<String> placeWords(String action) {
-        return PLACE_WORDS.get(action);
+        return PLACE_WORD_CHOICES.get(action);
     }
 
     public static String plural(String item) {

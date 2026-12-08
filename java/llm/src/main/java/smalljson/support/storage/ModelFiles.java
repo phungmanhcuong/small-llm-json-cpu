@@ -27,7 +27,7 @@ public final class ModelFiles {
     public static final String BASE_MODEL = "HuggingFaceTB/SmolLM2-135M-Instruct";
     public static final String REVISION = "12fd25f77366fa6b3b4b768ec3050bf629380bac";
     /** The three files the project needs: the model's settings, its tokenizer and its weights. */
-    public static final Map<String, String> SHA256 = Map.of(
+    public static final Map<String, String> EXPECTED_SHA256 = Map.of(
         "config.json", "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a",
         "tokenizer.json", "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c",
         "model.safetensors", "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c");
@@ -38,7 +38,7 @@ public final class ModelFiles {
 
     /**
      * {@code cache}: the folder for downloads (null: $SMALLJSON_CACHE, or ~/.cache/smalljson, as in Python).
-     * {@code baseUrl}: where the files are (null: Hugging Face). {@code files}: name to SHA-256 (null: SHA256).
+     * {@code baseUrl}: where the files are (null: Hugging Face). {@code files}: name to SHA-256 (null: EXPECTED_SHA256).
      */
     public ModelFiles(Path cache, String baseUrl, Map<String, String> files) {
         String fromEnvironment = System.getenv("SMALLJSON_CACHE");
@@ -47,8 +47,12 @@ public final class ModelFiles {
             : Path.of(System.getProperty("user.home"), ".cache", "smalljson");
         this.folder = root.resolve("SmolLM2-135M-Instruct-" + REVISION.substring(0, 7));
         String url = baseUrl != null ? baseUrl : "https://huggingface.co/" + BASE_MODEL + "/resolve/" + REVISION;
-        this.baseUrl = url.replaceAll("/+$", "");
-        this.files = new LinkedHashMap<>(files != null ? files : SHA256);
+        int end = url.length();
+        while (end > 0 && url.charAt(end - 1) == '/') {   // trailing slashes off, without a backtracking regex
+            end--;
+        }
+        this.baseUrl = url.substring(0, end);
+        this.files = new LinkedHashMap<>(files != null ? files : EXPECTED_SHA256);
         for (String name : this.files.keySet()) {
             if (name.isEmpty() || name.equals(".") || name.equals("..") || name.contains("/") || name.contains("\\")) {
                 throw new IllegalArgumentException("each file name must be a plain name, without folders, so it "

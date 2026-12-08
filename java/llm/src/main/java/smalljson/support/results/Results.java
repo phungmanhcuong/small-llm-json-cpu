@@ -234,7 +234,7 @@ public final class Results {
      * rate. Mermaid draws them from the numbers in each run.json.
      */
     public static final class TrainingCharts extends GeneratedBlock {
-        static final String[][] RUNS = {{"dense_c2", "dense"}, {"loop_v2", "gated looped"},
+        static final String[][] RUN_LABELS = {{"dense_c2", "dense"}, {"loop_v2", "gated looped"},
                                         {"moe_c2", "mixture of experts"}};
         static final String LINE_COLOUR =
             "%%{init: {\"themeVariables\": {\"xyChart\": {\"plotColorPalette\": \"#1f6feb\"}}}}%%";
@@ -257,7 +257,7 @@ public final class Results {
         @SuppressWarnings("unchecked")
         String markdown() {
             List<String> parts = new ArrayList<>();
-            for (String[] entry : RUNS) {
+            for (String[] entry : RUN_LABELS) {
                 List<Double> losses = new ArrayList<>();
                 for (Map<String, Object> row : new RunRecord(runs.resolve(entry[0])).log()) {
                     losses.add(((Number) row.get("loss")).doubleValue());
