@@ -8,6 +8,8 @@ import smalljson.math.Matrix;
 import smalljson.math.Shape;
 import smalljson.math.Tensor;
 import smalljson.math.Threads;
+import smalljson.parts.values.Angles;
+import smalljson.parts.values.AttentionMask;
 
 /**
  * The operations a language model needs, each with its forward step and its backward step (Python:
@@ -214,15 +216,20 @@ public final class Functions {
      * half). A turn is a linear map, so the gradient is the turn backwards: grad * cos + unswapped(grad * sin), with
      * unswapped (a, b) giving (b, -a).
      *
-     * <p>x: (batch, heads, length, numbers per head); cos and sin: (batch, length, numbers per head), the same for every
-     * head.
+     * <p>x: (batch, heads, length, numbers per head); the angles: (batch, length, numbers per head), the same for
+     * every head.
      */
-    public static Tensor rotary(Tensor x, float[] cos, float[] sin) {
+    public static Tensor rotary(Tensor x, Angles angles) {
         int batch = x.dim(0);
         int heads = x.dim(1);
         int length = x.dim(2);
         int d = x.dim(3);
         int half = d / 2;
+        if (angles.rows() != batch || angles.length() != length || angles.headDim() != d) {
+            throw new IllegalArgumentException(angles + " do not fit a tensor of shape " + x.shape());
+        }
+        float[] cos = angles.cos();
+        float[] sin = angles.sin();
         float[] out = new float[x.data.length];
         Threads.parallelFor(batch * heads, 1, (first, last) -> {  // each (row, head) pair on its own
             for (int pair = first; pair < last; pair++) {
@@ -265,9 +272,8 @@ public final class Functions {
      * its keys in one multiplication: the keys and values are never copied for every query head. {@code new} is smaller
      * than {@code total} when writing an answer with the key/value cache.
      *
-     * <p>mask: true where a token may look, (new tokens x all tokens) row after row: either one mask for every row of
-     * the batch ({@code mask.length == 1}) or one per row. null means "causal": each token sees itself and every token
-     * before it.
+     * <p>mask: where a token may look: {@code CausalMask} (itself and every token before it) or {@code PaddedMask}
+     * (its own flags for each row of the batch).
      *
      * <pre>
      *   scores = q . k^T / sqrt(d)    how well each query matches each key
@@ -278,7 +284,7 @@ public final class Functions {
      * get p * (grad of p - sum(grad of p * p)); q gets grad of scores . k / sqrt(d); k gets (grad of scores)^T . q /
      * sqrt(d).
      */
-    public static Tensor attention(Tensor q, Tensor k, Tensor v, boolean[][] mask) {
+    public static Tensor attention(Tensor q, Tensor k, Tensor v, AttentionMask mask) {
         int batch = q.dim(0);
         int heads = q.dim(1);
         int fresh = q.dim(2);
@@ -287,25 +293,7 @@ public final class Functions {
         int total = k.dim(2);
         int group = heads / kvHeads;
         int rows = group * fresh;  // the queries of one group: the first head's tokens, then the second's, ...
-        boolean[][] allowed = mask != null ? mask : new boolean[][] {causal(fresh, total)};
-        if (allowed.length != 1 && allowed.length != batch) {
-            throw new IllegalArgumentException("the mask must be one for every row, or one per row of the batch");
-        }
-        for (boolean[] one : allowed) {
-            if (one.length != fresh * total) {
-                throw new IllegalArgumentException("the mask must be (new tokens x all tokens)");
-            }
-            for (int t = 0; t < fresh; t++) {  // softmax over nothing is 0 / 0, and that NaN would reach every gradient
-                boolean any = false;
-                for (int s = 0; s < total; s++) {
-                    any |= one[t * total + s];
-                }
-                if (!any) {
-                    throw new IllegalArgumentException("every token must be allowed to look at one token at least, "
-                                                       + "itself for example");
-                }
-            }
-        }
+        boolean[][] allowed = mask.rows(batch, fresh, total);  // checked; one for all rows, or one per row
         float scale = (float) (1.0 / Math.sqrt(d));
         float[] out = new float[q.data.length];
         float[][] shares = new float[batch * kvHeads][];
@@ -365,17 +353,6 @@ public final class Functions {
             });
             return new float[][] {gq, gk, gv};
         });
-    }
-
-    /** Each new token sees every earlier token, and itself (the new tokens are the last of all the tokens). */
-    static boolean[] causal(int fresh, int total) {
-        boolean[] mask = new boolean[fresh * total];
-        for (int t = 0; t < fresh; t++) {
-            for (int s = 0; s <= t + total - fresh && s < total; s++) {
-                mask[t * total + s] = true;
-            }
-        }
-        return mask;
     }
 
     /**

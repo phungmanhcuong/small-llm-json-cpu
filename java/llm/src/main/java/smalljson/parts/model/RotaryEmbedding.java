@@ -1,6 +1,8 @@
 package smalljson.parts.model;
 
 import smalljson.parts.layers.Module;
+import smalljson.parts.values.Angles;
+import smalljson.parts.values.Positions;
 
 /**
  * Rotary positions (RoPE). Each query and key is cut into pairs of numbers, and each pair is turned by an angle
@@ -38,10 +40,10 @@ public final class RotaryEmbedding extends Module {
     }
 
     /** The cos and sin of every angle, (batch, length, head_dim) row after row, for positions (batch, length). */
-    public float[][] forward(int[][] positions) {
+    public Angles forward(Positions positions) {
         float[] speeds = speeds();
-        int batch = positions.length;
-        int length = positions[0].length;
+        int batch = positions.rows();
+        int length = positions.width();
         float[] cos = new float[batch * length * headDim];
         float[] sin = new float[cos.length];
         int half = headDim / 2;
@@ -49,7 +51,7 @@ public final class RotaryEmbedding extends Module {
             for (int t = 0; t < length; t++) {
                 int at = (b * length + t) * headDim;
                 for (int i = 0; i < half; i++) {  // the two numbers of a pair sit half a head apart
-                    float angle = (float) positions[b][t] * speeds[i];
+                    float angle = (float) positions.at(b, t) * speeds[i];
                     cos[at + i] = (float) Math.cos(angle);
                     sin[at + i] = (float) Math.sin(angle);
                     cos[at + half + i] = cos[at + i];
@@ -57,6 +59,6 @@ public final class RotaryEmbedding extends Module {
                 }
             }
         }
-        return new float[][] {cos, sin};
+        return new Angles(cos, sin, batch, length, headDim);
     }
 }

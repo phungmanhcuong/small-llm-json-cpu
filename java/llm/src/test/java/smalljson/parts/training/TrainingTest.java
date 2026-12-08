@@ -20,6 +20,7 @@ import smalljson.core.Training;
 import smalljson.math.Tensor;
 import smalljson.math.random.PythonRandom;
 import smalljson.parts.data.Example;
+import smalljson.parts.values.TokenIds;
 import smalljson.parts.data.PromptFormat;
 import smalljson.parts.kinds.ModelKind;
 import smalljson.parts.kinds.dense.Dense;
@@ -93,12 +94,12 @@ public class TrainingTest {
                 length += real ? 1 : 0;
             }
             int prompt = TOKENIZER.encode(new PromptFormat().prompt(example.message())).size();
-            for (int t = 0; t < batch.ids()[row].length; t++) {
+            for (int t = 0; t < batch.ids().width(); t++) {
                 if (t < prompt || t >= length) {
                     assertEquals(Batch.NOT_SCORED, batch.labels()[row][t]);
                 }
                 if (t >= length) {
-                    assertEquals(end, batch.ids()[row][t]);  // padding after the text
+                    assertEquals(end, batch.ids().at(row, t));  // padding after the text
                 }
             }
         }
@@ -116,11 +117,11 @@ public class TrainingTest {
             Batch want = Training.encode(
                 messages.stream().map(m -> byMessage.stream().filter(e -> e.message().equals(m)).findFirst()
                     .orElseThrow()).collect(java.util.stream.Collectors.toList()), TOKENIZER);
-            assertTrue(java.util.Arrays.deepEquals(want.ids(), batch.ids()), "the batch's examples differ");
+            assertEquals(want.ids(), batch.ids(), "the batch's examples differ");
         }
         Map<String, Object> first = (Map<String, Object>) recorded.get("first");
         Batch batch = Training.encode(new Batcher(EXAMPLES, 4, new PythonRandom(0)).iterator().next(), TOKENIZER);
-        assertTrue(java.util.Arrays.deepEquals(ints(first.get("ids")), batch.ids()));
+        assertEquals(new TokenIds(ints(first.get("ids"))), batch.ids());
         assertTrue(java.util.Arrays.deepEquals(ints(first.get("labels")), batch.labels()));
         assertTrue(java.util.Arrays.deepEquals(flags(first.get("real")), batch.real()));
     }
@@ -131,14 +132,14 @@ public class TrainingTest {
         Batch batch = aBatch(3);
         try (var off = Tensor.noGrad()) {
             float[] together = Model.hiddenStates(model, batch.ids()).data;
-            int width = batch.ids()[0].length;
+            int width = batch.ids().width();
             for (int row = 0; row < 3; row++) {
                 int length = 0;
                 for (boolean real : batch.real()[row]) {
                     length += real ? 1 : 0;
                 }
-                int[][] one = {java.util.Arrays.copyOf(batch.ids()[row], length)};
-                float[] alone = Model.hiddenStates(model, one).data;
+                int[][] one = {java.util.Arrays.copyOf(batch.ids().toArray()[row], length)};
+                float[] alone = Model.hiddenStates(model, new TokenIds(one)).data;
                 for (int i = 0; i < length * 32; i++) {
                     assertEquals(together[row * width * 32 + i], alone[i], 1e-5);
                 }
@@ -152,7 +153,7 @@ public class TrainingTest {
         Batch batch = aBatch(3);
         try (var off = Tensor.noGrad()) {
             float[] logits = Model.scores(model, Model.hiddenStates(model, batch.ids())).data;
-            int width = batch.ids()[0].length;
+            int width = batch.ids().width();
             int vocabulary = model.config().vocabSize;
             double total = 0;
             int count = 0;
@@ -220,7 +221,7 @@ public class TrainingTest {
     void trainingGivesWhatPytorchGave() {
         Map<String, Object> reference = (Map<String, Object>) Repo.json("tests/fixtures/torch_reference/reference.json");
         Map<String, Object> batchJson = (Map<String, Object>) reference.get("batch");
-        Batch batch = new Batch(ints(batchJson.get("ids")), ints(batchJson.get("labels")),
+        Batch batch = new Batch(new TokenIds(ints(batchJson.get("ids"))), ints(batchJson.get("labels")),
                                                 flags(batchJson.get("real")));
         for (ModelKind kind : List.of(new Dense(), new Looped(), new MixtureOfExperts())) {
             String name = kind.name();
@@ -416,7 +417,7 @@ public class TrainingTest {
     }
 
     /** One training run of an MoE model: the model runs inside the kind's training pass; returns the extra loss. */
-    private static float extraLoss(LanguageModel model, int[][] ids, boolean[][] real) {
+    private static float extraLoss(LanguageModel model, TokenIds ids, boolean[][] real) {
         try (ModelKind.TrainingPass pass = new MixtureOfExperts().trainingPass(model, real)) {
             Model.hiddenStates(model, ids);
             return pass.extraLoss().item();

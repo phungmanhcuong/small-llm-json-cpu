@@ -3,12 +3,14 @@ package smalljson.parts.training;
 import java.util.Arrays;
 import java.util.List;
 
+import smalljson.parts.values.TokenIds;
+
 /**
  * One training batch, padded on the right: token numbers; labels (the answer's tokens, and NOT_SCORED for the prompt
  * and the padding); and real (true where a token is not padding: the prompt too, while the labels score only the
  * answer).
  */
-public record Batch(int[][] ids, int[][] labels, boolean[][] real) {
+public record Batch(TokenIds ids, int[][] labels, boolean[][] real) {
     /** The label of a token the loss ignores (the prompt and the padding). */
     public static final int NOT_SCORED = -100;
 
@@ -48,6 +50,6 @@ public record Batch(int[][] ids, int[][] labels, boolean[][] real) {
             }
             Arrays.fill(real[row], 0, tokens.length, true);
         }
-        return new Batch(ids, labels, real);
+        return new Batch(new TokenIds(ids), labels, real);
     }
 }

@@ -23,6 +23,9 @@ import smalljson.core.Model;
 import smalljson.math.Tensor;
 import smalljson.math.numbers.BFloat16;
 import smalljson.parts.kinds.ModelKind;
+import smalljson.parts.values.CausalMask;
+import smalljson.parts.values.Positions;
+import smalljson.parts.values.TokenIds;
 import smalljson.parts.kinds.ModelKinds;
 import smalljson.parts.kinds.looped.Looped.GatedPass;
 import smalljson.parts.kinds.looped.Looped.LoopedBackbone;
@@ -70,7 +73,7 @@ class ModelTest {
 
     static float[] scores(LanguageModel model, int[][] ids) {
         try (var off = Tensor.noGrad()) {
-            return Model.scores(model, Model.hiddenStates(model, ids)).data;
+            return Model.scores(model, Model.hiddenStates(model, new TokenIds(ids))).data;
         }
     }
 
@@ -195,14 +198,14 @@ class ModelTest {
         for (Map<String, Object> kind : KINDS) {
             LanguageModel model = asIfTrained(tiny(kind));
             try (var off = Tensor.noGrad()) {
-                float[] full = Model.scores(model, Model.hiddenStates(model, first)).data;
+                float[] full = Model.scores(model, Model.hiddenStates(model, new TokenIds(first))).data;
                 float[] fullLast = java.util.Arrays.copyOfRange(full, (length - 1) * 96, length * 96);
                 KVCache cache = new KVCache();
                 int[][] start = {java.util.Arrays.copyOf(PROMPT[0], length - 1)};
-                Model.hiddenStates(model, start, null, null, cache);
+                Model.hiddenStates(model, new TokenIds(start), cache);
                 int[][] lastId = {{PROMPT[0][length - 1]}};
-                Tensor last = Model.hiddenStates(model, lastId, new int[][] {{length - 1}}, null,
-                                                 cache);
+                Tensor last = Model.hiddenStates(model, new TokenIds(lastId), new Positions(new int[][] {{length - 1}}),
+                                                 new CausalMask(), cache);
                 float[] step = model.lmHead().forward(last).data;
                 assertTrue(biggestDifference(fullLast, step) < 1e-5, kind.get("arch").toString());
             }
@@ -221,7 +224,7 @@ class ModelTest {
     /** One training run of an MoE model: the model runs inside the kind's training pass; returns the extra loss. */
     private static float extraLoss(LanguageModel model, int[][] ids, boolean[][] real) {
         try (ModelKind.TrainingPass pass = new MixtureOfExperts().trainingPass(model, real)) {
-            Model.hiddenStates(model, ids);
+            Model.hiddenStates(model, new TokenIds(ids));
             return pass.extraLoss().item();
         }
     }
@@ -364,12 +367,12 @@ class ModelTest {
         LanguageModel model = tiny();
         try (var off = Tensor.noGrad()) {
             int[][] seven = {java.util.Arrays.copyOf(PROMPT[0], 7)};
-            float[] full = Model.hiddenStates(model, seven).data;
+            float[] full = Model.hiddenStates(model, new TokenIds(seven)).data;
             KVCache cache = new KVCache();
-            Model.hiddenStates(model, new int[][] {java.util.Arrays.copyOf(PROMPT[0], 4)}, null, null, cache);
+            Model.hiddenStates(model, new TokenIds(new int[][] {java.util.Arrays.copyOf(PROMPT[0], 4)}), cache);
             int[][] three = {java.util.Arrays.copyOfRange(PROMPT[0], 4, 7)};
             // positions 4, 5, 6 from the cache
-            float[] chunk = Model.hiddenStates(model, three, null, null, cache).data;
+            float[] chunk = Model.hiddenStates(model, new TokenIds(three), cache).data;
             assertTrue(biggestDifference(java.util.Arrays.copyOfRange(full, 4 * 32, 7 * 32), chunk) < 1e-5);
         }
     }
@@ -377,12 +380,13 @@ class ModelTest {
     @Test
     void aLeftPaddedBatchIsTheExampleOfItsDescription() {
         var batch = new smalljson.parts.model.LeftPaddedBatch(List.of(new int[] {7, 8, 9}, new int[] {5, 6}), 0);
-        assertEquals(List.of(List.of(7, 8, 9), List.of(0, 5, 6)), table(batch.ids));
-        assertEquals(List.of(List.of(0, 1, 2), List.of(0, 0, 1)), table(batch.positions));
-        boolean[][] first = batch.firstMask();  // row 2, "pad, 5, 6": pad sees itself; 5 sees 5; 6 sees 5 and 6
+        assertEquals(new TokenIds(new int[][] {{7, 8, 9}, {0, 5, 6}}), batch.ids());
+        assertEquals(new Positions(new int[][] {{0, 1, 2}, {0, 0, 1}}), batch.positions());
+        // row 2, "pad, 5, 6": pad sees itself; 5 sees 5; 6 sees 5 and 6
+        boolean[][] first = batch.firstMask().rows(2, 3, 3);
         assertEquals(List.of(true, false, false, false, true, false, false, true, true), flags(first[1]));
-        boolean[][] next = batch.nextStep();
-        assertEquals(List.of(List.of(3), List.of(2)), table(batch.positions));
+        boolean[][] next = batch.nextStep().rows(2, 1, 4);
+        assertEquals(new Positions(new int[][] {{3}, {2}}), batch.positions());
         assertEquals(List.of(false, true, true, true), flags(next[1]));
     }
 
@@ -414,7 +418,7 @@ class ModelTest {
 
     @Test
     void rotaryAnglesAreExactAtLaterPositions() {
-        float[] cos = new RotaryEmbedding(64, 100000.0).forward(new int[][] {{500}})[0];
+        float[] cos = new RotaryEmbedding(64, 100000.0).forward(new Positions(new int[][] {{500}})).cos();
         for (int i = 0; i < 32; i++) {
             double speed = 1.0 / Math.pow(100000.0, 2.0 * i / 64);
             assertEquals(Math.cos(500 * speed), cos[i], 1e-4);

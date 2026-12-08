@@ -1,6 +1,12 @@
 package smalljson.parts.model;
 
+import java.util.Arrays;
 import java.util.List;
+
+import smalljson.parts.values.AttentionMask;
+import smalljson.parts.values.PaddedMask;
+import smalljson.parts.values.Positions;
+import smalljson.parts.values.TokenIds;
 
 /**
  * Prompts of different lengths, padded on the left so that every row ends at the same place, where the next token
@@ -18,8 +24,8 @@ import java.util.List;
  * after each {@link #nextStep}, one new position per row.
  */
 public final class LeftPaddedBatch {
-    public final int[][] ids;
-    public int[][] positions;
+    private final TokenIds ids;
+    private Positions positions;
     private boolean[][] real;
 
     public LeftPaddedBatch(List<int[]> prompts, int padId) {
@@ -27,12 +33,12 @@ public final class LeftPaddedBatch {
             throw new IllegalArgumentException("give at least one prompt, and at least one token in every prompt");
         }
         int width = prompts.stream().mapToInt(prompt -> prompt.length).max().getAsInt();
-        ids = new int[prompts.size()][width];
+        int[][] ids = new int[prompts.size()][width];
+        int[][] positions = new int[prompts.size()][width];
         real = new boolean[prompts.size()][width];
-        positions = new int[prompts.size()][width];
         for (int row = 0; row < prompts.size(); row++) {
             int[] prompt = prompts.get(row);
-            java.util.Arrays.fill(ids[row], padId);
+            Arrays.fill(ids[row], padId);
             System.arraycopy(prompt, 0, ids[row], width - prompt.length, prompt.length);
             int count = 0;
             for (int t = 0; t < width; t++) {
@@ -41,6 +47,18 @@ public final class LeftPaddedBatch {
                 positions[row][t] = Math.max(count - 1, 0);
             }
         }
+        this.ids = new TokenIds(ids);
+        this.positions = new Positions(positions);
+    }
+
+    /** The padded prompts. */
+    public TokenIds ids() {
+        return ids;
+    }
+
+    /** The positions of the tokens that go in next: the whole prompt at first, then one new position per row. */
+    public Positions positions() {
+        return positions;
     }
 
     /**
@@ -48,17 +66,17 @@ public final class LeftPaddedBatch {
      * sees the real tokens up to itself. A padding token sees only itself, because a line with nothing to look at
      * would give NaN ("not a number") in the softmax.
      */
-    public boolean[][] firstMask() {
-        int width = ids[0].length;
-        boolean[][] mask = new boolean[ids.length][width * width];
-        for (int row = 0; row < ids.length; row++) {
+    public AttentionMask firstMask() {
+        int width = ids.width();
+        boolean[][] mask = new boolean[ids.rows()][width * width];
+        for (int row = 0; row < mask.length; row++) {
             for (int t = 0; t < width; t++) {
                 for (int s = 0; s < width; s++) {
                     mask[row][t * width + s] = (s <= t && real[row][s]) || s == t;
                 }
             }
         }
-        return mask;
+        return new PaddedMask(mask, width);
     }
 
     /**
@@ -66,18 +84,14 @@ public final class LeftPaddedBatch {
      * {@link #positions} and returns the mask for the step: one line per row, (1 x tokens so far): the newest token
      * may look at every real token so far, and at itself.
      */
-    public boolean[][] nextStep() {
+    public AttentionMask nextStep() {
         boolean[][] longer = new boolean[real.length][];
         for (int row = 0; row < real.length; row++) {
-            longer[row] = java.util.Arrays.copyOf(real[row], real[row].length + 1);
+            longer[row] = Arrays.copyOf(real[row], real[row].length + 1);
             longer[row][real[row].length] = true;
-            positions[row] = new int[] {positions[row][positions[row].length - 1] + 1};
         }
         real = longer;
-        boolean[][] mask = new boolean[real.length][];
-        for (int row = 0; row < real.length; row++) {
-            mask[row] = real[row].clone();
-        }
-        return mask;
+        positions = positions.next();
+        return new PaddedMask(real, real[0].length);  // PaddedMask copies the flags
     }
 }

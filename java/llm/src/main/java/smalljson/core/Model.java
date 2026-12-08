@@ -10,6 +10,11 @@ import smalljson.parts.model.KVCache;
 import smalljson.parts.model.LanguageModel;
 import smalljson.parts.model.LayerStep;
 import smalljson.parts.model.LeftPaddedBatch;
+import smalljson.parts.values.Angles;
+import smalljson.parts.values.AttentionMask;
+import smalljson.parts.values.CausalMask;
+import smalljson.parts.values.Positions;
+import smalljson.parts.values.TokenIds;
 
 /**
  * How a language model computes, on one page. Read this first; {@link Training} shows how it learns.
@@ -37,44 +42,43 @@ public final class Model {
     }
 
     /**
-     * The model's numbers for every token: ids (rows, length) give (rows, length, 576).
-     *
-     * <p>Without positions, the tokens of each row stand at 0, 1, 2, ... (after the tokens already in the cache).
-     * Without a mask, each token looks at itself and the tokens before it, never ahead: that is what lets the model
-     * learn to guess the next token. Writing gives its own positions and mask (left-padded prompts).
+     * The model's numbers for every token: ids (rows, length) give (rows, length, 576). positions: where each
+     * token stands in its text. mask: what each token may look at. cache: what attention worked out for the
+     * earlier tokens when writing an answer, or null.
      */
-    public static Tensor hiddenStates(LanguageModel model, int[][] ids, int[][] positions, boolean[][] mask,
+    public static Tensor hiddenStates(LanguageModel model, TokenIds ids, Positions positions, AttentionMask mask,
                                       KVCache cache) {
-        if (positions == null) {
-            int start = cache != null ? cache.length() : 0;
-            positions = new int[ids.length][ids[0].length];
-            for (int row = 0; row < ids.length; row++) {
-                for (int t = 0; t < ids[0].length; t++) {
-                    positions[row][t] = start + t;
-                }
-            }
-        }
         Backbone body = model.backbone();
         Tensor x = body.embedTokens().forward(ids);  // each token: its row of 576 numbers
-        float[][] angles = body.rotary().forward(positions);  // where each token stands, as angles for attention
+        Angles angles = body.rotary().forward(positions);  // where each token stands, as angles for attention
         for (LayerStep step : body.steps()) {  // every layer once (looped: then the top layers again, gated)
             KVCache.Entry entry = cache == null ? null : cache.entry(step.cacheEntry());
-            x = step.gated(x, block(body.layers().get(step.layer()), x, angles[0], angles[1], mask, entry));
+            x = step.gated(x, block(body.layers().get(step.layer()), x, angles, mask, entry));
         }
         return body.norm().forward(x);
     }
 
-    /** The same for whole rows from the start, as in training: no cache, each token looks back only. */
-    public static Tensor hiddenStates(LanguageModel model, int[][] ids) {
-        return hiddenStates(model, ids, null, null, null);
+    /**
+     * The same for rows that go on after the tokens already in the cache: they stand at the next positions, and each
+     * token looks at itself and the tokens before it, never ahead (a {@link CausalMask}). That is what lets the model
+     * learn to guess the next token.
+     */
+    public static Tensor hiddenStates(LanguageModel model, TokenIds ids, KVCache cache) {
+        int start = cache != null ? cache.length() : 0;
+        return hiddenStates(model, ids, Positions.counting(ids.rows(), ids.width(), start), new CausalMask(), cache);
+    }
+
+    /** The same for whole rows from the start, as in training: no cache. */
+    public static Tensor hiddenStates(LanguageModel model, TokenIds ids) {
+        return hiddenStates(model, ids, null);
     }
 
     /**
      * One layer. Each half adds its result to the running numbers (a "residual" connection): first attention, which
      * mixes in what the earlier tokens hold; then the feed-forward part, which works on each token alone.
      */
-    public static Tensor block(Block layer, Tensor x, float[] cos, float[] sin, boolean[][] mask, KVCache.Entry cache) {
-        Tensor y = x.add(layer.selfAttn().forward(layer.inputLayernorm().forward(x), cos, sin, mask, cache));
+    public static Tensor block(Block layer, Tensor x, Angles angles, AttentionMask mask, KVCache.Entry cache) {
+        Tensor y = x.add(layer.selfAttn().forward(layer.inputLayernorm().forward(x), angles, mask, cache));
         return y.add(layer.mlp().forward(layer.postAttentionLayernorm().forward(y)));
     }
 
@@ -107,7 +111,7 @@ public final class Model {
             boolean[] done = new boolean[prompts.size()];
             // First the whole prompt, once; the cache keeps what attention worked out for it. The output layer
             // runs only on the last place: 49,152 scores for that one, none for the prompt.
-            Tensor last = lastPlace(hiddenStates(model, batch.ids, batch.positions, batch.firstMask(), cache));
+            Tensor last = lastPlace(hiddenStates(model, batch.ids(), batch.positions(), batch.firstMask(), cache));
             for (int step = 0; step < maxNewTokens; step++) {  // rows that are done keep stepping (the batch stays
                 int[] next = scores(model, last).argmax();  // one block); their extra tokens are never kept
                 boolean allDone = true;
@@ -121,12 +125,8 @@ public final class Model {
                 if (allDone || step == maxNewTokens - 1) {
                     break;
                 }
-                boolean[][] mask = batch.nextStep();  // then only the new token of each row
-                int[][] nextIds = new int[next.length][];
-                for (int row = 0; row < next.length; row++) {
-                    nextIds[row] = new int[] {next[row]};
-                }
-                last = lastPlace(hiddenStates(model, nextIds, batch.positions, mask, cache));
+                AttentionMask mask = batch.nextStep();  // then only the new token of each row
+                last = lastPlace(hiddenStates(model, TokenIds.column(next), batch.positions(), mask, cache));
             }
             return written;
         }

@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The levels hold: the core page uses the parts; the parts use other parts; neither ever uses support (the jobs and
- * the files), and neither reads or writes files. Inside the parts, the way is one-way: layers, then the model, then
- * the kinds. The check reads the code itself without its comments, so a full class name in the code counts too.
+ * the files), and neither reads or writes files. Inside the parts, the way is one-way: the small value classes, then layers, then
+ * the model, then the kinds. The check reads the code itself without its comments, so a full class name in the code counts too.
  */
 class LevelsTest {
     private static final Path MAIN = Repo.path("java/llm/src/main/java");
@@ -44,6 +44,8 @@ class LevelsTest {
         {"smalljson/parts/", "smalljson\\s*\\.\\s*core\\s*\\.", "the parts never use the core page"},
         {"smalljson/core/", FILES, "the core never reads or writes files"},
         {"smalljson/parts/", FILES, "the parts never read or write files"},
+        {"smalljson/parts/values/", "smalljson\\s*\\.\\s*parts\\s*\\.\\s*(?!values\\b)[a-z]+\\s*\\.",
+         "the small value classes come before every other part"},
         {"smalljson/parts/layers/", "smalljson\\s*\\.\\s*parts\\s*\\.\\s*(model|kinds)\\s*\\.",
          "layers come before the model and kinds"},
         {"smalljson/parts/model/", "smalljson\\s*\\.\\s*parts\\s*\\.\\s*kinds\\s*\\.", "the model comes before its kinds"},
@@ -88,6 +90,9 @@ class LevelsTest {
         assertEquals(1, broken("smalljson/parts/training/X.java", "import smalljson.core.Training;").size());
         assertEquals(1, broken("smalljson/core/X.java", "import java.nio.file.Files;").size());
         assertEquals(1, broken("smalljson/parts/model/X.java", "import smalljson.parts.kinds.ModelKind;").size());
+        assertEquals(1, broken("smalljson/parts/values/X.java", "import smalljson.parts.model.Block;").size());
+        assertEquals(1, broken("smalljson/parts/values/X.java", "import smalljson.parts.layers.Linear;").size());
+        assertEquals(0, broken("smalljson/parts/values/X.java", "import smalljson.parts.values.TokenIds;").size());
         assertEquals(0, broken("smalljson/parts/data/X.java", "// smalljson.support.storage reads the file").size());
         assertEquals(0, broken("smalljson/support/cli/X.java", "import smalljson.core.Training;").size());
         assertEquals(1, broken("smalljson/core/X.java", "import java.io.RandomAccessFile;").size());

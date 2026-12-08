@@ -45,10 +45,11 @@ class FunctionsTest {
             case "softmax":
                 return t -> Functions.softmax(t.get(0));
             case "rotary":
-                return t -> Functions.rotary(t.get(0), floats(extra.get("cos")), floats(extra.get("sin")));
+                return t -> Functions.rotary(t.get(0), new smalljson.parts.values.Angles(
+                    floats(extra.get("cos")), floats(extra.get("sin")), t.get(0).dim(0), t.get(0).dim(2), t.get(0).dim(3)));
             case "attention":
             case "attention_cache":
-                return t -> Functions.attention(t.get(0), t.get(1), t.get(2), null);
+                return t -> Functions.attention(t.get(0), t.get(1), t.get(2), new smalljson.parts.values.CausalMask());
             case "attention_mask": {
                 List<Object> rows = (List<Object>) extra.get("mask");
                 boolean[][] mask = new boolean[rows.size()][];
@@ -59,7 +60,8 @@ class FunctionsTest {
                         mask[r][i] = (Boolean) row.get(i);
                     }
                 }
-                return t -> Functions.attention(t.get(0), t.get(1), t.get(2), mask);
+                return t -> Functions.attention(t.get(0), t.get(1), t.get(2),
+                    new smalljson.parts.values.PaddedMask(mask, t.get(1).dim(2)));
             }
             case "cross_entropy":
                 return t -> Functions.crossEntropy(t.get(0), ints(extra.get("targets")));
@@ -110,9 +112,10 @@ class FunctionsTest {
     void attentionAndLossRefuseWhatTheyCannotDo() {
         Tensor q = Tensor.zeros(1, 2, 2, 4);
         Tensor k = Tensor.zeros(1, 1, 2, 4);
-        boolean[][] seesNothing = {{true, false, false, false}};
+        var seesNothing = new smalljson.parts.values.PaddedMask(new boolean[][] {{true, false, false, false}}, 2);
         assertThrows(IllegalArgumentException.class, () -> Functions.attention(q, k, k, seesNothing));
-        assertThrows(IllegalArgumentException.class, () -> Functions.attention(q, k, k, new boolean[][] {{true}}));
+        var tooSmall = new smalljson.parts.values.PaddedMask(new boolean[][] {{true}}, 1);
+        assertThrows(IllegalArgumentException.class, () -> Functions.attention(q, k, k, tooSmall));
         assertThrows(IllegalArgumentException.class,
                      () -> Functions.crossEntropy(Tensor.zeros(2, 3), new int[] {1, -100}));
     }

@@ -2,6 +2,7 @@ package smalljson.parts.layers;
 
 import smalljson.math.Shape;
 import smalljson.math.Tensor;
+import smalljson.parts.values.TokenIds;
 
 /** A table with one row of {@code width} numbers for each of {@code count} tokens. It starts random (normal, spread 1). */
 public final class Embedding extends Module {
@@ -16,13 +17,8 @@ public final class Embedding extends Module {
     }
 
     /** The rows for a batch of token numbers: (rows, length) whole numbers give (rows, length, width) numbers. */
-    public Tensor forward(int[][] ids) {
-        int length = ids[0].length;
-        int[] flat = new int[ids.length * length];
-        for (int row = 0; row < ids.length; row++) {
-            System.arraycopy(ids[row], 0, flat, row * length, length);
-        }
-        return forward(flat, Shape.of(ids.length, length));
+    public Tensor forward(TokenIds ids) {
+        return forward(ids.flat(), Shape.of(ids.rows(), ids.width()));
     }
 
     /** The rows for the token numbers {@code ids}, a table of shape {@code idsShape}. */

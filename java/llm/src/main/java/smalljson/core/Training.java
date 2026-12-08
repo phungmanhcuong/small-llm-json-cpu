@@ -140,8 +140,8 @@ public final class Training {
             hidden = Model.hiddenStates(model, batch.ids());
             extra = pass.extraLoss();  // MoE's balance loss; 0 for the other kinds
         }
-        int rows = batch.ids().length;
-        int length = batch.ids()[0].length;
+        int rows = batch.ids().rows();
+        int length = batch.ids().width();
         List<Integer> scored = new ArrayList<>();
         List<Integer> targets = new ArrayList<>();
         for (int b = 0; b < rows; b++) {

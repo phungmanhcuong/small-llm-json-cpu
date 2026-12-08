@@ -73,7 +73,7 @@ class MoeTest {
     void anOldBalanceLossIsClearedByTheNextPass() {
         Init.seed(0);
         LanguageModel model = smalljson.parts.training.TrainingTest.smallModel(new MixtureOfExperts());
-        int[][] ids = smalljson.parts.training.TrainingTest.aBatch(3).ids();
+        smalljson.parts.values.TokenIds ids = smalljson.parts.training.TrainingTest.aBatch(3).ids();
         model.train(true);
         Model.scores(model, Model.hiddenStates(model, ids));
         for (ExpertFeedForward part : MixtureOfExperts.expertParts(model)) {
