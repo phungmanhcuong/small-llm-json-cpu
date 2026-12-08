@@ -41,8 +41,9 @@ What the class gives you:
 
 There are two ways to make a matrix, and the names say which is which. `new Matrix(array, rows, columns)` uses your
 array as it is: a view, with no copy. `Matrix.copyOf(array, from, rows, columns)` copies a piece of a longer array.
-A method like `copyOf` that makes an object is called a static factory; it can have a name that says what it does,
-which a constructor cannot.
+A method like `copyOf` that makes an object is called a static factory. In Java a constructor always has the
+class's own name (`Matrix`). A static factory is a method called on the class itself, so it can have a name that
+says what it does.
 
 One thing to know: a `Matrix` is plain numbers. It does not remember how it was made, so no gradient flows through
 it. Only a [`Tensor`](../../java/math/src/main/java/smalljson/math/Tensor.java) does that (lesson 5). The model's
@@ -153,7 +154,7 @@ The same idea appears in other places of the code:
 
 | Interface or parent | Its kinds | Who calls it without knowing which kind |
 |---|---|---|
-| `Schedule` | `Steps`, `Time` | the training loop asks which share of the full learning rate to use (a number from 0.1 to 1) |
+| `Schedule` | `Steps`, `Time` | the training loop asks which share of the full learning rate to use (a number up to 1) |
 | `LayerStep` | `Plain`, `Gated` | the model page asks for a step's result |
 | `AttentionMask` | `CausalMask`, `PaddedMask` | attention asks where a token may look |
 | `ModelKind` | `Dense`, `Looped`, `MixtureOfExperts` | training asks the kind for its extra loss |
@@ -191,17 +192,38 @@ arrays, it did, and gave wrong numbers. Note that no method takes "an `IntGrid`"
 and lose this check.
 
 A parent can also fix the order of work and leave one step to its children. `AttentionMask` is an abstract
-class. Its method `allows(...)` is `abstract`: the parent has no answer, so each kind of mask must write its own.
-Its method `rows(...)` is `final`: no child can change it. `rows` asks `allows` about every pair and checks the
-result the same way for every kind: no token may be left with nothing to look at.
+class. Its method `answer(...)` is `abstract`: the parent has no answer, so each kind of mask must write its own.
+Its methods `allows(...)` and `rows(...)` are `final`: no child can change them. `allows` checks the places it is
+asked about, then calls `answer`. `rows` calls `answer` for every pair and checks the result the same way for
+every kind: no token may be left with nothing to look at. This is all of `CausalMask` that matters:
+
+```java
+public final class CausalMask extends AttentionMask {
+    @Override
+    protected boolean answer(int row, int query, int key, int queries, int keys) {
+        return key <= query + keys - queries;  // the queries are the last of the keys
+    }
+
+    @Override
+    protected int ownRows() {
+        return 0;  // the same for every row of a batch
+    }
+}
+```
+
+**Interface or abstract class?** Use an interface when the kinds only share what can be asked of them
+(`LayerStep`, `Schedule`). Use an abstract class when the parent also holds shared code or fields, such as the
+checks in `AttentionMask.rows` or the copying in `IntGrid`. A record can implement an interface, but it cannot
+extend a class.
 
 **When not to inherit:**
 
 - **No parent for a single child.** There is one optimizer, `AdamW`, and no `Optimizer` parent above it. A
   parent written for one child is a guess about children that do not exist yet. Add it when the second one comes.
 - **Prefer "has a" to "is a"** when a class only wants to use another's work. A `Block` has an `Attention` and a
-  `FeedForward`; it is not a kind of either. This is called composition. `LoopedBackbone` shows both: it *is a*
-  `Backbone`, and it is built from the dense backbone's own layers, which it *has*, so they keep their weights.
+  `FeedForward`; it is not a kind of either. This is called composition. `LoopedBackbone` (the looped kind's
+  model body) shows both. It extends `Backbone`, so it *is a* backbone and the model page can run it like any
+  other. And it holds the dense backbone's own layer objects, which it *has*, so the layers keep their weights.
 - **Do not inherit to save typing.** Sharing three lines is not a reason. `IntGrid` is near that line; it is
   worth it here for the checks that both children must make the same way.
 
@@ -219,9 +241,10 @@ Three things in Java that look like "never changes" but are not:
 - **A `record` with an array inside compares the arrays by identity**, not by their numbers. Two records with
   equal arrays are not `equals`. So `Angles`, which holds two arrays, is a normal class with its own `equals`.
   `LayerStep.Plain`, with two whole numbers, is a record.
-- **A view shares its array.** `tensor.asMatrix(rows, columns)` gives a `Matrix` on the tensor's own numbers,
-  with no copy, because copying 28 million numbers for every multiplication would be slow. The matrix's
-  operations never change it, but if the tensor's numbers change, the matrix sees it.
+- **A view shares its array.** A `Matrix` is not in the list above. Its own operations never change it; they
+  return a new matrix. But `tensor.asMatrix(rows, columns)` gives a `Matrix` on the tensor's own numbers, with no
+  copy, because copying 28 million numbers for every multiplication would be slow. So if the tensor's numbers
+  change, the matrix sees the new numbers.
 
 **Equal objects.** By default, two Java objects are `equals` only when they are the very same object. A class
 whose objects stand for values says otherwise: two `Shape` objects with the same sizes are equal. Such a class
@@ -232,8 +255,8 @@ writes its own `equals`, and with it `hashCode`, because Java expects equal obje
 
 No. Every change in this lesson kept the arithmetic and its order. The check: the old program and the new one
 train the same model for 3 steps and save the weights; the two files are the same, bit for bit, for all three
-kinds of model. The speed per training step was measured before and after, too
-([`java/README.md`](../../java/README.md) has the numbers).
+kinds of model. The speed per training step was measured before and after, too: no slower
+([`java/README.md`](../../java/README.md#speed) has the numbers).
 
 ## Check yourself
 
@@ -266,8 +289,8 @@ All in the Java version. Run the tests with `mvn -f java/pom.xml test` after eac
    must change to use it? (Look at `Training.fineTune`: only the line that picks the schedule.)
 3. **A third mask.** Add `WindowMask`: a token sees itself and only the 4 tokens before it. Which class do you
    extend, and which methods must you write? What does the parent check for you? Careful: there can be more keys
-   than queries (the cache), and then query number `query` is key number `keys - queries + query`; look at how
-   `CausalMask` handles that.
+   than queries (the cache). The queries are then the last of the keys: with 5 keys and 2 queries, query 0 is
+   key 3 and query 1 is key 4 (`keys - queries + query`). `CausalMask` above uses the same sum.
 4. **Break a promise, and watch a test catch it.** In `Shape.of`, remove `.clone()`. Which test in `ShapeTest`
    fails, and what does its message tell you?
 

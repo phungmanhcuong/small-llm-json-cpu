@@ -38,7 +38,7 @@ public final class MixtureOfExperts extends ModelKind {
         private boolean[] real;  // set by training: which positions are real tokens (not padding)
         private Tensor balanceLoss;  // the load-balancing loss of the last forward pass
         /** How many token rows each expert got in the last pass (to check that padding goes to no expert). */
-        private int[] rowsPerExpert;
+        private int[] rowsPerExpert = new int[0];  // nothing yet, before the first forward pass
 
         /** How many tokens each expert got in the last forward pass (a copy). */
         public int[] rowsPerExpert() {

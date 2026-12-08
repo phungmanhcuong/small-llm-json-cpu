@@ -424,13 +424,9 @@ public class Tensor {
 
     /** Swaps two axes, for example (batch, length, heads, 64) to (batch, heads, length, 64). */
     public Tensor transpose(int first, int second) {
-        int rank = shape.rank();
-        int a = first < 0 ? rank + first : first;  // -1 is the last axis, as in Shape
-        int b = second < 0 ? rank + second : second;
-        if (a < 0 || a >= rank || b < 0 || b >= rank) {
-            throw new IndexOutOfBoundsException("no axes " + first + " and " + second + " in the shape " + shape);
-        }
-        int[] order = new int[rank];
+        int a = shape.axis(first);  // -1 is the last axis, as in Shape
+        int b = shape.axis(second);
+        int[] order = new int[shape.rank()];
         for (int i = 0; i < order.length; i++) {
             order[i] = i;
         }
@@ -480,7 +476,7 @@ public class Tensor {
 
     /** The sums along one axis (-1 is the last); keepDims keeps that axis with size 1. */
     public Tensor sum(int axis, boolean keepDims) {
-        int a = axis < 0 ? shape.rank() + axis : axis;
+        int a = shape.axis(axis);
         int outer = 1;
         int inner = 1;
         for (int i = 0; i < a; i++) {

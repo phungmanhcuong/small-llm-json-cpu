@@ -513,7 +513,7 @@ public final class Functions {
     /** Joins tensors along an axis. The gradient is cut back into the same pieces. */
     public static Tensor cat(List<Tensor> tensors, int axis) {
         Shape shape = tensors.get(0).shape();
-        int a = axis < 0 ? shape.rank() + axis : axis;
+        int a = shape.axis(axis);
         int outer = 1;
         int inner = 1;
         for (int i = 0; i < a; i++) {

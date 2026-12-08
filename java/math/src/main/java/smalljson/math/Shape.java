@@ -16,7 +16,7 @@ public final class Shape {
             if (size < 0) {
                 throw new IllegalArgumentException("a negative size in " + Arrays.toString(sizes));
             }
-            total *= size;
+            total = Math.multiplyExact(total, (long) size);  // refuses a count too big even for a 64-bit number
         }
         this.sizes = sizes;
         this.count = Math.toIntExact(total);
@@ -35,6 +35,11 @@ public final class Shape {
     /** The size along one axis; -1 is the last axis, -2 the one before it. */
     public int dim(int axis) {
         return sizes[index(axis)];
+    }
+
+    /** An axis as a number from 0: -1 is the last axis. An axis the shape does not have is refused. */
+    public int axis(int axis) {
+        return index(axis);
     }
 
     /** The size along the last axis: how many numbers one row has. A shape () gives 1. */

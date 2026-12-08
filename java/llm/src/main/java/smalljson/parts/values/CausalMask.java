@@ -7,13 +7,13 @@ package smalljson.parts.values;
  */
 public final class CausalMask extends AttentionMask {
     @Override
-    public boolean allows(int row, int query, int key, int queries, int keys) {
+    protected boolean answer(int row, int query, int key, int queries, int keys) {
         return key <= query + keys - queries;  // the queries are the last of the keys
     }
 
     @Override
-    protected boolean sameForEveryRow() {
-        return true;
+    protected int ownRows() {
+        return 0;  // the same for every row
     }
 
     @Override

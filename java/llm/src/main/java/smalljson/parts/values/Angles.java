@@ -16,7 +16,8 @@ public final class Angles {
 
     /** The two tables are used as they are, not copied: they are made once per run of the model, for this. */
     public Angles(float[] cos, float[] sin, int rows, int length, int headDim) {
-        if (cos.length != (long) rows * length * headDim || sin.length != cos.length) {
+        if (rows < 0 || length < 0 || headDim < 0 || cos.length != (long) rows * length * headDim
+            || sin.length != cos.length) {
             throw new IllegalArgumentException("cos and sin must each hold (rows x length x numbers per head) numbers");
         }
         this.cos = cos;
@@ -52,6 +53,9 @@ public final class Angles {
 
     /** Where the angles of one token start in both tables. */
     public int at(int row, int t) {
+        if (row < 0 || row >= rows || t < 0 || t >= length) {
+            throw new IndexOutOfBoundsException("row " + row + ", token " + t + " is outside " + this);
+        }
         return (row * length + t) * headDim;
     }
 

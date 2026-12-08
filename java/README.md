@@ -264,6 +264,12 @@ One training step of the real model (8 examples, about 740 tokens), measured ste
 | ... and the threads wait for each other less (one round per multiply) | | 5.8 s |
 | NumPy (Python version) | | 4.45 s |
 
+The small classes of version 0.4.0 (`Matrix`, `Shape`, the masks and the rest) cost no speed. On the desk
+server, the jar from before and the jar with them each ran 12 timed steps of every kind, in turn, two rounds
+(median seconds per step, before then after): dense 7.11 then 5.60, and 6.44 then 5.59; looped 8.42 then 8.66, and
+7.97 then 7.55; MoE 7.38 then 7.42, and 8.69 then 8.35. The differences between the two rounds are as large as the
+differences between the jars.
+
 These are times for one fixed step. The README's [Java section](../README.md#the-java-version) compares whole
 8.5-minute runs instead: on average 6.13 s per step for Java and 5.46 s for NumPy.
 

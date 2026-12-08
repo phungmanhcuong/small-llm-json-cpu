@@ -18,13 +18,29 @@ public abstract class AttentionMask {
      * {@code keys} keys. {@code keys} can be more than {@code queries}: when writing an answer, the new tokens also
      * look at the earlier ones, whose keys are kept in the cache; the queries are then the last of the keys.
      */
-    public abstract boolean allows(int row, int query, int key, int queries, int keys);
+    public final boolean allows(int row, int query, int key, int queries, int keys) {
+        if (queries <= 0 || keys <= 0 || row < 0 || query < 0 || query >= queries || key < 0 || key >= keys) {
+            throw new IndexOutOfBoundsException("row " + row + ", query " + query + " of " + queries + ", key " + key
+                                                + " of " + keys);
+        }
+        checkSizes(queries, keys);
+        if (ownRows() > 0 && row >= ownRows()) {
+            throw new IndexOutOfBoundsException("row " + row + " of a mask made for " + ownRows() + " rows");
+        }
+        return answer(row, query, key, queries, keys);
+    }
 
-    /** Whether every row of a batch gets the same answers, so that one array of flags serves them all. */
-    protected abstract boolean sameForEveryRow();
+    /** The answer to {@link #allows}, for places already checked. Each kind of mask writes its own. */
+    protected abstract boolean answer(int row, int query, int key, int queries, int keys);
 
-    /** Refuses a batch this mask does not fit. A mask that fits any batch has nothing to check. */
-    protected void checkFits(int batch, int queries, int keys) {
+    /**
+     * For how many rows of a batch this mask has answers of its own; 0 when every row gets the same answers, so
+     * that the mask fits a batch of any size and one array of flags serves all rows.
+     */
+    protected abstract int ownRows();
+
+    /** Refuses a number of queries and keys this mask was not made for. A mask that fits any has nothing to check. */
+    protected void checkSizes(int queries, int keys) {
     }
 
     /**
@@ -37,13 +53,17 @@ public abstract class AttentionMask {
         if (batch <= 0 || queries <= 0 || keys <= 0) {
             throw new IllegalArgumentException("a mask needs at least one row, one query and one key");
         }
-        checkFits(batch, queries, keys);
-        boolean[][] flags = new boolean[sameForEveryRow() ? 1 : batch][queries * keys];
+        checkSizes(queries, keys);
+        if (ownRows() > 0 && ownRows() != batch) {
+            throw new IllegalArgumentException("the mask has flags for " + ownRows() + " rows, but the batch has "
+                                               + batch);
+        }
+        boolean[][] flags = new boolean[ownRows() == 0 ? 1 : batch][queries * keys];
         for (int row = 0; row < flags.length; row++) {
             for (int query = 0; query < queries; query++) {
                 boolean any = false;
                 for (int key = 0; key < keys; key++) {
-                    boolean allowed = allows(row, query, key, queries, keys);
+                    boolean allowed = answer(row, query, key, queries, keys);  // checked once, above
                     flags[row][query * keys + key] = allowed;
                     any |= allowed;
                 }

@@ -37,22 +37,17 @@ public final class PaddedMask extends AttentionMask {
     }
 
     @Override
-    public boolean allows(int row, int query, int key, int queries, int keys) {
-        checkFits(flags.length, queries, keys);
-        return allows(row, query, key);
+    protected boolean answer(int row, int query, int key, int queries, int keys) {
+        return flags[row][query * keys + key];
     }
 
     @Override
-    protected boolean sameForEveryRow() {
-        return false;
+    protected int ownRows() {
+        return flags.length;
     }
 
     @Override
-    protected void checkFits(int batch, int queries, int keys) {
-        if (batch != flags.length) {
-            throw new IllegalArgumentException("the mask has flags for " + flags.length + " rows, but the batch has "
-                                               + batch);
-        }
+    protected void checkSizes(int queries, int keys) {
         if (queries != this.queries || keys != this.keys) {
             throw new IllegalArgumentException("the mask must be (new tokens x all tokens): it is " + this.queries
                                                + " x " + this.keys + ", but attention has " + queries + " x " + keys);

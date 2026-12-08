@@ -59,6 +59,8 @@ class ShapeTest {
         assertThrows(IndexOutOfBoundsException.class, () -> Shape.of().with(-1, 4));
         assertEquals(Shape.of(2, 4, 3), Tensor.zeros(2, 3, 4).transpose(-2, -1).shape(), "negative axes, as in Shape");
         assertThrows(IndexOutOfBoundsException.class, () -> Tensor.zeros(2, 3).transpose(0, 2));
+        assertThrows(IndexOutOfBoundsException.class, () -> new Tensor(new float[] {5f}, 1).sum(-2, false));
+        assertThrows(ArithmeticException.class, () -> Shape.of(65536, 65536, 65536, 65536));  // wraps a 64-bit count
         assertThrows(ArithmeticException.class, () -> Shape.of(1 << 20, 1 << 20));  // more than an array can hold
     }
 }

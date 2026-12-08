@@ -97,6 +97,9 @@ class ValuesTest {
         assertThrows(IllegalArgumentException.class, () -> three.rows(2, 2, 2));  // 3 rows of flags, a batch of 2
         assertThrows(IllegalArgumentException.class, () -> mask.rows(2, 2, 2));  // 1 row of flags is not for every row
         assertThrows(IllegalArgumentException.class, () -> new CausalMask().rows(1, 0, 3));
+        assertThrows(IllegalArgumentException.class, () -> mask.allows(0, 0, 0, 2, 3));  // asked as if it had 3 keys
+        assertThrows(IndexOutOfBoundsException.class, () -> mask.allows(1, 0, 0, 2, 2));  // it has one row
+        assertThrows(IndexOutOfBoundsException.class, () -> new CausalMask().allows(0, 3, 0, 3, 3));
         PaddedMask blind = new PaddedMask(new boolean[][] {{true, false, false, false}}, 2);
         assertThrows(IllegalArgumentException.class, () -> blind.rows(1, 2, 2));  // the second query sees nothing
         assertThrows(IllegalArgumentException.class, () -> new PaddedMask(new boolean[][] {{true, true, true}}, 2));
@@ -112,5 +115,7 @@ class ValuesTest {
         assertNotEquals(new Angles(new float[24], new float[24], 3, 2, 4), angles);
         assertThrows(IllegalArgumentException.class, () -> new Angles(new float[24], new float[23], 2, 3, 4));
         assertThrows(IllegalArgumentException.class, () -> new Angles(new float[24], new float[24], 2, 3, 5));
+        assertThrows(IllegalArgumentException.class, () -> new Angles(new float[24], new float[24], -2, -3, 4));
+        assertThrows(IndexOutOfBoundsException.class, () -> angles.at(0, 3));  // inside the table, outside the row
     }
 }
