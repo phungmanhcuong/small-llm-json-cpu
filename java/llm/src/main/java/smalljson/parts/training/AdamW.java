@@ -50,8 +50,8 @@ public final class AdamW {
         m = new float[this.weights.size()][];
         v = new float[this.weights.size()][];
         for (int i = 0; i < m.length; i++) {
-            m[i] = new float[this.weights.get(i).data.length];
-            v[i] = new float[this.weights.get(i).data.length];
+            m[i] = new float[this.weights.get(i).data().length];
+            v[i] = new float[this.weights.get(i).data().length];
         }
         steps = new int[this.weights.size()];
     }
@@ -72,7 +72,7 @@ public final class AdamW {
     /** Forget the gradients of the last step (they would otherwise add up). */
     public void zeroGrad() {
         for (Parameter weight : weights) {
-            weight.grad = null;
+            weight.clearGrad();
         }
     }
 
@@ -90,14 +90,14 @@ public final class AdamW {
         float epsf = (float) eps;
         for (int w = 0; w < weights.size(); w++) {
             Parameter weight = weights.get(w);
-            if (weight.grad == null) {
+            if (weight.grad() == null) {
                 continue;
             }
             steps[w]++;
             float stepSize = (float) (lr / (1 - Math.pow(beta1, steps[w])));
             float rootCorrection = (float) Math.sqrt(1 - Math.pow(beta2, steps[w]));  // sqrt(v / c) = sqrt(v) / sqrt(c)
-            float[] data = weight.data;
-            float[] grad = weight.grad;
+            float[] data = weight.data();
+            float[] grad = weight.grad();
             float[] mw = m[w];
             float[] vw = v[w];
             Threads.parallelFor(data.length, PIECE, (start, end) ->
@@ -115,10 +115,10 @@ public final class AdamW {
     public static double clipGradNorm(List<Parameter> weights, double maxLength) {
         double squares = 0;
         for (Parameter weight : weights) {
-            if (weight.grad == null) {
+            if (weight.grad() == null) {
                 continue;
             }
-            float[] grad = weight.grad;
+            float[] grad = weight.grad();
             double[] pieces = new double[(grad.length + PIECE - 1) / PIECE];
             Threads.parallelFor(pieces.length, 1, (first, last) -> {
                 for (int p = first; p < last; p++) {
@@ -138,8 +138,8 @@ public final class AdamW {
         if (factor < 1.0) {
             float shrink = (float) factor;
             for (Parameter weight : weights) {
-                if (weight.grad != null) {
-                    float[] grad = weight.grad;
+                if (weight.grad() != null) {
+                    float[] grad = weight.grad();
                     Threads.parallelFor(grad.length, PIECE, (start, end) -> {
                         for (int i = start; i < end; i++) {
                             grad[i] *= shrink;

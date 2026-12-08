@@ -91,11 +91,11 @@ class TensorTest {
             Tensor out = operation(name, (Map<String, Object>) c.get("extra")).apply(inputs);
             Map<String, Object> expected = (Map<String, Object>) c.get("output");
             assertArrayEquals(ints(expected.get("shape")), out.shape().sizes(), name + ": shape");
-            assertClose(floats(expected.get("data")), out.data, name + ": output");
+            assertClose(floats(expected.get("data")), out.data(), name + ": output");
             out.backward(floats(c.get("upstream")));
             List<Object> grads = (List<Object>) c.get("grads");
             for (int i = 0; i < inputs.size(); i++) {
-                assertClose(floats(grads.get(i)), inputs.get(i).grad, name + ": gradient of input " + i);
+                assertClose(floats(grads.get(i)), inputs.get(i).grad(), name + ": gradient of input " + i);
             }
             checked++;
         }
@@ -106,10 +106,10 @@ class TensorTest {
     void aTensorUsedTwiceGetsBothGradientsAndDetachStopsThem() {
         Tensor x = weight(new float[] {1, 2, 3}, 3);
         x.mul(x).sum().backward();
-        assertArrayEquals(new float[] {2, 4, 6}, x.grad);
+        assertArrayEquals(new float[] {2, 4, 6}, x.grad());
         Tensor y = weight(new float[] {1, 2}, 2);
         y.add(y.detach()).sum().backward();
-        assertArrayEquals(new float[] {1, 1}, y.grad);
+        assertArrayEquals(new float[] {1, 1}, y.grad());
     }
 
     @Test
@@ -125,7 +125,7 @@ class TensorTest {
         assertThrows(IllegalArgumentException.class, () -> x.mul(2f).backward());  // two numbers need a gradient
         assertThrows(IllegalArgumentException.class, () -> x.mul(2f).backward(new float[3]));
         x.mul(2f).backward(new float[] {1, 1});
-        assertArrayEquals(new float[] {2, 2}, x.grad);
+        assertArrayEquals(new float[] {2, 2}, x.grad());
     }
 
     @Test

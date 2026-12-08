@@ -26,18 +26,18 @@ class LayerStepTest {
     @Test
     void aGatedStepKeepsTheGatesShareOfTheChange() {
         LayerStep closed = new LayerStep.Gated(15, 30, new Parameter(new float[] {0f}));
-        assertArrayEquals(BEFORE.data, closed.result(BEFORE, AFTER).data, 0f, "a gate at 0 changed the numbers");
+        assertArrayEquals(BEFORE.data(), closed.result(BEFORE, AFTER).data(), 0f, "a gate at 0 changed the numbers");
         LayerStep open = new LayerStep.Gated(15, 30, new Parameter(new float[] {1f}));
-        assertArrayEquals(AFTER.data, open.result(BEFORE, AFTER).data, 0f);
+        assertArrayEquals(AFTER.data(), open.result(BEFORE, AFTER).data(), 0f);
         LayerStep half = new LayerStep.Gated(15, 30, new Parameter(new float[] {0.5f}));
-        assertArrayEquals(new float[] {1.5f, 3f, 6f}, half.result(BEFORE, AFTER).data, 0f);
+        assertArrayEquals(new float[] {1.5f, 3f, 6f}, half.result(BEFORE, AFTER).data(), 0f);
     }
 
     @Test
     void aGateAtZeroCanStillLearn() {
         Parameter gate = new Parameter(new float[] {0f});
         new LayerStep.Gated(15, 30, gate).result(BEFORE, AFTER).sum().backward();
-        assertNotNull(gate.grad);
-        assertEquals(1f + 2f + 6f, gate.grad[0], "the gate's gradient is the change, added up");
+        assertNotNull(gate.grad());
+        assertEquals(1f + 2f + 6f, gate.grad()[0], "the gate's gradient is the change, added up");
     }
 }

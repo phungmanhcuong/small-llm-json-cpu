@@ -46,7 +46,7 @@ public final class Functions {
      */
     public static Tensor linear(Tensor x, Tensor weight) {
         int inputs = last(x);
-        int tokens = x.data.length / inputs;
+        int tokens = x.data().length / inputs;
         int outputs = weight.dim(0);
         Matrix w = weight.asMatrix(outputs, inputs);
         Matrix all = x.asMatrix(tokens, inputs);  // every token of every row, one under the other
@@ -65,13 +65,14 @@ public final class Functions {
      * gets the gradient of its place; a token that appears twice gets both.
      */
     public static Tensor embedding(int[] ids, Shape idsShape, Tensor table) {
+        float[] rows0 = table.data();
         int width = table.dim(1);
         float[] rows = new float[ids.length * width];
         for (int t = 0; t < ids.length; t++) {
-            System.arraycopy(table.data, ids[t] * width, rows, t * width, width);
+            System.arraycopy(rows0, ids[t] * width, rows, t * width, width);
         }
         return Tensor.result(rows, idsShape.then(width), new Tensor[] {table}, g -> {
-            float[] grad = new float[table.data.length];
+            float[] grad = new float[rows0.length];
             // Each thread takes some columns, for every token in order: a token that appears twice adds up the same way
             Threads.parallelFor(width, 8, (first, last) -> {
                 for (int t = 0; t < ids.length; t++) {
@@ -91,22 +92,24 @@ public final class Functions {
      * x gets (gw - xn * mean(gw * xn)) / rms; weight gets grad * xn, added up over every token.
      */
     public static Tensor rmsNorm(Tensor x, Tensor weight, float eps) {
+        float[] xs = x.data();
+        float[] ws = weight.data();
         int width = last(x);
-        int tokens = x.data.length / width;
+        int tokens = xs.length / width;
         float[] inverse = new float[tokens];
-        float[] normed = new float[x.data.length];
-        float[] out = new float[x.data.length];
+        float[] normed = new float[xs.length];
+        float[] out = new float[xs.length];
         Threads.parallelFor(tokens, rowsPerPiece(width), (first, last) -> {  // each token on its own
             for (int t = first; t < last; t++) {
                 double squares = 0;
                 for (int c = 0; c < width; c++) {
-                    float value = x.data[t * width + c];
+                    float value = xs[t * width + c];
                     squares += value * value;
                 }
                 inverse[t] = 1.0f / (float) Math.sqrt((float) (squares / width) + eps);
                 for (int c = 0; c < width; c++) {
-                    normed[t * width + c] = x.data[t * width + c] * inverse[t];
-                    out[t * width + c] = weight.data[c] * normed[t * width + c];
+                    normed[t * width + c] = xs[t * width + c] * inverse[t];
+                    out[t * width + c] = ws[c] * normed[t * width + c];
                 }
             }
         });
@@ -116,11 +119,11 @@ public final class Functions {
                 for (int t = first; t < last; t++) {
                     double dot = 0;
                     for (int c = 0; c < width; c++) {
-                        dot += g[t * width + c] * weight.data[c] * normed[t * width + c];
+                        dot += g[t * width + c] * ws[c] * normed[t * width + c];
                     }
                     float mean = (float) (dot / width);
                     for (int c = 0; c < width; c++) {
-                        float gw = g[t * width + c] * weight.data[c];
+                        float gw = g[t * width + c] * ws[c];
                         gx[t * width + c] = inverse[t] * (gw - normed[t * width + c] * mean);
                     }
                 }
@@ -144,19 +147,20 @@ public final class Functions {
      * Gradient: sigmoid(x) * (1 + x * (1 - sigmoid(x))).
      */
     public static Tensor silu(Tensor x) {
-        float[] sig = new float[x.data.length];
-        float[] out = new float[x.data.length];
+        float[] xs = x.data();
+        float[] sig = new float[xs.length];
+        float[] out = new float[xs.length];
         Threads.parallelFor(sig.length, Threads.PIECE, (first, last) -> {
             for (int i = first; i < last; i++) {  // equals 1 / (1 + e^-x), and never overflows for a big x
-                sig[i] = 0.5f * (1.0f + (float) Math.tanh(0.5f * x.data[i]));
-                out[i] = x.data[i] * sig[i];
+                sig[i] = 0.5f * (1.0f + (float) Math.tanh(0.5f * xs[i]));
+                out[i] = xs[i] * sig[i];
             }
         });
         return Tensor.result(out, x.shape(), new Tensor[] {x}, g -> {
             float[] back = new float[g.length];
             Threads.parallelFor(g.length, Threads.PIECE, (first, last) -> {
                 for (int i = first; i < last; i++) {
-                    back[i] = g[i] * sig[i] * (1.0f + x.data[i] * (1.0f - sig[i]));
+                    back[i] = g[i] * sig[i] * (1.0f + xs[i] * (1.0f - sig[i]));
                 }
             });
             return new float[][] {back};
@@ -168,12 +172,13 @@ public final class Functions {
      * gradient of the scores is p * (grad - sum(grad * p)).
      */
     public static Tensor softmax(Tensor x) {
+        float[] xs = x.data();
         int width = last(x);
-        int rows = x.data.length / width;
-        float[] p = new float[x.data.length];
+        int rows = xs.length / width;
+        float[] p = new float[xs.length];
         Threads.parallelFor(rows, rowsPerPiece(width), (first, last) -> {
             for (int r = first; r < last; r++) {
-                softmaxRow(x.data, r * width, width, p);
+                softmaxRow(xs, r * width, width, p);
             }
         });
         return Tensor.result(p, x.shape(), new Tensor[] {x}, g -> {
@@ -220,6 +225,7 @@ public final class Functions {
      * every head.
      */
     public static Tensor rotary(Tensor x, Angles angles) {
+        float[] xs = x.data();
         int batch = x.dim(0);
         int heads = x.dim(1);
         int length = x.dim(2);
@@ -230,7 +236,7 @@ public final class Functions {
         }
         float[] cos = angles.cos();
         float[] sin = angles.sin();
-        float[] out = new float[x.data.length];
+        float[] out = new float[xs.length];
         Threads.parallelFor(batch * heads, 1, (first, last) -> {  // each (row, head) pair on its own
             for (int pair = first; pair < last; pair++) {
                 int b = pair / heads;
@@ -238,8 +244,8 @@ public final class Functions {
                     int at = (pair * length + t) * d;
                     int angle = (b * length + t) * d;
                     for (int j = 0; j < d; j++) {
-                        float swapped = j < half ? -x.data[at + j + half] : x.data[at + j - half];
-                        out[at + j] = x.data[at + j] * cos[angle + j] + swapped * sin[angle + j];
+                        float swapped = j < half ? -xs[at + j + half] : xs[at + j - half];
+                        out[at + j] = xs[at + j] * cos[angle + j] + swapped * sin[angle + j];
                     }
                 }
             }
@@ -285,6 +291,9 @@ public final class Functions {
      * sqrt(d).
      */
     public static Tensor attention(Tensor q, Tensor k, Tensor v, AttentionMask mask) {
+        float[] qs = q.data();
+        float[] ks = k.data();
+        float[] vs = v.data();
         int batch = q.dim(0);
         int heads = q.dim(1);
         int fresh = q.dim(2);
@@ -295,14 +304,14 @@ public final class Functions {
         int rows = group * fresh;  // the queries of one group: the first head's tokens, then the second's, ...
         boolean[][] allowed = mask.rows(batch, fresh, total);  // checked; one for all rows, or one per row
         float scale = (float) (1.0 / Math.sqrt(d));
-        float[] out = new float[q.data.length];
+        float[] out = new float[qs.length];
         float[][] shares = new float[batch * kvHeads][];
         Threads.parallelFor(batch * kvHeads, 1, (start, end) -> {
             for (int pair = start; pair < end; pair++) {
                 int b = pair / kvHeads;
-                Matrix queries = Matrix.copyOf(q.data, pair * rows * d, rows, d);
-                Matrix keys = Matrix.copyOf(k.data, pair * total * d, total, d);
-                Matrix values = Matrix.copyOf(v.data, pair * total * d, total, d);
+                Matrix queries = Matrix.copyOf(qs, pair * rows * d, rows, d);
+                Matrix keys = Matrix.copyOf(ks, pair * total * d, total, d);
+                Matrix values = Matrix.copyOf(vs, pair * total * d, total, d);
                 float[] p = queries.timesHere(keys.transpose()).data();  // the scores, then (below) the shares
                 boolean[] rowMask = allowed[allowed.length == 1 ? 0 : b];
                 for (int r = 0; r < rows; r++) {
@@ -317,16 +326,16 @@ public final class Functions {
             }
         });
         return Tensor.result(out, q.shape(), new Tensor[] {q, k, v}, g -> {
-            float[] gq = new float[q.data.length];
-            float[] gk = new float[k.data.length];
-            float[] gv = new float[v.data.length];
+            float[] gq = new float[qs.length];
+            float[] gk = new float[ks.length];
+            float[] gv = new float[vs.length];
             Threads.parallelFor(batch * kvHeads, 1, (start, end) -> {
                 for (int pair = start; pair < end; pair++) {
                     float[] p = shares[pair];
                     Matrix gOut = Matrix.copyOf(g, pair * rows * d, rows, d);
-                    Matrix queries = Matrix.copyOf(q.data, pair * rows * d, rows, d);
-                    Matrix keys = Matrix.copyOf(k.data, pair * total * d, total, d);
-                    Matrix values = Matrix.copyOf(v.data, pair * total * d, total, d);
+                    Matrix queries = Matrix.copyOf(qs, pair * rows * d, rows, d);
+                    Matrix keys = Matrix.copyOf(ks, pair * total * d, total, d);
+                    Matrix values = Matrix.copyOf(vs, pair * total * d, total, d);
                     float[] gp = gOut.timesHere(values.transpose()).data();
                     float[] gScores = new float[gp.length];
                     for (int r = 0; r < rows; r++) {
@@ -361,6 +370,7 @@ public final class Functions {
      * token) / rows. A target below 0 is refused: leave out the rows that are not scored first.
      */
     public static Tensor crossEntropy(Tensor logits, int[] targets) {
+        float[] scores = logits.data();
         int width = logits.dim(1);
         int rows = targets.length;
         for (int target : targets) {
@@ -369,20 +379,20 @@ public final class Functions {
                                                    + "are not scored first");
             }
         }
-        float[] logP = new float[logits.data.length];
+        float[] logP = new float[scores.length];
         Threads.parallelFor(rows, 1, (first, last) -> {  // each row on its own
             for (int r = first; r < last; r++) {
                 float biggest = Float.NEGATIVE_INFINITY;
                 for (int c = r * width; c < (r + 1) * width; c++) {
-                    biggest = Math.max(biggest, logits.data[c]);
+                    biggest = Math.max(biggest, scores[c]);
                 }
                 double sum = 0;
                 for (int c = r * width; c < (r + 1) * width; c++) {
-                    sum += (float) Math.exp(logits.data[c] - biggest);
+                    sum += (float) Math.exp(scores[c] - biggest);
                 }
                 float logSum = (float) Math.log((float) sum);
                 for (int c = r * width; c < (r + 1) * width; c++) {
-                    logP[c] = (logits.data[c] - biggest) - logSum;
+                    logP[c] = (scores[c] - biggest) - logSum;
                 }
             }
         });
@@ -411,13 +421,26 @@ public final class Functions {
 
     /** The k biggest numbers of each row and where they were (a TopK holds both). */
     public static final class TopK {
-        public final Tensor values;
-        /** For each row, the places of its k biggest numbers, biggest first. */
-        public final int[][] where;
+        private final Tensor values;
+        private final int[][] where;
 
         TopK(Tensor values, int[][] where) {
             this.values = values;
             this.where = where;
+        }
+
+        /** The k biggest numbers of each row, biggest first; they carry the gradient. */
+        public Tensor values() {
+            return values;
+        }
+
+        /** The place, in its row, of the row's j-th biggest number (j from 0). */
+        public int where(int row, int j) {
+            return where[row][j];
+        }
+
+        public int rows() {
+            return where.length;
         }
     }
 
@@ -426,8 +449,9 @@ public final class Functions {
      * sort gives), and where they were. Only the numbers carry a gradient; it goes back to the places they came from.
      */
     public static TopK topk(Tensor x, int k) {
+        float[] xs = x.data();
         int width = last(x);
-        int rows = x.data.length / width;
+        int rows = xs.length / width;
         int[][] where = new int[rows][];
         float[] values = new float[rows * k];
         for (int r = 0; r < rows; r++) {
@@ -437,18 +461,18 @@ public final class Functions {
                 order[c] = c;
             }
             Arrays.sort(order, (a, b) -> {  // bigger first; < and > see -0.0 and 0.0 as equal, as NumPy does
-                float va = x.data[row * width + a];
-                float vb = x.data[row * width + b];
+                float va = xs[row * width + a];
+                float vb = xs[row * width + b];
                 return va > vb ? -1 : va < vb ? 1 : Integer.compare(a, b);
             });
             where[r] = new int[k];
             for (int j = 0; j < k; j++) {
                 where[r][j] = order[j];
-                values[r * k + j] = x.data[r * width + order[j]];
+                values[r * k + j] = xs[r * width + order[j]];
             }
         }
         Tensor top = Tensor.result(values, x.shape().with(-1, k), new Tensor[] {x}, g -> {
-            float[] full = new float[x.data.length];
+            float[] full = new float[xs.length];
             for (int r = 0; r < rows; r++) {
                 for (int j = 0; j < k; j++) {
                     full[r * width + where[r][j]] = g[r * k + j];
@@ -464,11 +488,12 @@ public final class Functions {
      * base gets the gradient as it is; values get the gradient of their rows.
      */
     public static Tensor indexAdd(Tensor base, int[] rows, Tensor values) {
-        int width = base.data.length / Math.max(1, base.dim(0));
-        float[] out = base.data.clone();
+        float[] bases = base.data();
+        int width = bases.length / Math.max(1, base.dim(0));
+        float[] out = bases.clone();
         for (int r = 0; r < rows.length; r++) {
             for (int c = 0; c < width; c++) {
-                out[rows[r] * width + c] += values.data[r * width + c];
+                out[rows[r] * width + c] += values.data()[r * width + c];
             }
         }
         return Tensor.result(out, base.shape(), new Tensor[] {base, values}, g -> {
@@ -503,7 +528,7 @@ public final class Functions {
             int at = 0;
             for (Tensor t : tensors) {
                 int size = t.dim(a);
-                System.arraycopy(t.data, o * size * inner, out, (o * along + at) * inner, size * inner);
+                System.arraycopy(t.data(), o * size * inner, out, (o * along + at) * inner, size * inner);
                 at += size;
             }
         }

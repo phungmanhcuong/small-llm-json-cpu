@@ -138,7 +138,7 @@ public class Module {
                     throw new IllegalArgumentException(entry.getKey() + ": the file has shape "
                         + entry.getValue().shape() + ", the model " + target.shape());
                 }
-                System.arraycopy(entry.getValue().data, 0, target.data, 0, target.data.length);
+                System.arraycopy(entry.getValue().data(), 0, target.data(), 0, target.data().length);
             }
         }
         Set<String> missing = new TreeSet<>(own.keySet());

@@ -36,9 +36,9 @@ class MoeTest {
         java.util.Arrays.fill(real, true);
         java.util.Arrays.fill(real, 16, 20, false);  // the second row is shorter: 4 padding positions
         Tensor x = numbers(0, 2, 10, 32);
-        float[] full = part.forward(x).data;
+        float[] full = part.forward(x).data();
         part.real = real;
-        float[] masked = part.forward(x).data;
+        float[] masked = part.forward(x).data();
         int[] routed = part.rowsPerExpert.clone();
         for (int t = 0; t < 16; t++) {  // real tokens get the same answer
             for (int c = 0; c < 32; c++) {
@@ -48,7 +48,7 @@ class MoeTest {
         assertEquals(2 * 16, java.util.Arrays.stream(routed).sum());  // the experts ran on real tokens only
         float withMask = part.balanceLoss.item();
         part.real = null;
-        part.forward(new Tensor(java.util.Arrays.copyOf(x.data, 16 * 32), 1, 16, 32));
+        part.forward(new Tensor(java.util.Arrays.copyOf(x.data(), 16 * 32), 1, 16, 32));
         assertEquals(withMask, part.balanceLoss.item(), 1e-6);  // the balance loss counts the real tokens alone
         part.real = new boolean[5];
         assertThrows(IllegalArgumentException.class, () -> part.forward(x));  // a mask that does not fit
@@ -62,7 +62,7 @@ class MoeTest {
         out.mul(out).sum().backward();
         double length = 0;
         float[] routerGrad = part.namedWeights().stream().filter(w -> w.getKey().equals("router.weight")).findFirst()
-            .orElseThrow().getValue().grad;
+            .orElseThrow().getValue().grad();
         for (float g : routerGrad) {
             length += (double) g * g;
         }

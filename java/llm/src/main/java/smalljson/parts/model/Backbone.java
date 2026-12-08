@@ -30,12 +30,12 @@ public class Backbone extends Module {
     /** A new backbone of the config's sizes, with random weights (loading a model fills them in later). */
     public static Backbone build(ModelConfig config) {
         List<Block> blocks = new ArrayList<>();
-        for (int i = 0; i < config.numHiddenLayers; i++) {
+        for (int i = 0; i < config.numHiddenLayers(); i++) {
             blocks.add(new Block(config));
         }
-        return new Backbone(new Embedding(config.vocabSize, config.hiddenSize), new ModuleList<>(blocks),
-                            new RMSNorm(config.hiddenSize, config.rmsNormEps.doubleValue()),
-                            new RotaryEmbedding(config.headDim, config.ropeTheta.doubleValue()));
+        return new Backbone(new Embedding(config.vocabSize(), config.hiddenSize()), new ModuleList<>(blocks),
+                            new RMSNorm(config.hiddenSize(), config.rmsNormEps().doubleValue()),
+                            new RotaryEmbedding(config.headDim(), config.ropeTheta().doubleValue()));
     }
 
     public Embedding embedTokens() {

@@ -73,7 +73,7 @@ class ModelTest {
 
     static float[] scores(LanguageModel model, int[][] ids) {
         try (var off = Tensor.noGrad()) {
-            return Model.scores(model, Model.hiddenStates(model, new TokenIds(ids))).data;
+            return Model.scores(model, Model.hiddenStates(model, new TokenIds(ids))).data();
         }
     }
 
@@ -81,7 +81,7 @@ class ModelTest {
     static LanguageModel asIfTrained(LanguageModel model) {
         for (Module module : model.modules()) {
             if (module instanceof GatedPass) {
-                ((GatedPass) module).gate.data[0] = 0.5f;
+                ((GatedPass) module).gate.data()[0] = 0.5f;
             }
         }
         return model;
@@ -173,7 +173,7 @@ class ModelTest {
     void settingsReadFromAMapLeaveItAsItWas() {  // the map may even be one that cannot change
         Map<String, Object> values = Map.of("hidden_size", 64L, "num_attention_heads", 4L);
         ModelConfig config = ModelConfig.fromMap(values, "a test map");
-        assertEquals(64, config.hiddenSize);
+        assertEquals(64, config.hiddenSize());
         assertEquals(2, values.size());
     }
 
@@ -198,7 +198,7 @@ class ModelTest {
         for (Map<String, Object> kind : KINDS) {
             LanguageModel model = asIfTrained(tiny(kind));
             try (var off = Tensor.noGrad()) {
-                float[] full = Model.scores(model, Model.hiddenStates(model, new TokenIds(first))).data;
+                float[] full = Model.scores(model, Model.hiddenStates(model, new TokenIds(first))).data();
                 float[] fullLast = java.util.Arrays.copyOfRange(full, (length - 1) * 96, length * 96);
                 KVCache cache = new KVCache();
                 int[][] start = {java.util.Arrays.copyOf(PROMPT[0], length - 1)};
@@ -206,7 +206,7 @@ class ModelTest {
                 int[][] lastId = {{PROMPT[0][length - 1]}};
                 Tensor last = Model.hiddenStates(model, new TokenIds(lastId), new Positions(new int[][] {{length - 1}}),
                                                  new CausalMask(), cache);
-                float[] step = model.lmHead().forward(last).data;
+                float[] step = model.lmHead().forward(last).data();
                 assertTrue(biggestDifference(fullLast, step) < 1e-5, kind.get("arch").toString());
             }
         }
@@ -283,8 +283,8 @@ class ModelTest {
             new Checkpoint(half).save(model, ModelKinds.fromMap(kind), null, true);
             LanguageModel fromHalf = new Checkpoint(half).load().model();
             for (Parameter weight : model.parameters()) {
-                for (int i = 0; i < weight.data.length; i++) {
-                    weight.data[i] = BFloat16.toFloat(BFloat16.fromFloat(weight.data[i]));
+                for (int i = 0; i < weight.data().length; i++) {
+                    weight.data()[i] = BFloat16.toFloat(BFloat16.fromFloat(weight.data()[i]));
                 }
             }
             assertTrue(biggestDifference(scores(fromHalf, PROMPT), scores(model, PROMPT)) < 1e-6);
@@ -342,15 +342,15 @@ class ModelTest {
         String sizes = "\"vocab_size\": 96, \"hidden_size\": 32, \"intermediate_size\": 64, \"num_hidden_layers\": 1, "
             + "\"num_attention_heads\": 4";
         ModelConfig missing = config("{" + sizes + ", \"num_key_value_heads\": 2, \"head_dim\": null}");
-        assertEquals(10000.0, missing.ropeTheta.doubleValue());
-        assertEquals(8, missing.headDim);
-        assertEquals(4, config("{" + sizes + ", \"rope_theta\": 10000.0}").numKeyValueHeads);
+        assertEquals(10000.0, missing.ropeTheta().doubleValue());
+        assertEquals(8, missing.headDim());
+        assertEquals(4, config("{" + sizes + ", \"rope_theta\": 10000.0}").numKeyValueHeads());
         ModelConfig plain = config("{" + sizes + ", \"rope_scaling\": {\"rope_type\": \"default\"}}");
-        assertFalse(plain.tieWordEmbeddings);
-        assertEquals(1e-6, plain.rmsNormEps.doubleValue());
+        assertFalse(plain.tieWordEmbeddings());
+        assertEquals(1e-6, plain.rmsNormEps().doubleValue());
         ModelConfig only = config("{\"rope_scaling\": {\"rope_type\": null, \"type\": \"default\"}}");
-        assertEquals(List.of(32000, 4096, 32, 128), List.of(only.vocabSize, only.hiddenSize, only.numHiddenLayers,
-                                                            only.headDim));
+        assertEquals(List.of(32000, 4096, 32, 128), List.of(only.vocabSize(), only.hiddenSize(), only.numHiddenLayers(),
+                                                            only.headDim()));
         IllegalArgumentException wrong = assertThrows(IllegalArgumentException.class, () -> config(
             "{\"model_type\": \"qwen2\", \"hidden_size\": 896, \"num_attention_heads\": 14}"));
         assertTrue(wrong.getMessage().contains("does not support"));
@@ -367,12 +367,12 @@ class ModelTest {
         LanguageModel model = tiny();
         try (var off = Tensor.noGrad()) {
             int[][] seven = {java.util.Arrays.copyOf(PROMPT[0], 7)};
-            float[] full = Model.hiddenStates(model, new TokenIds(seven)).data;
+            float[] full = Model.hiddenStates(model, new TokenIds(seven)).data();
             KVCache cache = new KVCache();
             Model.hiddenStates(model, new TokenIds(new int[][] {java.util.Arrays.copyOf(PROMPT[0], 4)}), cache);
             int[][] three = {java.util.Arrays.copyOfRange(PROMPT[0], 4, 7)};
             // positions 4, 5, 6 from the cache
-            float[] chunk = Model.hiddenStates(model, new TokenIds(three), cache).data;
+            float[] chunk = Model.hiddenStates(model, new TokenIds(three), cache).data();
             assertTrue(biggestDifference(java.util.Arrays.copyOfRange(full, 4 * 32, 7 * 32), chunk) < 1e-5);
         }
     }
@@ -437,14 +437,15 @@ class ModelTest {
     void oneLoopedKindFitsModelsOfAnyDepth() {
         Looped kind = new Looped();
         kind.apply(tiny());  // 4 layers: the top 2 run again
-        ModelConfig sizes = new ModelConfig();
-        sizes.vocabSize = 96;
-        sizes.hiddenSize = 32;
-        sizes.intermediateSize = 64;
-        sizes.numHiddenLayers = 6;
-        sizes.numAttentionHeads = 4;
-        sizes.numKeyValueHeads = 2;
-        sizes.headDim = 8;
+        ModelConfig sizes = ModelConfig.builder()
+            .vocabSize(96)
+            .hiddenSize(32)
+            .intermediateSize(64)
+            .numHiddenLayers(6)
+            .numAttentionHeads(4)
+            .numKeyValueHeads(2)
+            .headDim(8)
+            .build();
         LanguageModel deeper = new LanguageModel(sizes);
         kind.apply(deeper);
         assertEquals(3, kind.start());

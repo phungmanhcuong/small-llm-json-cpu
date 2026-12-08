@@ -66,7 +66,7 @@ class FunctionsTest {
             case "cross_entropy":
                 return t -> Functions.crossEntropy(t.get(0), ints(extra.get("targets")));
             case "topk":
-                return t -> Functions.topk(t.get(0), 2).values;
+                return t -> Functions.topk(t.get(0), 2).values();
             case "index_add":
                 return t -> Functions.indexAdd(t.get(0), ints(extra.get("rows")), t.get(1));
             case "cat":
@@ -97,11 +97,11 @@ class FunctionsTest {
             Tensor out = operation(name, (Map<String, Object>) c.get("extra")).apply(inputs);
             Map<String, Object> expected = (Map<String, Object>) c.get("output");
             assertArrayEquals(ints(expected.get("shape")), out.shape().sizes(), name + ": shape");
-            assertClose(floats(expected.get("data")), out.data, name + ": output");
+            assertClose(floats(expected.get("data")), out.data(), name + ": output");
             out.backward(floats(c.get("upstream")));
             List<Object> grads = (List<Object>) c.get("grads");
             for (int i = 0; i < inputs.size(); i++) {
-                assertClose(floats(grads.get(i)), inputs.get(i).grad, name + ": gradient of input " + i);
+                assertClose(floats(grads.get(i)), inputs.get(i).grad(), name + ": gradient of input " + i);
             }
             checked++;
         }

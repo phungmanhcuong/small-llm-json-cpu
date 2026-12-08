@@ -21,13 +21,13 @@ public final class Attention extends Module {
     private final Linear oProj;
 
     public Attention(ModelConfig config) {
-        heads = config.numAttentionHeads;
-        kvHeads = config.numKeyValueHeads;
-        headDim = config.headDim;
-        qProj = part("q_proj", new Linear(config.hiddenSize, heads * headDim));
-        kProj = part("k_proj", new Linear(config.hiddenSize, kvHeads * headDim));
-        vProj = part("v_proj", new Linear(config.hiddenSize, kvHeads * headDim));
-        oProj = part("o_proj", new Linear(heads * headDim, config.hiddenSize));
+        heads = config.numAttentionHeads();
+        kvHeads = config.numKeyValueHeads();
+        headDim = config.headDim();
+        qProj = part("q_proj", new Linear(config.hiddenSize(), heads * headDim));
+        kProj = part("k_proj", new Linear(config.hiddenSize(), kvHeads * headDim));
+        vProj = part("v_proj", new Linear(config.hiddenSize(), kvHeads * headDim));
+        oProj = part("o_proj", new Linear(heads * headDim, config.hiddenSize()));
     }
 
     /**

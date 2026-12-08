@@ -49,13 +49,14 @@ public class TrainingTest {
 
     public static LanguageModel smallModel(ModelKind kind) {
         Init.seed(0);
-        ModelConfig config = new ModelConfig();
-        config.hiddenSize = 32;
-        config.intermediateSize = 64;
-        config.numHiddenLayers = 4;
-        config.numAttentionHeads = 4;
-        config.numKeyValueHeads = 2;
-        config.headDim = 8;
+        ModelConfig config = ModelConfig.builder()
+            .hiddenSize(32)
+            .intermediateSize(64)
+            .numHiddenLayers(4)
+            .numAttentionHeads(4)
+            .numKeyValueHeads(2)
+            .headDim(8)
+            .build();
         LanguageModel model = new LanguageModel(config);
         if (kind != null) {
             kind.apply(model);
@@ -131,7 +132,7 @@ public class TrainingTest {
         LanguageModel model = smallModel(null);
         Batch batch = aBatch(3);
         try (var off = Tensor.noGrad()) {
-            float[] together = Model.hiddenStates(model, batch.ids()).data;
+            float[] together = Model.hiddenStates(model, batch.ids()).data();
             int width = batch.ids().width();
             for (int row = 0; row < 3; row++) {
                 int length = 0;
@@ -139,7 +140,7 @@ public class TrainingTest {
                     length += real ? 1 : 0;
                 }
                 int[][] one = {java.util.Arrays.copyOf(batch.ids().toArray()[row], length)};
-                float[] alone = Model.hiddenStates(model, new TokenIds(one)).data;
+                float[] alone = Model.hiddenStates(model, new TokenIds(one)).data();
                 for (int i = 0; i < length * 32; i++) {
                     assertEquals(together[row * width * 32 + i], alone[i], 1e-5);
                 }
@@ -152,9 +153,9 @@ public class TrainingTest {
         LanguageModel model = smallModel(null);
         Batch batch = aBatch(3);
         try (var off = Tensor.noGrad()) {
-            float[] logits = Model.scores(model, Model.hiddenStates(model, batch.ids())).data;
+            float[] logits = Model.scores(model, Model.hiddenStates(model, batch.ids())).data();
             int width = batch.ids().width();
-            int vocabulary = model.config().vocabSize;
+            int vocabulary = model.config().vocabSize();
             double total = 0;
             int count = 0;
             for (int b = 0; b < 3; b++) {
@@ -246,8 +247,8 @@ public class TrainingTest {
             List<Map.Entry<String, Parameter>> named = model.namedParameters();
             assertEquals(expected.keySet(), named.stream().map(Map.Entry::getKey).collect(java.util.stream.Collectors.toSet()));
             for (Map.Entry<String, Parameter> weight : named) {
-                float[] want = expected.get(weight.getKey()).data;
-                float[] got = weight.getValue().grad;
+                float[] want = expected.get(weight.getKey()).data();
+                float[] got = weight.getValue().grad();
                 double largest = 0;
                 double gap = 0;
                 for (int i = 0; i < want.length; i++) {
@@ -257,7 +258,7 @@ public class TrainingTest {
                 assertTrue(gap <= 2e-4 * largest + 1e-9, name + ": gradient of " + weight.getKey() + " off by " + gap);
             }
             for (Parameter weight : model.parameters()) {
-                weight.grad = null;
+                weight.clearGrad();
             }
             List<Object> stepLosses = (List<Object>) recorded.get("step_losses");
             for (int step = 0; step < 2; step++) {
@@ -272,8 +273,8 @@ public class TrainingTest {
             long all = 0;
             double biggest = 0;
             for (Map.Entry<String, Tensor> weight : after.entrySet()) {
-                float[] want = weight.getValue().data;
-                float[] got = state.get(weight.getKey()).data;
+                float[] want = weight.getValue().data();
+                float[] got = state.get(weight.getKey()).data();
                 for (int i = 0; i < want.length; i++) {
                     double gap = Math.abs(got[i] - want[i]);
                     close += gap <= 1e-4 ? 1 : 0;
@@ -406,12 +407,12 @@ public class TrainingTest {
             LanguageModel model = smallModel(null);
             if (stale == 1) {
                 for (Parameter weight : model.parameters()) {
-                    weight.grad = new float[weight.size()];
-                    java.util.Arrays.fill(weight.grad, 100f);
+                    weight.setGrad(new float[weight.size()]);
+                    java.util.Arrays.fill(weight.grad(), 100f);
                 }
             }
             Training.fineTune(model, new Dense(), TOKENIZER, EXAMPLES, settings(1, 4, 2e-4, 5), 0);
-            after[stale] = model.backbone().layers().get(0).parameters().get(0).data.clone();
+            after[stale] = model.backbone().layers().get(0).parameters().get(0).data().clone();
         }
         assertTrue(java.util.Arrays.equals(after[0], after[1]));
     }

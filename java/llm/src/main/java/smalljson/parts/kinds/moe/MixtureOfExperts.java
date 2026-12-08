@@ -105,7 +105,7 @@ public final class MixtureOfExperts extends ModelKind {
             }
             Tensor probs = Functions.softmax(router.forward(flat));  // (tokens, experts): each row adds up to 1
             Functions.TopK top = Functions.topk(probs, topk);  // the biggest shares, and which experts
-            Tensor weights = mixWeights(top.values);  // (tokens, topk)
+            Tensor weights = mixWeights(top.values());  // (tokens, topk)
             Tensor out = Tensor.zeros(flat.shape());
             for (int index = 0; index < experts.size(); index++) {
                 float[] picked = new float[tokens * topk];  // 1 where this expert was chosen
@@ -113,7 +113,7 @@ public final class MixtureOfExperts extends ModelKind {
                 for (int t = 0; t < tokens; t++) {
                     boolean any = false;
                     for (int j = 0; j < topk; j++) {
-                        boolean here = top.where[t][j] == index;
+                        boolean here = top.where(t, j) == index;
                         picked[t * topk + j] = here ? 1f : 0f;
                         any |= here;
                     }
@@ -134,7 +134,7 @@ public final class MixtureOfExperts extends ModelKind {
                 float[] share = new float[experts.size()];
                 for (int t = 0; t < tokens; t++) {
                     for (int j = 0; j < topk; j++) {
-                        share[top.where[t][j]] += 1f;  // choices per expert
+                        share[top.where(t, j)] += 1f;  // choices per expert
                     }
                 }
                 float all = (float) (tokens * topk);

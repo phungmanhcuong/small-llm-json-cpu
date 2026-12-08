@@ -119,13 +119,14 @@ class EvaluationTest {
 
     private static LanguageModel randomModel(int layers) {
         Init.seed(0);
-        ModelConfig config = new ModelConfig();
-        config.hiddenSize = 32;
-        config.intermediateSize = 64;
-        config.numHiddenLayers = layers;
-        config.numAttentionHeads = 4;
-        config.numKeyValueHeads = 2;
-        config.headDim = 8;
+        ModelConfig config = ModelConfig.builder()
+            .hiddenSize(32)
+            .intermediateSize(64)
+            .numHiddenLayers(layers)
+            .numAttentionHeads(4)
+            .numKeyValueHeads(2)
+            .headDim(8)
+            .build();
         LanguageModel model = new LanguageModel(config);
         model.eval();
         return model;

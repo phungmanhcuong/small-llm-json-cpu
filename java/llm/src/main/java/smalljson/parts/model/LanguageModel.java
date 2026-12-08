@@ -24,8 +24,8 @@ public final class LanguageModel extends Module {
     public LanguageModel(ModelConfig config) {
         this.config = config;
         model = part("model", Backbone.build(config));  // "model": Hugging Face's weight names start "model."
-        lmHead = part("lm_head", new Linear(config.hiddenSize, config.vocabSize,
-                                            config.tieWordEmbeddings ? model.embedTokens().weight() : null));
+        lmHead = part("lm_head", new Linear(config.hiddenSize(), config.vocabSize(),
+                                            config.tieWordEmbeddings() ? model.embedTokens().weight() : null));
     }
 
     public ModelConfig config() {

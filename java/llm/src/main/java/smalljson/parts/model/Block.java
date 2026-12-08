@@ -13,11 +13,11 @@ public final class Block extends Module {
     private TokenPart mlp;
 
     public Block(ModelConfig config) {
-        inputLayernorm = part("input_layernorm", new RMSNorm(config.hiddenSize, config.rmsNormEps.doubleValue()));
+        inputLayernorm = part("input_layernorm", new RMSNorm(config.hiddenSize(), config.rmsNormEps().doubleValue()));
         selfAttn = part("self_attn", new Attention(config));
         postAttentionLayernorm = part("post_attention_layernorm",
-                                      new RMSNorm(config.hiddenSize, config.rmsNormEps.doubleValue()));
-        mlp = part("mlp", new FeedForward(config.hiddenSize, config.intermediateSize));
+                                      new RMSNorm(config.hiddenSize(), config.rmsNormEps().doubleValue()));
+        mlp = part("mlp", new FeedForward(config.hiddenSize(), config.intermediateSize()));
     }
 
     public RMSNorm inputLayernorm() {

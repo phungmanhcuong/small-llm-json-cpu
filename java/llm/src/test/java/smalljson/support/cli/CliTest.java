@@ -51,13 +51,14 @@ class CliTest {
     @BeforeAll
     static void makeTheLab() {  // a tiny dense model folder and a little data, shared by the tests below
         Init.seed(0);
-        ModelConfig config = new ModelConfig();
-        config.hiddenSize = 32;
-        config.intermediateSize = 64;
-        config.numHiddenLayers = 2;
-        config.numAttentionHeads = 4;
-        config.numKeyValueHeads = 2;
-        config.headDim = 8;
+        ModelConfig config = ModelConfig.builder()
+            .hiddenSize(32)
+            .intermediateSize(64)
+            .numHiddenLayers(2)
+            .numAttentionHeads(4)
+            .numKeyValueHeads(2)
+            .headDim(8)
+            .build();
         new Checkpoint(lab.resolve("base")).save(new LanguageModel(config), new Dense(),
                                                  Repo.path("tests/fixtures/smollm2_tokenizer.json"), false);
         for (Map.Entry<String, List<Example>> file : new DatasetBuilder(5).makeFiles(16, 4, 0, 0, false).entrySet()) {

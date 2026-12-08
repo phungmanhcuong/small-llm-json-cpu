@@ -38,7 +38,7 @@ public final class FeedForward extends TokenPart {
     /** A Linear with a copy of this one's weight table (given as its table, so no random numbers are drawn). */
     private static Linear copyOf(Linear linear) {
         Parameter weight = linear.weight();
-        Parameter copy = new Parameter(weight.data.clone(), weight.shape());
+        Parameter copy = new Parameter(weight.data().clone(), weight.shape());
         copy.setRequiresGrad(weight.requiresGrad());
         return new Linear(weight.dim(1), weight.dim(0), copy);
     }

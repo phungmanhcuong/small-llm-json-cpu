@@ -22,7 +22,7 @@ import java.util.Set;
  *       {@link PassBack}. Given the new tensor's gradient, it returns a gradient for each parent: the chain rule,
  *       written out once for each operation.</li>
  *   <li>{@code loss.backward()} visits every tensor that led to the loss, from the loss back to the weights, and adds
- *       up the gradients that reach each one. A weight's gradient ends up in {@code weight.grad}.</li>
+ *       up the gradients that reach each one. A weight's gradient ends up in {@code weight.grad()}.</li>
  * </ol>
  *
  * The numbers sit in one flat array, row after row (the last index changes fastest), as in NumPy.
@@ -37,10 +37,10 @@ public class Tensor {
     private static boolean gradientsOn = true;
 
     /** The numbers, row after row. Weights are changed in place by the optimizer; other tensors never change. */
-    public final float[] data;
+    private final float[] data;
     private final Shape shape;
     /** The gradient after a backward pass (weights and inputs only), or null. */
-    public float[] grad;
+    private float[] grad;
     /** Whether a gradient is wanted. Weights set it (Parameter, a subclass); operations pass it on. */
     protected boolean requiresGrad;
     private Tensor[] parents = NO_PARENTS;
@@ -136,6 +136,34 @@ public class Tensor {
 
     public int size() {
         return data.length;
+    }
+
+    /**
+     * The numbers, row after row. This is the tensor's own array, not a copy: the operations read it, and the
+     * optimizer changes a weight's numbers in it. Copying it for every reader would cost more than the model's math.
+     * So the rule is: read it; only an optimizer writes to it.
+     */
+    public float[] data() {
+        return data;
+    }
+
+    /** The gradient after a backward pass (weights and inputs only), or null when there is none. */
+    public float[] grad() {
+        return grad;
+    }
+
+    /** Forgets the gradient, so that the next backward pass starts from nothing. */
+    public void clearGrad() {
+        grad = null;
+    }
+
+    /** Sets the gradient by hand, as tests and tools do. It must have one number for each number of the tensor. */
+    public void setGrad(float[] gradient) {
+        if (gradient.length != data.length) {
+            throw new IllegalArgumentException("the gradient has " + gradient.length + " numbers, but this tensor has "
+                                               + data.length);
+        }
+        grad = gradient;
     }
 
     public boolean requiresGrad() {

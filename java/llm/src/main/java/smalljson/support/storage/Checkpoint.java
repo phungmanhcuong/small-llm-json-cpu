@@ -115,7 +115,7 @@ public final class Checkpoint {
         // names point at the same weight table, so loading one fills both.
         Set<String> missing = new TreeSet<>(result.missing());
         Set<String> names = Set.of("lm_head.weight", "model.embed_tokens.weight");
-        if (config.tieWordEmbeddings && missing.stream().filter(names::contains).count() == 1) {
+        if (config.tieWordEmbeddings() && missing.stream().filter(names::contains).count() == 1) {
             missing.removeAll(names);
         }
         if (!missing.isEmpty() || !result.unexpected().isEmpty()) {
@@ -139,11 +139,11 @@ public final class Checkpoint {
             Files.createDirectories(folder);
             Files.writeString(folder.resolve("config.json"), Json.indent(model.config().toMap(), 1) + "\n",
                               StandardCharsets.UTF_8);
-            boolean tied = model.config().tieWordEmbeddings;
+            boolean tied = model.config().tieWordEmbeddings();
             Map<String, StoredTensor> weights = new LinkedHashMap<>();
             for (Map.Entry<String, Parameter> weight : model.stateDict().entrySet()) {
                 if (!(tied && weight.getKey().equals("lm_head.weight"))) {  // the tied output layer is the embedding table
-                    weights.put(weight.getKey(), StoredTensor.ofFloats(weight.getValue().shape().sizes(), weight.getValue().data));
+                    weights.put(weight.getKey(), StoredTensor.ofFloats(weight.getValue().shape().sizes(), weight.getValue().data()));
                 }
             }
             new SafetensorsFile(folder.resolve("model.safetensors")).write(weights, null, half);
