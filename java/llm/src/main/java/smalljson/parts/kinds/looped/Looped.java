@@ -55,12 +55,12 @@ public final class Looped extends ModelKind {
             return extraPasses;
         }
 
-        /** Every layer once, as in the dense model, then the gated passes (LayerStep.gated has the gate's math). */
+        /** Every layer once, as in the dense model, then the gated passes (LayerStep.Gated has the gate's math). */
         @Override
         public List<LayerStep> steps() {
             List<LayerStep> steps = super.steps();
             for (GatedPass extra : extraPasses) {
-                steps.add(new LayerStep(extra.layerIndex, extra.cacheEntry, extra.gate));
+                steps.add(new LayerStep.Gated(extra.layerIndex, extra.cacheEntry, extra.gate));
             }
             return steps;
         }

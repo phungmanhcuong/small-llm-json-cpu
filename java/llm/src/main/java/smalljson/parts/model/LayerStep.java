@@ -4,26 +4,44 @@ import smalljson.math.Tensor;
 import smalljson.parts.layers.Parameter;
 
 /**
- * One step of the model's run: which layer runs, and where it keeps its keys and values (Python: LayerStep in
- * parts/model/backbone.py). The dense and MoE kinds run every layer once. The looped kind adds steps that run a
- * layer again, each with a gate: a learned number that starts at 0.
+ * One step of the model's run: which layer runs, where it keeps its keys and values, and what becomes of its
+ * result (Python: LayerStep in parts/model/backbone.py). There are two kinds of step. The model page asks each
+ * step for its {@link #result} and does not need to know which kind it has:
+ *
+ * <ul>
+ *   <li>{@link Plain}: the layer's result goes on as it is. The dense and MoE kinds have only these.</li>
+ *   <li>{@link Gated}: the looped kind's extra steps, which run a layer again and let a gate decide how much of
+ *       the change to keep.</li>
+ * </ul>
  */
-public record LayerStep(int layer, int cacheEntry, Parameter gate) {
-    /** A plain step: the layer runs, with no gate. */
-    public LayerStep(int layer, int cacheEntry) {
-        this(layer, cacheEntry, null);
+public interface LayerStep {
+    /** Which layer runs (its number in the backbone). */
+    int layer();
+
+    /** Which entry of the key/value cache this step uses. A layer that runs twice has two entries. */
+    int cacheEntry();
+
+    /** The numbers that go on to the next step, given the numbers before this step and after its layer. */
+    Tensor result(Tensor before, Tensor after);
+
+    /** A plain step: the layer's result goes on as it is. */
+    record Plain(int layer, int cacheEntry) implements LayerStep {
+        @Override
+        public Tensor result(Tensor before, Tensor after) {
+            return after;
+        }
     }
 
     /**
-     * The numbers after this step. Without a gate: the layer's result. Looped only: before + gate * (after - before).
-     * With the gate at 0 the numbers stay exactly as they were, and the gate can still learn: the result's gradient
-     * with respect to the gate is the change, which is not 0.
+     * A gated step: before + gate * (after - before). The gate is a learned number that starts at 0. At 0 the
+     * numbers stay exactly as they were, and the gate can still learn: the result's gradient with respect to the
+     * gate is the change, which is not 0.
      */
-    public Tensor gated(Tensor before, Tensor after) {
-        if (gate == null) {
-            return after;
+    record Gated(int layer, int cacheEntry, Parameter gate) implements LayerStep {
+        @Override
+        public Tensor result(Tensor before, Tensor after) {
+            Tensor change = after.sub(before);  // what this step would add
+            return before.add(gate.mul(change));
         }
-        Tensor change = after.sub(before);  // what this step would add
-        return before.add(gate.mul(change));
     }
 }

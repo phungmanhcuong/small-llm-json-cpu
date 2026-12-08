@@ -53,7 +53,7 @@ public final class Model {
         Angles angles = body.rotary().forward(positions);  // where each token stands, as angles for attention
         for (LayerStep step : body.steps()) {  // every layer once (looped: then the top layers again, gated)
             KVCache.Entry entry = cache == null ? null : cache.entry(step.cacheEntry());
-            x = step.gated(x, block(body.layers().get(step.layer()), x, angles, mask, entry));
+            x = step.result(x, block(body.layers().get(step.layer()), x, angles, mask, entry));
         }
         return body.norm().forward(x);
     }

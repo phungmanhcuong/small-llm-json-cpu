@@ -61,7 +61,7 @@ public class Backbone extends Module {
     public List<LayerStep> steps() {
         List<LayerStep> steps = new ArrayList<>();
         for (int number = 0; number < layers.size(); number++) {
-            steps.add(new LayerStep(number, number));
+            steps.add(new LayerStep.Plain(number, number));
         }
         return steps;
     }

@@ -6,21 +6,21 @@ import jdk.incubator.vector.VectorSpecies;
 
 /**
  * AdamW's update loop with the JDK's vector API (an "incubator" module of Java 17: start Java with
- * {@code --add-modules jdk.incubator.vector}). {@link AdamW} uses it when that module is there, and its own plain
- * loop otherwise. Each step works on 4 numbers at once (on an ARM or Apple CPU).
+ * {@code --add-modules jdk.incubator.vector}). {@link AdamW} uses it when that module is there, and
+ * {@link PlainAdamW} otherwise. Each step works on 4 numbers at once (on an ARM or Apple CPU).
  */
-final class VectorAdamW {
+final class VectorAdamW implements UpdateLoop {
     private static final VectorSpecies<Float> SPECIES = FloatVector.SPECIES_PREFERRED;
     private static final int LANES = SPECIES.length();
 
-    private VectorAdamW() {
-    }
+    private final UpdateLoop rest = new PlainAdamW();  // for the last few numbers, fewer than one vector
 
     /**
-     * One piece of an AdamW step (numbers start to end), in exactly the order of {@link AdamW}'s plain loop, operation
+     * One piece of an AdamW step (numbers start to end), in exactly the order of {@link PlainAdamW}'s loop, operation
      * by operation and with no fma, so both give the same bits as the Python version.
      */
-    static void update(float[] data, float[] grad, float[] m, float[] v, int start, int end, boolean decay,
+    @Override
+    public void update(float[] data, float[] grad, float[] m, float[] v, int start, int end, boolean decay,
                        float keep, float oneMinusBeta1, float oneMinusBeta2, float beta2, float rootCorrection, float eps,
                        float stepSize) {
         int i = start;
@@ -38,6 +38,6 @@ final class VectorAdamW {
             second.intoArray(v, i);
             d.sub(first.mul(stepSize).div(bottom)).intoArray(data, i);
         }
-        AdamW.plainUpdate(data, grad, m, v, i, end, decay, keep, oneMinusBeta1, oneMinusBeta2, beta2, rootCorrection, eps, stepSize);
+        rest.update(data, grad, m, v, i, end, decay, keep, oneMinusBeta1, oneMinusBeta2, beta2, rootCorrection, eps, stepSize);
     }
 }

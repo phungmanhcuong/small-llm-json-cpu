@@ -27,6 +27,8 @@ import smalljson.parts.layers.Parameter;
  */
 public final class AdamW {
     private static final int PIECE = 1 << 16;  // numbers per piece of work
+    /** The loop that moves the numbers, chosen once: the vector loop when Java has its vector module. */
+    private static final UpdateLoop LOOP = Matrix.VECTORS ? new VectorAdamW() : new PlainAdamW();
 
     private final List<Parameter> weights;
     private final float[][] m;
@@ -98,36 +100,9 @@ public final class AdamW {
             float[] grad = weight.grad;
             float[] mw = m[w];
             float[] vw = v[w];
-            Threads.parallelFor(data.length, PIECE, (start, end) -> {
-                if (Matrix.VECTORS) {
-                    VectorAdamW.update(data, grad, mw, vw, start, end, decay, keep, oneMinusBeta1, oneMinusBeta2, beta2f,
-                                       rootCorrection, epsf, stepSize);
-                } else {
-                    plainUpdate(data, grad, mw, vw, start, end, decay, keep, oneMinusBeta1, oneMinusBeta2, beta2f, rootCorrection,
-                                epsf, stepSize);
-                }
-            });
-        }
-    }
-
-    /**
-     * Numbers start to end of one weight, worked out in the same order as PyTorch and the Python version:
-     * m = m + (1 - beta1) * (grad - m); v = beta2 * v + (1 - beta2) * grad * grad;
-     * data -= step_size * m / (sqrt(v) / root_correction + eps).
-     * This is the update of the class comment, rearranged: m + (1 - beta1) * (grad - m) equals
-     * beta1 * m + (1 - beta1) * grad, and step_size and root_correction hold the two bias corrections.
-     */
-    static void plainUpdate(float[] data, float[] grad, float[] m, float[] v, int start, int end, boolean decay,
-                            float keep, float oneMinusBeta1, float oneMinusBeta2, float beta2, float rootCorrection, float eps,
-                            float stepSize) {
-        for (int i = start; i < end; i++) {
-            if (decay) {
-                data[i] *= keep;
-            }
-            m[i] += (grad[i] - m[i]) * oneMinusBeta1;  // the first average: beta1 * m + (1 - beta1) * grad
-            v[i] = v[i] * beta2 + grad[i] * oneMinusBeta2 * grad[i];  // the second average, of the squared gradient
-            float bottom = (float) Math.sqrt(v[i]) / rootCorrection + eps;
-            data[i] -= m[i] * stepSize / bottom;
+            Threads.parallelFor(data.length, PIECE, (start, end) ->
+                LOOP.update(data, grad, mw, vw, start, end, decay, keep, oneMinusBeta1, oneMinusBeta2, beta2f,
+                            rootCorrection, epsf, stepSize));
         }
     }
 
