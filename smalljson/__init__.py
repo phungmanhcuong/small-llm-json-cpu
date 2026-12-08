@@ -32,7 +32,7 @@ import sys
 # This file must not import NumPy, nor any module that does: the scripts import smalljson and call use_threads
 # before NumPy loads. tests/test_cli.py checks it.
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 DEFAULT_THREADS = 8  # the scripts' --threads when it is not given: the training server has 8 cores
 
 # NumPy hands matrix multiplication to a math library. That library reads its number of threads once, when

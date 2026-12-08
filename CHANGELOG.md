@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0: Java, a Matrix class and object-oriented programming applied (8 December 2026)
+
+Java only. The program does the same work as before and writes the same files, bit for bit; the Python code did not
+change.
+
+- **A `Matrix` class** ([`Matrix.java`](java/math/src/main/java/smalljson/math/Matrix.java)): an array with its rows
+  and columns, and the operations as methods: `a.times(b)`, `a.transpose()`, `a.plus(b)`, `a.minus(b)`,
+  `a.scaled(2f)`. Before, a product was `MatMul.multiply(a, b, m, k, n)` on loose arrays.
+- **More small classes in place of loose arrays:** `Shape` (a tensor's sizes), and in the new package
+  [`parts.values`](java/llm/src/main/java/smalljson/parts/values/): `TokenIds`, `Positions`, the attention masks
+  `CausalMask` and `PaddedMask`, and the rotary `Angles`. Each checks its sizes once, when it is made.
+- **Polymorphism in place of `if`:** a step of the model's run is a `LayerStep.Plain` or a `LayerStep.Gated`; a mask
+  is a `CausalMask` or a `PaddedMask` (no more "null means causal"); the matrix product and the AdamW loop each
+  have a plain and a vector version behind one interface.
+- **Private fields:** `Tensor`'s numbers and gradient (`data()`, `grad()`, `clearGrad()`, `setGrad()`),
+  `LeftPaddedBatch`, `TopK`. `ModelConfig` never changes once built: `ModelConfig.builder()...build()` checks the
+  settings.
+- **A new lesson:** [lesson 10](docs/learn/10-oop-in-java.md) goes through the ideas of object-oriented programming
+  on these classes, and says where each idea stops paying.
+
 ## 0.3.0: the key ideas on two pages (7 December 2026)
 
 The code now shows the key ideas of a language model in two short pages, in Python and in Java, with the same

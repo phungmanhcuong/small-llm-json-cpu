@@ -53,6 +53,12 @@ the model and the model may use the layers, never the other way round.
 | Strict scoring | an answer counts only if the whole JSON matches | [`evaluation/scorer.py`](../smalljson/parts/evaluation/scorer.py) | `evaluation.StrictScorer` | [6](learn/06-testing.md) |
 | Tensor | numbers that remember how they were made, so `backward()` can find every gradient | [`math/tensor.py`](../smalljson/math/tensor.py) | module `math`: `Tensor` | [5](learn/05-training.md) |
 
+**Java only: small classes in place of loose arrays.** Python passes NumPy arrays around. The Java version wraps
+its arrays in small classes that know their own layout: `math.Matrix` and `math.Shape`, and in `parts.values` the
+token numbers (`TokenIds`), the positions (`Positions`), the attention masks (`CausalMask`, `PaddedMask`) and the
+rotary angles (`Angles`). [Lesson 10](learn/10-oop-in-java.md) explains them, and the ideas of object-oriented
+programming with them.
+
 A good reading order: the two pages; then attention, feed-forward and the rest of `parts/model/`; then
 `parts/training/`; then the kinds. Read `parts/layers/functions.py` and `math/tensor.py` when you want to see how
 the math and the gradients work: they do what a library such as PyTorch would do, on NumPy alone.

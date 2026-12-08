@@ -27,6 +27,9 @@ detail of one of their steps. The Python version has the same two pages (`smallj
 | `scores` | the output layer: a score for each of the 49,152 tokens that could come next | `Linear` (tied to the embedding table) |
 | `write` | writing: take the best-scoring token, add it, run again; a cache keeps what was already read | `LeftPaddedBatch`, `KVCache` |
 
+New to object-oriented programming, or rusty? [Lesson 10](../docs/learn/10-oop-in-java.md) goes through its ideas
+(classes, private fields, interfaces, inheritance) on the classes of this code.
+
 The rest of this section follows the training page.
 
 The model starts from weights that were already trained on a lot of text, so it already writes fluent text.
@@ -136,7 +139,8 @@ The code reads from the top down: the two pages, then the parts they connect, th
 
 Two checks keep the levels honest. The build: a module sees only the modules it lists, so math code cannot use
 the language model. And `LevelsTest`: the core and the parts never use support or files; the parts never use the
-core; and inside the parts, the kinds may use the model and the model may use the layers, never the other way round.
+core; and inside the parts, the kinds may use the model, the model may use the layers, and all of them may use the
+small value classes, never the other way round.
 
 **The parts**, from the example to the score (after the pages, read them in this order):
 
@@ -147,6 +151,7 @@ core; and inside the parts, the kinds may use the model and the model may use th
 | `parts.training` | batches (which examples go together, and padding), the learning-rate schedule, AdamW, the settings, the run log |
 | `parts.model` | the transformer, one file per idea: `Attention`, `FeedForward`, `RMSNorm`, `RotaryEmbedding`, `Block` (one layer), `Backbone` (embeddings, 30 blocks, a final norm), `LanguageModel` (with the output layer), `KVCache`, `LeftPaddedBatch` |
 | `parts.layers` | weight tables and the model operations (linear, attention, softmax, ...), each with its gradient |
+| `parts.values` | small classes in place of loose arrays, each checked once when it is made: `TokenIds` and `Positions` (both a kind of `IntGrid`), the attention masks `CausalMask` and `PaddedMask`, the rotary `Angles` |
 | `parts.kinds` | the three kinds of model, one folder each: `dense` (the model as it was pretrained), `looped` (the top 15 layers run a second time; each second pass adds gate × its change to every token's numbers, where the gate is one learned number that starts at 0, so at first the looped model gives the same results as the dense one), `moe` (in every second layer, the feed-forward part becomes 4 copies, the experts, and a small router picks 2 of them for each token) |
 | `parts.evaluation` | strict scoring of written answers |
 
@@ -237,7 +242,8 @@ Some differences between Python and Java needed care:
 ## Speed
 
 Almost all of a training step is matrix multiplication. Python leaves it to NumPy's math library; here it is a
-loop written by hand, in two versions:
+loop written by hand, in two versions. Both do the same job behind one interface (`math.MatrixProduct`), and
+`Matrix.times` uses the one that fits how Java was started:
 
 - **Vector loops** (`math.VectorMatMul`), with the JDK's vector API: each step works on 4 numbers at once and
   keeps a 4 x 16 block of the result in the CPU's registers. The vector API is an "incubator" part of Java 17, so
@@ -287,6 +293,10 @@ On the training server (8 ARM cores, the one all runs used):
   a new sample of the same experiment, not a copy of a Python run.
 - **Unicode versions.** Java 17 knows Unicode 13; Python 3.12 knows Unicode 15. A character added in between could
   be cut into tokens differently. None of the test texts has one.
+- **Small classes in place of loose arrays.** Python passes NumPy arrays, which know their own shape. Java's plain
+  arrays do not, so the Java version wraps them: `Matrix` and `Shape` in `math`, and `TokenIds`, `Positions`, the
+  masks and `Angles` in `parts.values`. They change no result; [lesson 10](../docs/learn/10-oop-in-java.md) shows
+  what they are for.
 - **Not ported:** the engine's `@` operator (no model uses it) and the lessons' Python examples.
 
 ## Python and Java, side by side
@@ -300,9 +310,10 @@ Both versions have the same levels and the same ideas, so a file is easy to find
 | `parts/layers/` (`functions.py`, `layers.py`, `init.py`) | `parts.layers` (random numbers: `math.random.SeededRandom`) |
 | `parts/model/` (one file per idea) | `parts.model` (one class per idea) |
 | `parts/kinds/dense/`, `looped/`, `moe/` | `parts.kinds.dense`, `parts.kinds.looped`, `parts.kinds.moe` |
-| `parts/training/` (`adamw.py`, `batch.py`, `batcher.py`, `schedule.py`, `settings.py`, `run_log.py`) | `parts.training` (`AdamW` with `VectorAdamW`, `Batch`, `Batcher`, `Schedule`, `TrainingSettings`, `RunLog`) |
+| `parts/training/` (`adamw.py`, `batch.py`, `batcher.py`, `schedule.py`, `settings.py`, `run_log.py`) | `parts.training` (`AdamW` with its two loops, `PlainAdamW` and `VectorAdamW`; `Batch`, `Batcher`, `Schedule`, `TrainingSettings`, `RunLog`) |
+| NumPy arrays of token numbers, positions, masks, angles | `parts.values` (`TokenIds`, `Positions`, `CausalMask`, `PaddedMask`, `Angles`) |
 | `parts/evaluation/scorer.py` | `parts.evaluation.StrictScorer` |
-| `math/tensor.py`, `math/bfloat16.py` | module `math`: `Tensor` (with `MatMul`, `VectorMatMul`, `Broadcast`), `numbers.BFloat16` |
+| `math/tensor.py`, `math/bfloat16.py` | module `math`: `Tensor`, `Shape`, `Matrix` (with its two products, `MatMul` and `VectorMatMul`), `Broadcast`, `numbers.BFloat16` |
 | `support/checkpoint.py`, `weights.py`, `hub.py` | `support.storage` |
 | `support/data.py`, `phrasing.py` | `support.practicedata` (the `.jsonl` files: `support.storage.JsonlFile`) |
 | `support/gemini.py`, `support/results.py` | `support.gemini`, `support.results` |

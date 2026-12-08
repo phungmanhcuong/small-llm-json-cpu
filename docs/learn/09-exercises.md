@@ -55,5 +55,6 @@ python3 evaluate.py --model m_lr --tests data/test_same.jsonl data/test_new.json
 13. **A new field.** Add a `colour` field (for example "red boxes"). What has to change: `parts/data/task.py`, the
     phrasebook, the message writer, the checker, the scorer? Which tests would you write first?
 
-Back to the start: [Lesson 1](01-the-job.md) · Words you may not know: [glossary](../glossary.md) · Where
+Next, for the Java version: [Lesson 10, object-oriented programming again](10-oop-in-java.md) · Back to the
+start: [Lesson 1](01-the-job.md) · Words you may not know: [glossary](../glossary.md) · Where
 everything is in the code: [code tour](../code-tour.md)

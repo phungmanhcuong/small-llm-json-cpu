@@ -82,6 +82,10 @@ yourself. Every example in them is run by the tests, so they cannot go out of da
 | 8 | [Experiments and lessons](docs/learn/08-experiments.md) | what the runs showed, and how to read results honestly |
 | 9 | [Exercises](docs/learn/09-exercises.md) | change one thing, guess, check |
 
+For the Java version there is one more: [lesson 10, object-oriented programming again](docs/learn/10-oop-in-java.md),
+which shows classes, private fields, interfaces and inheritance on the real Java classes (its examples are Java, so
+the Python tests do not run them).
+
 Also: a [glossary](docs/glossary.md) of every term, and a [code tour](docs/code-tour.md) that shows where
 each idea lives in the code.
 
