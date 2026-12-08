@@ -37,7 +37,8 @@ What the class gives you:
   gave wrong numbers, or an error far from the cause.
 - **Code that reads like the math.** In [`Functions.linear`](../../java/llm/src/main/java/smalljson/parts/layers/Functions.java)
   the line is `w.times(all.transpose()).transpose()`, and the comment above it says the same thing.
-- **One place to look.** How a matrix is laid out in memory (row after row) is written once, in `Matrix`.
+- **One place to look.** How a matrix is laid out in memory (row after row) is the business of `Matrix` and the
+  two products behind it, and of nobody else.
 
 There are two ways to make a matrix, and the names say which is which. `new Matrix(array, rows, columns)` uses your
 array as it is: a view, with no copy. `Matrix.copyOf(array, from, rows, columns)` copies a piece of a longer array.
@@ -192,7 +193,9 @@ arrays, it did, and gave wrong numbers. Note that no method takes "an `IntGrid`"
 and lose this check.
 
 A parent can also fix the order of work and leave one step to its children. `AttentionMask` is an abstract
-class. Its method `answer(...)` is `abstract`: the parent has no answer, so each kind of mask must write its own.
+class. Two of its methods are `abstract`, so each kind of mask must write its own: `answer(...)` says whether one
+query may look at one key, and `ownRows()` says for how many rows of a batch the mask has answers of its own (0
+when every row gets the same answers).
 Its methods `allows(...)` and `rows(...)` are `final`: no child can change them. `allows` checks the places it is
 asked about, then calls `answer`. `rows` calls `answer` for every pair and checks the result the same way for
 every kind: no token may be left with nothing to look at. This is all of `CausalMask` that matters:
@@ -230,7 +233,7 @@ extend a class.
 ## 5. Objects that never change
 
 A `Shape`, a `TokenIds`, a `Positions`, a `PaddedMask` and a built `ModelConfig` never change after they are
-made. Their fields are `final`, and what they are given, they copy. Such objects are easy to reason about: you can
+made. Their fields are `final`, and the arrays they are given, they copy. Such objects are easy to reason about: you can
 hand one to any method and know it comes back the same.
 
 Three things in Java that look like "never changes" but are not:
@@ -238,8 +241,8 @@ Three things in Java that look like "never changes" but are not:
 - **`final` on an array field fixes the field, not the array.** `private final int[] sizes` can never point to
   another array, but code that holds the array can still write `sizes[0] = 5`. That is why `Shape` copies arrays
   in and out.
-- **A `record` with an array inside compares the arrays by identity**, not by their numbers. Two records with
-  equal arrays are not `equals`. So `Angles`, which holds two arrays, is a normal class with its own `equals`.
+- **A `record` with an array inside compares the arrays by identity**, not by their numbers. Two records that
+  hold two separate arrays with the same numbers are not `equals`. So `Angles`, which holds two arrays, is a normal class with its own `equals`.
   `LayerStep.Plain`, with two whole numbers, is a record.
 - **A view shares its array.** A `Matrix` is not in the list above. Its own operations never change it; they
   return a new matrix. But `tensor.asMatrix(rows, columns)` gives a `Matrix` on the tensor's own numbers, with no

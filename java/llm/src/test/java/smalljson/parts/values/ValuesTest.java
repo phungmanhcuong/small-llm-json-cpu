@@ -100,6 +100,8 @@ class ValuesTest {
         assertThrows(IllegalArgumentException.class, () -> mask.allows(0, 0, 0, 2, 3));  // asked as if it had 3 keys
         assertThrows(IndexOutOfBoundsException.class, () -> mask.allows(1, 0, 0, 2, 2));  // it has one row
         assertThrows(IndexOutOfBoundsException.class, () -> new CausalMask().allows(0, 3, 0, 3, 3));
+        assertThrows(IllegalArgumentException.class, () -> new CausalMask().allows(0, 0, 0, 3, 2));  // 3 queries, 2 keys
+        assertThrows(IllegalArgumentException.class, () -> new CausalMask().rows(1, 3, 2));
         PaddedMask blind = new PaddedMask(new boolean[][] {{true, false, false, false}}, 2);
         assertThrows(IllegalArgumentException.class, () -> blind.rows(1, 2, 2));  // the second query sees nothing
         assertThrows(IllegalArgumentException.class, () -> new PaddedMask(new boolean[][] {{true, true, true}}, 2));

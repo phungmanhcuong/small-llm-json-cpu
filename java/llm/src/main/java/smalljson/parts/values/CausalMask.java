@@ -11,6 +11,14 @@ public final class CausalMask extends AttentionMask {
         return key <= query + keys - queries;  // the queries are the last of the keys
     }
 
+    /** The queries are the last of the keys, so there cannot be more queries than keys. */
+    @Override
+    protected void checkSizes(int queries, int keys) {
+        if (queries > keys) {
+            throw new IllegalArgumentException(queries + " queries cannot be the last of " + keys + " keys");
+        }
+    }
+
     @Override
     protected int ownRows() {
         return 0;  // the same for every row
