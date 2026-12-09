@@ -335,3 +335,73 @@ def test_cross_entropy_refuses_targets_below_0():
     counted from the end, so the loss was quietly wrong. PyTorch skips it; this engine asks for the scored rows."""
     with pytest.raises(ValueError, match="below 0"):
         F.cross_entropy(Tensor(numbers(2, 5)), np.array([1, -100]))
+
+
+def test_dynamic_convolution_gradients():
+    """Every input's gradient against finite differences: with full reach, with a token that may not reach back
+    (reach 0 and 1), and with kept earlier tokens (as when writing)."""
+    full = np.array([[0, 1, 2, 3, 4]])
+    gradient_check(lambda x, z, mix, still: F.dyn_conv(x, z, mix, still, full),
+                   numbers(1, 5, 3), numbers(1, 5, 2), numbers(2, 4 * 3), numbers(4, 3))
+    cut = np.array([[0, 0, 1, 2, 3], [0, 1, 1, 0, 2]])  # padding and short reach in the middle of rows
+    gradient_check(lambda x, z, mix, still: F.dyn_conv(x, z, mix, still, cut),
+                   numbers(2, 5, 3), numbers(2, 5, 2), numbers(2, 4 * 3), numbers(4, 3))
+    earlier = numbers(1, 3, 3)
+    gradient_check(lambda x, z, mix, still: F.dyn_conv(x, z, mix, still, np.array([[3, 4]]), earlier),
+                   numbers(1, 2, 3), numbers(1, 2, 2), numbers(2, 4 * 3), numbers(4, 3))
+
+
+def test_dynamic_convolution_starts_as_nothing_and_never_looks_ahead():
+    """With mix and still at 0, the output is the input. A change to a later token changes nothing before it."""
+    x, z = numbers(2, 6, 4), numbers(2, 6, 3)
+    reach = np.broadcast_to(np.arange(6), (2, 6))
+    zero = F.dyn_conv(Tensor(x), Tensor(z), Tensor(np.zeros((3, 4 * 4))), Tensor(np.zeros((4, 4))), reach)
+    assert np.array_equal(zero.data, x)
+    mix, still = Tensor(numbers(3, 4 * 4)), Tensor(numbers(4, 4))
+    before = F.dyn_conv(Tensor(x), Tensor(z), mix, still, reach).data
+    later = x.copy()
+    later[:, 4] += 1.0
+    after = F.dyn_conv(Tensor(later), Tensor(z), mix, still, reach).data
+    assert np.array_equal(before[:, :4], after[:, :4])
+    assert not np.allclose(before[:, 4:], after[:, 4:])
+
+
+def test_dynamic_convolution_one_token_at_a_time_matches_the_whole_text():
+    """Writing feeds one token at a time, with the inputs of the last 3 tokens kept: the same output as running
+    the whole text at once."""
+    x, z = numbers(2, 7, 4), numbers(2, 7, 3)
+    mix, still = Tensor(numbers(3, 4 * 4)), Tensor(numbers(4, 4))
+    reach = np.broadcast_to(np.arange(7), (2, 7))
+    whole = F.dyn_conv(Tensor(x), Tensor(z), mix, still, reach).data
+    steps = []
+    for t in range(7):
+        earlier = x[:, max(0, t - 3):t]
+        steps.append(F.dyn_conv(Tensor(x[:, t:t + 1]), Tensor(z[:, t:t + 1]), mix, still, reach[:, t:t + 1],
+                                earlier).data)
+    assert np.allclose(np.concatenate(steps, axis=1), whole, rtol=1e-12, atol=1e-12)
+
+
+def test_dynamic_convolution_never_reaches_padding():
+    """Left padding, as when writing answers: a padded row gives its real tokens the same output as the same text
+    alone, because no token reaches back further than its position."""
+    x, z = numbers(1, 4, 3), numbers(1, 4, 2)
+    mix, still = Tensor(numbers(2, 4 * 3)), Tensor(numbers(4, 3))
+    alone = F.dyn_conv(Tensor(x), Tensor(z), mix, still, np.array([[0, 1, 2, 3]])).data
+    padded_x = np.concatenate((numbers(1, 2, 3) * 100, x), axis=1)  # two padding tokens with large numbers
+    padded_z = np.concatenate((numbers(1, 2, 2), z), axis=1)
+    padded = F.dyn_conv(Tensor(padded_x), Tensor(padded_z), mix, still, np.array([[0, 0, 0, 1, 2, 3]])).data
+    assert np.allclose(padded[:, 2:], alone, rtol=1e-12, atol=1e-12)
+
+
+def test_dynamic_convolution_matches_the_papers_pytorch_reference():
+    """Recorded with the authors' own reference function in PyTorch, 64-bit (recorders/record_dyn_conv.py): the
+    output and the gradient of every input."""
+    record = json.loads((REFERENCE.parent / "dyn_conv.json").read_text(encoding="utf-8"))
+    given = {name: np.array(value) for name, value in record["inputs"].items()}
+    tensors = {name: Tensor(given[name], requires_grad=True) for name in ("x", "z", "mix", "still")}
+    reach = np.broadcast_to(np.arange(given["x"].shape[1]), given["x"].shape[:2])
+    out = F.dyn_conv(tensors["x"], tensors["z"], tensors["mix"], tensors["still"], reach)
+    assert np.allclose(out.data, np.array(record["output"]), rtol=1e-12, atol=1e-12)
+    (out * Tensor(given["upstream"])).sum().backward()
+    for name, tensor in tensors.items():
+        assert np.allclose(tensor.grad, np.array(record["grads"][name]), rtol=1e-12, atol=1e-12), name

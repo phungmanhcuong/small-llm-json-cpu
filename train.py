@@ -29,7 +29,8 @@ from smalljson.support.data import JsonlFile
 from smalljson.support.hub import BASE_MODEL, model_folder
 
 # The command-line option that holds each setting of a kind ("start" is --loop-start), for the run record.
-OPTION_NAMES = {"loops": "loops", "start": "loop_start", "experts": "experts", "topk": "topk", "every": "moe_every"}
+OPTION_NAMES = {"loops": "loops", "start": "loop_start", "experts": "experts", "topk": "topk", "every": "moe_every",
+                "where": "conv_where", "rank": "conv_rank", "width": "conv_width"}
 
 
 def model_and_kind(options, cli):
@@ -39,7 +40,8 @@ def model_and_kind(options, cli):
     model, kind = base.load()
     if kind.name == "dense":  # start a new kind from the dense model
         settings = {"loop": {"loops": options.loops, "start": options.loop_start},
-                    "moe": {"experts": options.experts, "topk": options.topk, "every": options.moe_every}}
+                    "moe": {"experts": options.experts, "topk": options.topk, "every": options.moe_every},
+                    "dynconv": {"where": options.conv_where, "rank": options.conv_rank, "width": options.conv_width}}
         kind = ModelKind.from_dict({"arch": options.arch, **settings.get(options.arch, {})})
         kind.convert(model, options.seed)
     elif kind.name != options.arch:
@@ -55,13 +57,18 @@ def main():
     cli.add_argument("--extra", nargs="*", default=[], help="more training files, e.g. gemini/gemini_train.jsonl")
     cli.add_argument("--out", default="model")
     cli.add_argument("--model", default=BASE_MODEL, help=f"the model to start from: a folder, or {BASE_MODEL}")
-    cli.add_argument("--arch", choices=list(KINDS), default="dense", help="dense, loop or moe (smalljson/architectures/)")
+    cli.add_argument("--arch", choices=list(KINDS), default="dense",
+                     help="dense, loop, moe or dynconv (smalljson/parts/kinds/)")
     cli.add_argument("--loops", type=int, default=2, help="loop: how many times the top layers run")
     cli.add_argument("--loop-start", type=int, default=None, help="loop: first layer that runs again (default: top half)")
     cli.add_argument("--experts", type=int, default=4, help="moe: experts per MoE layer")
     cli.add_argument("--topk", type=int, default=2, help="moe: experts used per token")
     cli.add_argument("--moe-every", type=int, default=2, help="moe: every Nth layer gets experts")
     cli.add_argument("--balance", type=float, default=0.01, help="moe: weight of the load-balancing loss")
+    cli.add_argument("--conv-where", choices=("qkv", "all"), default="qkv",
+                     help="dynconv: after the query/key/value layers, or after every linear layer")
+    cli.add_argument("--conv-rank", type=int, default=16, help="dynconv: numbers per token that make its weights")
+    cli.add_argument("--conv-width", type=int, default=4, help="dynconv: tokens mixed (itself and the ones before)")
     cli.add_argument("--steps", type=int, default=None,
                      help="planned optimizer steps for --schedule steps (default 60); with --schedule time only an "
                           "upper limit (default: none)")

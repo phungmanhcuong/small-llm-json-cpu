@@ -9,7 +9,7 @@ from smalljson.core.model import hidden_states, write
 from smalljson.core.model import scores as output_scores
 from smalljson.math import no_grad
 from smalljson.math.bfloat16 import from_bfloat16, to_bfloat16
-from smalljson.parts.kinds import GatedPass, Looped, MixtureOfExperts, ModelKind
+from smalljson.parts.kinds import ConvLinear, GatedPass, Looped, MixtureOfExperts, ModelKind
 from smalljson.parts.layers import manual_seed
 from smalljson.parts.model import KVCache, LanguageModel, ModelConfig, RotaryEmbedding
 from smalljson.support.checkpoint import Checkpoint, read_config
@@ -19,7 +19,9 @@ TINY = Path(__file__).resolve().parent / "fixtures" / "tiny_llama"
 EXPECTED = json.loads((TINY / "expected.json").read_text(encoding="utf-8"))
 PROMPT = np.random.default_rng(1).integers(3, 96, (2, 12))
 KINDS = [{"arch": "dense"}, {"arch": "loop", "loops": 2, "start": None},
-         {"arch": "moe", "experts": 4, "topk": 2, "every": 2}]
+         {"arch": "moe", "experts": 4, "topk": 2, "every": 2},
+         {"arch": "dynconv", "where": "qkv", "rank": 4, "width": 4},
+         {"arch": "dynconv", "where": "all", "rank": 4, "width": 4}]
 
 
 def tiny(kind=None):
@@ -36,11 +38,15 @@ def scores(model, ids=PROMPT):
 
 
 def as_if_trained(model):
-    """Set every loop gate to 0.5, as training might: with gates at 0 the extra passes change nothing, so a test
-    could not tell whether they work."""
+    """Set every loop gate to 0.5, and give the dynamic convolutions small mixing weights, as training might: at 0
+    the extra passes and the convolutions change nothing, so a test could not tell whether they work."""
+    rng = np.random.default_rng(2)
     for module in model.modules():
         if isinstance(module, GatedPass):
             module.gate.data[...] = 0.5
+        if isinstance(module, ConvLinear):
+            module.conv_mix.data[...] = rng.normal(0.0, 0.3, module.conv_mix.shape)
+            module.conv_still.data[...] = rng.normal(0.0, 0.3, module.conv_still.shape)
     return model
 
 
@@ -65,7 +71,7 @@ def test_the_check_can_fail():
     assert np.abs(got - np.array(EXPECTED["logits"])).max() > 1e-3
 
 
-@pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
+@pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"] + k.get("where", ""))
 def test_a_batch_with_padding_writes_what_each_prompt_writes_alone(kind):
     model = as_if_trained(tiny(kind))
     prompts = [[5, 17, 42, 9, 77, 3], [60, 2, 33], [8, 91, 14, 72, 5, 46, 39, 27, 11]]
@@ -73,7 +79,7 @@ def test_a_batch_with_padding_writes_what_each_prompt_writes_alone(kind):
     assert write(model, prompts, end_id=-1, pad_id=0, max_new_tokens=8) == alone
 
 
-@pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
+@pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"] + k.get("where", ""))
 def test_same_scores_with_and_without_the_cache(kind):
     # Each pass needs its own cache entry; sharing one mixes up the keys and values. Comparing generated tokens
     # missed that once (the tiny model's choices did not change). Comparing the scores themselves catches it.
@@ -95,6 +101,16 @@ def test_moe_starts_with_the_dense_answers():
         hidden_states(moe, PROMPT)
         extra = training_pass.extra_loss()
     assert extra.item() > 0  # in training mode, the experts also give a load-balancing loss
+
+
+@pytest.mark.parametrize("kind", KINDS[3:], ids=lambda k: k["where"])
+def test_dynconv_starts_with_the_dense_answers_and_then_changes_them(kind):
+    """The convolutions start at 0, so the model starts with exactly the dense answers. With mixing weights
+    (as_if_trained) the answers change: the convolutions really run."""
+    before = scores(tiny())
+    conv = tiny(kind)
+    assert np.allclose(scores(conv), before, atol=1e-6)
+    assert not np.allclose(scores(as_if_trained(conv)), before, atol=1e-3)
 
 
 def test_moe_sends_only_real_tokens_to_the_experts():
@@ -129,7 +145,7 @@ def test_loop_starts_with_the_dense_answers_and_runs_the_top_half_again():
     assert not np.allclose(scores(as_if_trained(loop)), before, atol=1e-3)  # the extra passes do count
 
 
-@pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
+@pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"] + k.get("where", ""))
 def test_save_and_load_keep_the_answers(tmp_path, kind):
     model = as_if_trained(tiny(kind))
     before = scores(model)
@@ -139,7 +155,7 @@ def test_save_and_load_keep_the_answers(tmp_path, kind):
     assert np.allclose(scores(loaded), before, atol=1e-6)
 
 
-@pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"])
+@pytest.mark.parametrize("kind", KINDS, ids=lambda k: k["arch"] + k.get("where", ""))
 def test_16_bit_export_loses_only_the_rounding(tmp_path, kind):
     """The release stores weights at 16 bits (bfloat16) to halve the download. Loading turns them back into
     32-bit numbers, which must equal the original weights rounded to 16 bits: the file loses nothing else."""

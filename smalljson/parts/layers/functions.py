@@ -10,6 +10,7 @@ watch how the result changes).
     rotary, attention          positions and attention
     cross_entropy              the loss
     topk, index_add, cat       picking and joining, for the mixture of experts
+    dyn_conv                   a short convolution whose weights each token makes (the dynconv kind)
 """
 import math
 
@@ -204,3 +205,49 @@ def cat(tensors, axis=0):
     cuts = np.cumsum([t.shape[axis] for t in tensors])[:-1]
     return result(np.concatenate([t.data for t in tensors], axis=axis), tuple(tensors),
                   lambda g: tuple(np.split(g, cuts, axis=axis)))
+
+
+def dyn_conv(x, z, mix, still, reach, earlier=None):
+    """A dynamic short convolution ("Dynamic Short Convolutions Improve Transformers", Sieberling, Runwal, Panda,
+    Kim, NeurIPS 2026). Each number of a token is mixed with the same number of the W - 1 tokens before it, with
+    weights that the token makes for itself:
+
+        y[t] = x[t] + sum over k = 0 .. W-1 of (G[t, k] + still[k]) * x[t - k]      (one weight per number)
+        G[t] = z[t] @ mix, read as W rows of D weights
+
+    x: (rows, length, D), the numbers to mix. z: (rows, length, R), a short summary of each token (a small linear
+    layer makes it). mix: (R, W * D). still: (W, D), the same for every token. reach: (rows, length) whole numbers,
+    how many earlier tokens each token may reach back to (its position: padding and the time before the text are
+    never reached). earlier: (rows, H, D) or None, the inputs of up to W - 1 tokens before x, kept from earlier
+    writing steps; they get no gradient.
+
+    The paper's code works the same way: the filters are made again in the backward step, not kept. Gradients,
+    with xs[k] = x shifted back by k (0 where it may not reach) and f[k] = G[:, :, k] + still[k]:
+        x gets the gradient itself, plus each grad * f[k] moved forward by k; z gets (grad * xs[k]) @ mix[k].T,
+        added up over k; mix[k] gets z.T @ (grad * xs[k]); still[k] gets grad * xs[k], added up over the tokens."""
+    rows, length, width = x.shape
+    taps = still.shape[0]
+    kept = np.zeros((rows, 0, width), dtype=x.dtype) if earlier is None else np.asarray(earlier, dtype=x.dtype)
+    held = kept.shape[1]
+    # Zeros for the time before the kept tokens, then the kept tokens, then x: a token at place t of x is at
+    # place lead + t, and the tap k of it reads place lead + t - k.
+    lead = taps - 1 + held
+    padded = np.concatenate((np.zeros((rows, taps - 1, width), dtype=x.dtype), kept, x.data), axis=1)
+    may = [(np.asarray(reach) >= k)[..., None] for k in range(taps)]  # (rows, length, 1) per tap
+    shifted = [padded[:, lead - k:lead - k + length] * may[k] for k in range(taps)]
+    made = (z.data @ mix.data).reshape(rows, length, taps, width)
+    filters = [made[:, :, k] + still.data[k] for k in range(taps)]
+    out = x.data + sum(filters[k] * shifted[k] for k in range(taps))
+
+    def pass_back(g):
+        per_tap = [g * shifted[k] for k in range(taps)]  # the gradient of each tap's weights
+        d_made = np.stack(per_tap, axis=2).reshape(rows, length, taps * width)
+        d_z = d_made @ mix.data.T
+        d_mix = z.data.reshape(-1, z.shape[-1]).T @ d_made.reshape(-1, taps * width)
+        d_still = np.stack([tap.sum(axis=(0, 1)) for tap in per_tap])
+        d_padded = np.zeros_like(padded)
+        for k in range(taps):
+            d_padded[:, lead - k:lead - k + length] += g * filters[k] * may[k]
+        d_x = g + d_padded[:, lead:]
+        return d_x, d_z, d_mix, d_still
+    return result(out, (x, z, mix, still), pass_back)
