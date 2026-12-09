@@ -48,6 +48,22 @@ def test_train_a_new_kind_then_continue_it(lab):
     assert again.returncode == 0 and "SPEED" in again.stdout, again.stderr
 
 
+def test_train_a_dynamic_convolution_model(lab):
+    """The dynconv kind trains through train.py: its settings are recorded and saved, and training moves the mixing
+    weights away from 0 (where they start)."""
+    done = run("train.py", "--data", lab / "data", "--model", lab / "base", "--out", lab / "dynconv",
+               "--arch", "dynconv", "--conv-where", "all", "--conv-rank", "4", "--steps", "2", "--batch", "4",
+               "--threads", "2")
+    assert done.returncode == 0, done.stderr
+    run_record = json.loads((lab / "dynconv" / "run.json").read_text())
+    assert run_record["arch"] == {"arch": "dynconv", "where": "all", "rank": 4, "width": 4}
+    assert run_record["steps_done"] == 2
+    model, kind = Checkpoint(lab / "dynconv").load()
+    assert kind.name == "dynconv"
+    mixes = [weight for name, weight in model.named_parameters() if name.endswith("conv_mix")]
+    assert len(mixes) == 2 * 7 and any(abs(weight.data).max() > 0 for weight in mixes)
+
+
 def test_a_model_of_another_kind_is_refused(lab):
     """Gemini review, round 1: train.py used to convert an MoE model again, or save it as dense."""
     if not (lab / "moe").exists():

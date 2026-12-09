@@ -33,7 +33,8 @@ import smalljson.text.PythonFormat;
 public final class Train {
     public static final String USAGE = String.join("\n",
         "train [--data data] [--extra FILE ...] [--out model] [--model " + ModelFiles.BASE_MODEL + "]",
-        "      [--arch dense|loop|moe] [--loops 2] [--loop-start N] [--experts 4] [--topk 2] [--moe-every 2]",
+        "      [--arch dense|loop|moe|dynconv] [--loops 2] [--loop-start N] [--experts 4] [--topk 2] [--moe-every 2]",
+        "      [--conv-where qkv|all] [--conv-rank 16] [--conv-width 4]",
         "      [--balance 0.01] [--steps N] [--minutes 9.5] [--batch 8] [--lr 2e-4] [--warmup 5]",
         "      [--schedule steps|time] [--train-layers 0] [--threads 8] [--seed 0] [--speedtest 0]",
         "  Examples:",
@@ -44,7 +45,8 @@ public final class Train {
     /** The command-line option that holds each setting of a kind ("start" is --loop-start), for the run record. */
     private static final Map<String, String> OPTION_NAMES = Map.of("loops", "loops", "start", "loop_start",
                                                                    "experts", "experts", "topk", "topk",
-                                                                   "every", "moe_every");
+                                                                   "every", "moe_every", "where", "conv_where",
+                                                                   "rank", "conv_rank", "width", "conv_width");
 
     private Train() {
     }
@@ -63,6 +65,9 @@ public final class Train {
         o.put("topk", options.intValue("--topk", 2));
         o.put("moe_every", options.intValue("--moe-every", 2));
         o.put("balance", options.doubleValue("--balance", 0.01));
+        o.put("conv_where", options.value("--conv-where", "qkv"));
+        o.put("conv_rank", options.intValue("--conv-rank", 16));
+        o.put("conv_width", options.intValue("--conv-width", 4));
         o.put("steps", options.optionalInt("--steps"));
         o.put("minutes", options.doubleValue("--minutes", 9.5));
         o.put("batch", options.intValue("--batch", 8));
@@ -75,8 +80,8 @@ public final class Train {
         o.put("speedtest", options.intValue("--speedtest", 0));
         options.positionals(0, 0);
         String arch = (String) o.get("arch");
-        if (!List.of("dense", "loop", "moe").contains(arch)) {
-            throw new Arguments.UsageError("--arch must be dense, loop or moe");
+        if (!List.of("dense", "loop", "moe", "dynconv").contains(arch)) {
+            throw new Arguments.UsageError("--arch must be dense, loop, moe or dynconv");
         }
         if (!List.of("steps", "time").contains(o.get("schedule"))) {
             throw new Arguments.UsageError("--schedule must be steps or time");
@@ -124,6 +129,10 @@ public final class Train {
                 wanted.put("experts", ((Integer) o.get("experts")).longValue());
                 wanted.put("topk", ((Integer) o.get("topk")).longValue());
                 wanted.put("every", ((Integer) o.get("moe_every")).longValue());
+            } else if (arch.equals("dynconv")) {
+                wanted.put("where", o.get("conv_where"));
+                wanted.put("rank", ((Integer) o.get("conv_rank")).longValue());
+                wanted.put("width", ((Integer) o.get("conv_width")).longValue());
             }
             kind = ModelKinds.fromMap(wanted);
             kind.convert(model, (Integer) o.get("seed"));

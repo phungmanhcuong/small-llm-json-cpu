@@ -106,6 +106,21 @@ class CliTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void trainADynamicConvolutionModel() throws IOException {  // its settings are recorded with the run
+        Output done = run("train", "--data", lab.resolve("data"), "--model", lab.resolve("base"), "--out",
+                          lab.resolve("dynconv"), "--arch", "dynconv", "--conv-where", "all", "--conv-rank", "4",
+                          "--steps", "2", "--batch", "4", "--threads", "2");
+        assertEquals(0, done.code(), done.err());
+        Map<String, Object> record = json(lab.resolve("dynconv/run.json"));
+        Map<String, Object> arch = (Map<String, Object>) record.get("arch");
+        assertEquals("dynconv", arch.get("arch"));
+        assertEquals("all", arch.get("where"));
+        assertEquals(4L, ((Number) arch.get("rank")).longValue());
+        assertEquals(2L, ((Number) record.get("steps_done")).longValue());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void trainANewKindThenContinueIt() throws IOException {
         trainMoe();
         Map<String, Object> record = json(lab.resolve("moe/run.json"));
