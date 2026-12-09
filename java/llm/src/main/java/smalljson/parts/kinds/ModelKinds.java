@@ -31,6 +31,10 @@ public final class ModelKinds {
                                         whole(values.getOrDefault("every", 2L)));
         }
         if ("dynconv".equals(name)) {
+            if (Boolean.FALSE.equals(values.get("dynamic"))) {
+                throw new IllegalArgumentException("the static control of dynconv (\"dynamic\": false) runs in the "
+                                                   + "Python engine only");
+            }
             return new DynamicConv((String) values.getOrDefault("where", "qkv"),
                                    whole(values.getOrDefault("rank", 16L)), whole(values.getOrDefault("width", 4L)));
         }

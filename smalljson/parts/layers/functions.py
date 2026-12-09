@@ -228,26 +228,34 @@ def dyn_conv(x, z, mix, still, reach, earlier=None):
     rows, length, width = x.shape
     taps = still.shape[0]
     kept = np.zeros((rows, 0, width), dtype=x.dtype) if earlier is None else np.asarray(earlier, dtype=x.dtype)
-    held = kept.shape[1]
     # Zeros for the time before the kept tokens, then the kept tokens, then x: a token at place t of x is at
     # place lead + t, and the tap k of it reads place lead + t - k.
-    lead = taps - 1 + held
+    lead = taps - 1 + kept.shape[1]
     padded = np.concatenate((np.zeros((rows, taps - 1, width), dtype=x.dtype), kept, x.data), axis=1)
-    may = [(np.asarray(reach) >= k)[..., None] for k in range(taps)]  # (rows, length, 1) per tap
-    shifted = [padded[:, lead - k:lead - k + length] * may[k] for k in range(taps)]
-    made = (z.data @ mix.data).reshape(rows, length, taps, width)
-    filters = [made[:, :, k] + still.data[k] for k in range(taps)]
-    out = x.data + sum(filters[k] * shifted[k] for k in range(taps))
+    may = np.asarray(reach)[..., None]  # (rows, length, 1): tap k may be used where k <= reach
+
+    def tap(k):
+        """x shifted back by k places, 0 where the token may not reach that far."""
+        return padded[:, lead - k:lead - k + length] * (may >= k)
+
+    def filters():
+        """Each token's own mixing weights plus the still ones: (rows, length, taps, width). Made again in the
+        backward step instead of kept: they are taps times bigger than x."""
+        return (z.data @ mix.data).reshape(rows, length, taps, width) + still.data
+
+    made = filters()
+    out = x.data + sum(made[:, :, k] * tap(k) for k in range(taps))
+    del made
 
     def pass_back(g):
-        per_tap = [g * shifted[k] for k in range(taps)]  # the gradient of each tap's weights
+        made = filters()
+        per_tap = [g * tap(k) for k in range(taps)]  # the gradient of each tap's weights
         d_made = np.stack(per_tap, axis=2).reshape(rows, length, taps * width)
         d_z = d_made @ mix.data.T
         d_mix = z.data.reshape(-1, z.shape[-1]).T @ d_made.reshape(-1, taps * width)
-        d_still = np.stack([tap.sum(axis=(0, 1)) for tap in per_tap])
+        d_still = np.stack([part.sum(axis=(0, 1)) for part in per_tap])
         d_padded = np.zeros_like(padded)
         for k in range(taps):
-            d_padded[:, lead - k:lead - k + length] += g * filters[k] * may[k]
-        d_x = g + d_padded[:, lead:]
-        return d_x, d_z, d_mix, d_still
+            d_padded[:, lead - k:lead - k + length] += g * made[:, :, k] * (may >= k)
+        return g + d_padded[:, lead:], d_z, d_mix, d_still
     return result(out, (x, z, mix, still), pass_back)

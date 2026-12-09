@@ -93,6 +93,29 @@ def test_same_scores_with_and_without_the_cache(kind):
     assert np.allclose(full, step, atol=1e-5)
 
 
+@pytest.mark.parametrize("kind", KINDS[3:], ids=lambda k: k["where"])
+def test_dynconv_cache_with_several_new_tokens_matches_the_whole_text(kind):
+    """Gemini code review, round 1: the convolutions must mix in the kept tokens also when a run goes on with more
+    than one new token (9 tokens, then 3), not only one at a time."""
+    model = as_if_trained(tiny(kind))
+    with no_grad():
+        full = output_scores(model, hidden_states(model, PROMPT)).data[:, -3:]
+        cache = KVCache()
+        hidden_states(model, PROMPT[:, :9], cache=cache)
+        rest = hidden_states(model, PROMPT[:, 9:], np.broadcast_to(np.arange(9, 12), (2, 3)), cache=cache)
+        step = model.lm_head(rest).data
+    assert np.allclose(full, step, atol=1e-5)
+
+
+def test_dynconv_static_control_has_only_the_still_weights():
+    """The static control (dynamic False) has one set of mixing weights per layer and none of the token's own; it
+    starts with the dense answers too."""
+    static = tiny({"arch": "dynconv", "where": "qkv", "rank": 4, "width": 4, "dynamic": False})
+    names = [name for name, _ in static.named_parameters() if ".conv_" in name]
+    assert names and all(name.endswith("conv_still") for name in names)
+    assert np.allclose(scores(static), scores(tiny()), atol=1e-6)
+
+
 def test_moe_starts_with_the_dense_answers():
     before = scores(tiny())
     moe = tiny(KINDS[2])

@@ -16,8 +16,9 @@ import smalljson.parts.layers.Parameter;
  * conv_still  (taps, outputs)         mixing weights that every token uses (0 at first)
  * </pre>
  *
- * When writing, the model reads one new token at a time; the layer keeps the outputs of the last taps - 1 tokens so
- * the new token can mix them in (the same answer as running the whole text).
+ * When writing, the model reads the prompt, then one new token at a time; the layer keeps the outputs of the last
+ * taps - 1 tokens so the new tokens can mix them in (the same answer as running the whole text). A run that goes on
+ * from earlier tokens (its first token is past position 0) uses them; any other run starts afresh.
  */
 public final class ConvLinear extends Linear {
     private final Parameter convIn;
@@ -58,8 +59,10 @@ public final class ConvLinear extends Linear {
         int[] reach = places.now(rows, length);
         float[] earlier = null;
         int held = 0;
-        if (length == 1 && kept != null && kept.length == rows * keptTokens * width && min(reach) > 0) {
-            earlier = kept;  // writing, one new token: the tokens before it were kept
+        if (kept != null && kept.length == rows * keptTokens * width && firstColumnMin(reach, rows, length) > 0) {
+            // Writing goes on from the tokens before (no row starts at position 0): mix in the kept ones. A run that
+            // starts a text (training, or the whole prompt) starts at position 0 and keeps nothing from before.
+            earlier = kept;
             held = keptTokens;
         }
         Tensor y = Functions.dynConv(out, summary, convMix, convStill, reach, earlier, held);
@@ -87,10 +90,11 @@ public final class ConvLinear extends Linear {
         keptTokens = count;
     }
 
-    private static int min(int[] values) {
+    /** The smallest position among the first tokens of the rows. */
+    private static int firstColumnMin(int[] reach, int rows, int length) {
         int least = Integer.MAX_VALUE;
-        for (int value : values) {
-            least = Math.min(least, value);
+        for (int r = 0; r < rows; r++) {
+            least = Math.min(least, reach[r * length]);
         }
         return least;
     }

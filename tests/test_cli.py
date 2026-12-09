@@ -56,7 +56,7 @@ def test_train_a_dynamic_convolution_model(lab):
                "--threads", "2")
     assert done.returncode == 0, done.stderr
     run_record = json.loads((lab / "dynconv" / "run.json").read_text())
-    assert run_record["arch"] == {"arch": "dynconv", "where": "all", "rank": 4, "width": 4}
+    assert run_record["arch"] == {"arch": "dynconv", "where": "all", "rank": 4, "width": 4, "dynamic": True}
     assert run_record["steps_done"] == 2
     model, kind = Checkpoint(lab / "dynconv").load()
     assert kind.name == "dynconv"

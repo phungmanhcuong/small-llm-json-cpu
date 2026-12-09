@@ -30,7 +30,7 @@ from smalljson.support.hub import BASE_MODEL, model_folder
 
 # The command-line option that holds each setting of a kind ("start" is --loop-start), for the run record.
 OPTION_NAMES = {"loops": "loops", "start": "loop_start", "experts": "experts", "topk": "topk", "every": "moe_every",
-                "where": "conv_where", "rank": "conv_rank", "width": "conv_width"}
+                "where": "conv_where", "rank": "conv_rank", "width": "conv_width", "dynamic": "conv_dynamic"}
 
 
 def model_and_kind(options, cli):
@@ -41,7 +41,8 @@ def model_and_kind(options, cli):
     if kind.name == "dense":  # start a new kind from the dense model
         settings = {"loop": {"loops": options.loops, "start": options.loop_start},
                     "moe": {"experts": options.experts, "topk": options.topk, "every": options.moe_every},
-                    "dynconv": {"where": options.conv_where, "rank": options.conv_rank, "width": options.conv_width}}
+                    "dynconv": {"where": options.conv_where, "rank": options.conv_rank, "width": options.conv_width,
+                                "dynamic": not options.conv_static}}
         kind = ModelKind.from_dict({"arch": options.arch, **settings.get(options.arch, {})})
         kind.convert(model, options.seed)
     elif kind.name != options.arch:
@@ -69,6 +70,8 @@ def main():
                      help="dynconv: after the query/key/value layers, or after every linear layer")
     cli.add_argument("--conv-rank", type=int, default=16, help="dynconv: numbers per token that make its weights")
     cli.add_argument("--conv-width", type=int, default=4, help="dynconv: tokens mixed (itself and the ones before)")
+    cli.add_argument("--conv-static", action="store_true",
+                     help="dynconv: one set of mixing weights for every token (the paper's static baseline)")
     cli.add_argument("--steps", type=int, default=None,
                      help="planned optimizer steps for --schedule steps (default 60); with --schedule time only an "
                           "upper limit (default: none)")

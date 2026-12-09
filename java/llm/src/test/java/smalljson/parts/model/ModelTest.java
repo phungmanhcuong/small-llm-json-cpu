@@ -233,6 +233,12 @@ class ModelTest {
     }
 
     @Test
+    void theStaticControlOfDynconvIsRefused() {  // it runs in the Python engine only
+        assertThrows(IllegalArgumentException.class,
+            () -> ModelKinds.fromMap(Map.of("arch", "dynconv", "where", "qkv", "dynamic", false)));
+    }
+
+    @Test
     void dynconvStartsWithTheDenseAnswersAndThenChangesThem() {  // the convolutions start at 0, then really run
         float[] before = scores(tiny(), PROMPT);
         for (Map<String, Object> kind : KINDS.subList(3, 5)) {
