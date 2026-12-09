@@ -67,4 +67,8 @@ reading the whole text.
 
 ## Results
 
-The comparison runs are under way; this section gets their numbers.
+The comparison runs are under way; this section gets their numbers when all three seeds are done. Each of the four
+versions (plain, after Q, K and V, the static control, after every linear layer) fine-tunes SmolLM2 for 150 steps
+with seeds 0, 1 and 2, then answers the three test files. The plain model's score on new patterns already moved by
+twelve points between two seeds, so one seed cannot rank the versions. The training times come from the runs on a
+quiet machine only: the machine was shared during part of seed 1, and that slows a step, not what the model learns.

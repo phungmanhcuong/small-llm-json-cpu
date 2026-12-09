@@ -45,4 +45,15 @@ weights over them; for a model that starts from nothing they would make the firs
 
 ## Results
 
-The comparison runs come next; this section gets their numbers.
+The runs are under way on an 8-core CPU; this section gets their numbers when every seed is done. The plan:
+
+- **The big test.** 100,000 new messages, none of them in any training file: 50,000 written like the training
+  messages, and 50,000 with sentence patterns and places no model trained on. With 50,000 messages a score is
+  accurate to under half a point; with the usual 200 it is up to seven points either way.
+- **Two sides, three seeds each.** The tiny model from scratch (the three commands above, init and training seeds
+  0, 1 and 2), and SmolLM2 fine-tuned for 150 steps (the plain runs of lesson 11, seeds 0, 1 and 2). Both answer the
+  100,000 messages and the three usual test files.
+- **Dynamic convolutions from scratch.** The tiny model again, with each version of lesson 11 (after Q, K and V; the
+  static control; after every linear layer), three seeds each, the same settings as the plain tiny model.
+
+The tiny model's learning rate and step count are a first guess, not tuned yet.
