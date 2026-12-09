@@ -10,7 +10,7 @@ import smalljson.parts.values.Positions;
  * Pair i turns at its own speed: theta^(-2i / head_dim) radians per position. Llama, and so SmolLM2, pairs number
  * i with number i + head_dim/2. It has no weights: the angles follow from the positions alone.
  */
-public final class RotaryEmbedding extends Module {
+public class RotaryEmbedding extends Module {
     private final int headDim;
     private double theta;
 

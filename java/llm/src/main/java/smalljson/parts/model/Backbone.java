@@ -18,7 +18,7 @@ public class Backbone extends Module {
     private final Embedding embedTokens;
     private final ModuleList<Block> layers;
     private final RMSNorm norm;
-    private final RotaryEmbedding rotary;
+    private RotaryEmbedding rotary;
 
     public Backbone(Embedding embedTokens, ModuleList<Block> layers, RMSNorm norm, RotaryEmbedding rotary) {
         this.embedTokens = part("embed_tokens", embedTokens);
@@ -52,6 +52,11 @@ public class Backbone extends Module {
 
     public RotaryEmbedding rotary() {
         return rotary;
+    }
+
+    /** Replaces the rotary step (the dynconv kind records the positions on their way through); its name stays. */
+    public void setRotary(RotaryEmbedding replacement) {
+        rotary = part("rotary", replacement);
     }
 
     /**

@@ -555,4 +555,136 @@ public final class Functions {
             return pieces;
         });
     }
+
+    /**
+     * A dynamic short convolution ("Dynamic Short Convolutions Improve Transformers", Sieberling, Runwal, Panda,
+     * Kim, NeurIPS 2026), as functions.py's dyn_conv. Each number of a token is mixed with the same number of the
+     * taps - 1 tokens before it, with weights the token makes for itself:
+     *
+     * <pre>
+     * y[t] = x[t] + sum over k = 0 .. taps-1 of (made[t, k] + still[k]) * x[t - k]      (one weight per number)
+     * made[t] = z[t] . mix, read as taps rows of width weights
+     * </pre>
+     *
+     * x: (rows, length, width). z: (rows, length, rank). mix: (rank, taps * width). still: (taps, width). reach:
+     * rows * length whole numbers, how many earlier tokens each token may reach back to (its position).
+     * earlier: rows * held * width numbers kept from earlier writing steps (no gradient), or null with held 0.
+     */
+    public static Tensor dynConv(Tensor x, Tensor z, Tensor mix, Tensor still, int[] reach, float[] earlier,
+                                 int held) {
+        int rows = x.dim(0);
+        int length = x.dim(1);
+        int width = x.dim(2);
+        int rank = z.dim(2);
+        int taps = still.dim(0);
+        int tokens = rows * length;
+        if (reach.length != tokens || (earlier == null ? held != 0 : earlier.length != rows * held * width)) {
+            throw new IllegalArgumentException("dynConv: reach or the kept tokens do not fit x");
+        }
+        float[] xs = x.data();
+        float[] zs = z.data();
+        float[] ms = mix.data();
+        float[] ss = still.data();
+        float[] made = new float[tokens * taps * width];  // each token's own mixing weights, still ones added
+        float[] out = new float[tokens * width];
+        Threads.parallelFor(tokens, 1, (first, last) -> {
+            for (int token = first; token < last; token++) {
+                int row = token / length;
+                int t = token % length;
+                int base = token * taps * width;
+                for (int k = 0; k < taps * width; k++) {
+                    made[base + k] = ss[k];
+                }
+                for (int j = 0; j < rank; j++) {
+                    float zj = zs[token * rank + j];
+                    int from = j * taps * width;
+                    for (int k = 0; k < taps * width; k++) {
+                        made[base + k] += zj * ms[from + k];
+                    }
+                }
+                for (int d = 0; d < width; d++) {
+                    out[token * width + d] = xs[token * width + d];
+                }
+                for (int k = 0; k < taps && k <= reach[token]; k++) {
+                    int source = sourceAt(row, t - k, length, width, held);
+                    float[] values = t - k >= 0 ? xs : earlier;
+                    if (source < 0) {
+                        continue;
+                    }
+                    for (int d = 0; d < width; d++) {
+                        out[token * width + d] += made[base + k * width + d] * values[source + d];
+                    }
+                }
+            }
+        });
+        return Tensor.result(out, x.shape(), new Tensor[] {x, z, mix, still}, g -> {
+            // the gradient of each token's mixing weights: grad * the number it mixed in (0 where it may not reach)
+            float[] dMade = new float[made.length];
+            float[] dz = new float[zs.length];
+            float[] dx = new float[xs.length];
+            Threads.parallelFor(tokens, 1, (first, last) -> {
+                for (int token = first; token < last; token++) {
+                    int row = token / length;
+                    int t = token % length;
+                    int base = token * taps * width;
+                    for (int k = 0; k < taps && k <= reach[token]; k++) {
+                        int source = sourceAt(row, t - k, length, width, held);
+                        float[] values = t - k >= 0 ? xs : earlier;
+                        if (source < 0) {
+                            continue;
+                        }
+                        for (int d = 0; d < width; d++) {
+                            dMade[base + k * width + d] = g[token * width + d] * values[source + d];
+                        }
+                    }
+                    for (int j = 0; j < rank; j++) {
+                        float sum = 0f;
+                        int from = j * taps * width;
+                        for (int k = 0; k < taps * width; k++) {
+                            sum += dMade[base + k] * ms[from + k];
+                        }
+                        dz[token * rank + j] = sum;
+                    }
+                    // x[t] was mixed into the tokens t, t+1, .., t+taps-1 that reach back to it
+                    for (int d = 0; d < width; d++) {
+                        dx[token * width + d] = g[token * width + d];
+                    }
+                    for (int k = 0; k < taps && t + k < length; k++) {
+                        int later = token + k;
+                        if (k > reach[later]) {
+                            continue;
+                        }
+                        int laterBase = later * taps * width;
+                        for (int d = 0; d < width; d++) {
+                            dx[token * width + d] += g[later * width + d] * made[laterBase + k * width + d];
+                        }
+                    }
+                }
+            });
+            float[] dMix = new float[ms.length];
+            float[] dStill = new float[ss.length];
+            Threads.parallelFor(taps * width, 64, (first, last) -> {  // each column on its own: no two pieces add
+                for (int token = 0; token < tokens; token++) {          // into the same number
+                    int base = token * taps * width;
+                    for (int c = first; c < last; c++) {
+                        float dm = dMade[base + c];
+                        dStill[c] += dm;
+                        for (int j = 0; j < rank; j++) {
+                            dMix[j * taps * width + c] += zs[token * rank + j] * dm;
+                        }
+                    }
+                }
+            });
+            return new float[][] {dx, dz, dMix, dStill};
+        });
+    }
+
+    /** Where the input of row's token at place p starts: in x for p >= 0, in the kept tokens below, -1 before them. */
+    private static int sourceAt(int row, int p, int length, int width, int held) {
+        if (p >= 0) {
+            return (row * length + p) * width;
+        }
+        int kept = held + p;
+        return kept >= 0 ? (row * held + kept) * width : -1;
+    }
 }

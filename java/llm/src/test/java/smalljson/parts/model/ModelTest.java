@@ -27,6 +27,7 @@ import smalljson.parts.values.CausalMask;
 import smalljson.parts.values.Positions;
 import smalljson.parts.values.TokenIds;
 import smalljson.parts.kinds.ModelKinds;
+import smalljson.parts.kinds.dynconv.ConvLinear;
 import smalljson.parts.kinds.looped.Looped.GatedPass;
 import smalljson.parts.kinds.looped.Looped.LoopedBackbone;
 import smalljson.parts.kinds.looped.Looped;
@@ -48,7 +49,9 @@ class ModelTest {
                                            {60, 2, 33, 33, 8, 91, 14, 72, 5, 46, 39, 27}};
     private static final List<Map<String, Object>> KINDS = List.of(
         Map.of("arch", "dense"), kindMap("arch", "loop", "loops", 2L, "start", null),
-        Map.of("arch", "moe", "experts", 4L, "topk", 2L, "every", 2L));
+        Map.of("arch", "moe", "experts", 4L, "topk", 2L, "every", 2L),
+        Map.of("arch", "dynconv", "where", "qkv", "rank", 4L, "width", 4L),
+        Map.of("arch", "dynconv", "where", "all", "rank", 4L, "width", 4L));
 
     @TempDir
     Path tmp;
@@ -79,9 +82,17 @@ class ModelTest {
 
     /** Every loop gate at 0.5, as training might: at 0 the extra passes change nothing, so a test could not tell. */
     static LanguageModel asIfTrained(LanguageModel model) {
+        java.util.Random random = new java.util.Random(2);
         for (Module module : model.modules()) {
             if (module instanceof GatedPass) {
                 ((GatedPass) module).gate().data()[0] = 0.5f;
+            }
+            if (module instanceof ConvLinear conv) {  // at 0 the convolutions change nothing: give them weights
+                for (float[] table : new float[][] {conv.convMix().data(), conv.convStill().data()}) {
+                    for (int i = 0; i < table.length; i++) {
+                        table[i] = (float) (random.nextGaussian() * 0.3);
+                    }
+                }
             }
         }
         return model;
@@ -219,6 +230,16 @@ class ModelTest {
         assertTrue(biggestDifference(scores(moe, PROMPT), before) < 1e-5);
         moe.train(true);
         assertTrue(extraLoss(moe, PROMPT, allReal(PROMPT)) > 0);
+    }
+
+    @Test
+    void dynconvStartsWithTheDenseAnswersAndThenChangesThem() {  // the convolutions start at 0, then really run
+        float[] before = scores(tiny(), PROMPT);
+        for (Map<String, Object> kind : KINDS.subList(3, 5)) {
+            LanguageModel conv = tiny(kind);
+            assertTrue(biggestDifference(scores(conv, PROMPT), before) < 1e-6, kind.toString());
+            assertTrue(biggestDifference(scores(asIfTrained(conv), PROMPT), before) > 1e-3, kind.toString());
+        }
     }
 
     /** One training run of an MoE model: the model runs inside the kind's training pass; returns the extra loss. */

@@ -8,7 +8,7 @@ import smalljson.math.Tensor;
  * a weight table to share (the tied output layer shares the embedding table). Llama's tables have no extra "bias"
  * numbers, so this one has none either. The table is stored as [outputs, inputs], as in PyTorch.
  */
-public final class Linear extends Module {
+public class Linear extends Module {
     private Parameter weight;
 
     public Linear(int inputs, int outputs, Parameter sharedWeight) {

@@ -104,6 +104,11 @@ def main():
         weight.grad = numbers(*weight.shape) * 3
     clip_before = [w.grad.reshape(-1).tolist() for w in clip_weights]
     length = clip_grad_norm(clip_weights, 1.0)
+    # The dynamic convolution last, so the random numbers of every case and step above stay as they were. The second
+    # row has a padding token (reach 0) and a short reach in the middle.
+    reach = [[0, 1, 2, 3, 4], [0, 0, 1, 1, 2]]
+    cases.append(case("dyn_conv", lambda x, z, mix, still: F.dyn_conv(x, z, mix, still, np.array(reach)),
+                      [numbers(2, 5, 3), numbers(2, 5, 2), numbers(2, 4 * 3), numbers(4, 3)], {"reach": reach}))
     out = ROOT / "tests" / "fixtures" / "java" / "engine_cases.json"
     out.write_text(json.dumps({
         "cases": cases,

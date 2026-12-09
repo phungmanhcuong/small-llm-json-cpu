@@ -10,9 +10,9 @@ import smalljson.parts.layers.Parameter;
  * down_proj(silu(gate_proj(x)) * up_proj(x)).
  */
 public final class FeedForward extends TokenPart {
-    private final Linear gateProj;
-    private final Linear upProj;
-    private final Linear downProj;
+    private Linear gateProj;
+    private Linear upProj;
+    private Linear downProj;
 
     public FeedForward(int hiddenSize, int innerSize) {
         this(new Linear(hiddenSize, innerSize), new Linear(hiddenSize, innerSize), new Linear(innerSize, hiddenSize));
@@ -29,6 +29,26 @@ public final class FeedForward extends TokenPart {
     }
 
     /** A copy with weights of its own (Python: copy.deepcopy), for the experts of a mixture of experts. */
+    /** The linear layer of a name ("gate_proj", "up_proj" or "down_proj"). */
+    public Linear projection(String name) {
+        return switch (name) {
+            case "gate_proj" -> gateProj;
+            case "up_proj" -> upProj;
+            case "down_proj" -> downProj;
+            default -> throw new IllegalArgumentException("no projection " + name);
+        };
+    }
+
+    /** Replaces a linear layer (the dynconv kind adds a convolution after it); its name stays. */
+    public void setProjection(String name, Linear replacement) {
+        switch (name) {
+            case "gate_proj" -> gateProj = part(name, replacement);
+            case "up_proj" -> upProj = part(name, replacement);
+            case "down_proj" -> downProj = part(name, replacement);
+            default -> throw new IllegalArgumentException("no projection " + name);
+        }
+    }
+
     public FeedForward copy() {
         FeedForward twin = new FeedForward(copyOf(gateProj), copyOf(upProj), copyOf(downProj));
         twin.train(training);

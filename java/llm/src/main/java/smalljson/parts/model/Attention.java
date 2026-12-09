@@ -15,10 +15,10 @@ public final class Attention extends Module {
     private final int heads;
     private final int kvHeads;
     private final int headDim;
-    private final Linear qProj;
-    private final Linear kProj;
-    private final Linear vProj;
-    private final Linear oProj;
+    private Linear qProj;
+    private Linear kProj;
+    private Linear vProj;
+    private Linear oProj;
 
     public Attention(ModelConfig config) {
         heads = config.numAttentionHeads();
@@ -28,6 +28,28 @@ public final class Attention extends Module {
         kProj = part("k_proj", new Linear(config.hiddenSize(), kvHeads * headDim));
         vProj = part("v_proj", new Linear(config.hiddenSize(), kvHeads * headDim));
         oProj = part("o_proj", new Linear(heads * headDim, config.hiddenSize()));
+    }
+
+    /** The linear layer of a name ("q_proj", "k_proj", "v_proj" or "o_proj"). */
+    public Linear projection(String name) {
+        return switch (name) {
+            case "q_proj" -> qProj;
+            case "k_proj" -> kProj;
+            case "v_proj" -> vProj;
+            case "o_proj" -> oProj;
+            default -> throw new IllegalArgumentException("no projection " + name);
+        };
+    }
+
+    /** Replaces a linear layer (the dynconv kind adds a convolution after it); its name stays. */
+    public void setProjection(String name, Linear replacement) {
+        switch (name) {
+            case "q_proj" -> qProj = part(name, replacement);
+            case "k_proj" -> kProj = part(name, replacement);
+            case "v_proj" -> vProj = part(name, replacement);
+            case "o_proj" -> oProj = part(name, replacement);
+            default -> throw new IllegalArgumentException("no projection " + name);
+        }
     }
 
     /**

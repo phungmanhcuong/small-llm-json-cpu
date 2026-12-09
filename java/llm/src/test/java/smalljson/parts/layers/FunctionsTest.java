@@ -71,6 +71,11 @@ class FunctionsTest {
                 return t -> Functions.indexAdd(t.get(0), ints(extra.get("rows")), t.get(1));
             case "cat":
                 return t -> Functions.cat(List.of(t.get(0), t.get(1)), 1);
+            case "dyn_conv": {
+                List<Object> rows = (List<Object>) extra.get("reach");
+                int[] reach = rows.stream().flatMapToInt(row -> java.util.Arrays.stream(ints(row))).toArray();
+                return t -> Functions.dynConv(t.get(0), t.get(1), t.get(2), t.get(3), reach, null, 0);
+            }
             default:
                 throw new IllegalArgumentException("no Java operation for the case " + name);
         }
@@ -81,7 +86,7 @@ class FunctionsTest {
     void everyOperationGivesThePythonOutputAndGradients() {
         Map<String, Object> recorded = (Map<String, Object>) Repo.json("tests/fixtures/java/engine_cases.json");
         List<Object> cases = (List<Object>) recorded.get("cases");
-        assertEquals(27, cases.size());
+        assertEquals(28, cases.size());
         int checked = 0;
         for (Object one : cases) {
             Map<String, Object> c = (Map<String, Object>) one;
@@ -105,7 +110,7 @@ class FunctionsTest {
             }
             checked++;
         }
-        assertEquals(27 - TENSOR_CASES.size(), checked);  // 13: with TensorTest's 14, every case is checked
+        assertEquals(28 - TENSOR_CASES.size(), checked);  // 14: with TensorTest's 14, every case is checked
     }
 
     @Test
