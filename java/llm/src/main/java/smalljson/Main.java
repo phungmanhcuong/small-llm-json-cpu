@@ -9,6 +9,7 @@ import smalljson.support.cli.Evaluate;
 import smalljson.support.cli.Export;
 import smalljson.support.cli.GeminiData;
 import smalljson.support.cli.MakeData;
+import smalljson.support.cli.NewModel;
 import smalljson.support.cli.MakeResults;
 import smalljson.support.cli.Train;
 import smalljson.support.cli.TryModel;
@@ -37,6 +38,8 @@ public final class Main {
         new Job("make-data", "write the practice data (make_data.py)", MakeData.USAGE, always0(MakeData::run)),
         new Job("gemini-data", "write Gemini prompts, or check Gemini's replies (gemini_data.py)", GeminiData.USAGE,
                 always0(GeminiData::run)),
+        new Job("new-model", "make a model with random weights, to train from scratch (new_model.py)",
+                NewModel.USAGE, always0(NewModel::run)),
         new Job("train", "fine-tune a model (train.py)", Train.USAGE, always0(Train::run)),
         new Job("evaluate", "test a model, or score saved answers again (evaluate.py)", Evaluate.USAGE,
                 always0(Evaluate::run)),

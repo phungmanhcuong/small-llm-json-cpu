@@ -105,6 +105,19 @@ class CliTest {
     }
 
     @Test
+    void aNewModelFromScratchTrains() throws IOException {  // random weights, then train like any model folder
+        Output made = run("new-model", "--size", "tiny", "--out", lab.resolve("scratch"), "--seed", "3",
+                          "--tokenizer", Repo.path("tests/fixtures/smollm2_tokenizer.json"));
+        assertEquals(0, made.code(), made.err());
+        Output done = run("train", "--data", lab.resolve("data"), "--model", lab.resolve("scratch"), "--out",
+                          lab.resolve("scratch_trained"), "--lr", "1e-3", "--steps", "2", "--batch", "4",
+                          "--threads", "2");
+        assertEquals(0, done.code(), done.err());
+        Map<String, Object> record = json(lab.resolve("scratch_trained/run.json"));
+        assertEquals(2L, ((Number) record.get("steps_done")).longValue());
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void trainADynamicConvolutionModel() throws IOException {  // its settings are recorded with the run
         Output done = run("train", "--data", lab.resolve("data"), "--model", lab.resolve("base"), "--out",

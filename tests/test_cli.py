@@ -64,6 +64,23 @@ def test_train_a_dynamic_convolution_model(lab):
     assert len(mixes) == 2 * 7 and any(abs(weight.data).max() > 0 for weight in mixes)
 
 
+def test_a_new_model_from_scratch_trains(lab):
+    """new_model.py makes a folder with random starting weights (spread 0.02, norms at 1) and SmolLM2's tokenizer;
+    train.py then trains it like any model folder."""
+    made = run("new_model.py", "--size", "tiny", "--out", lab / "scratch", "--seed", "3", "--threads", "2")
+    assert made.returncode == 0, made.stderr
+    model, kind = Checkpoint(lab / "scratch").load()
+    assert kind.name == "dense" and model.config.num_hidden_layers == 4 and model.config.hidden_size == 96
+    table = model.model.embed_tokens.weight.data
+    assert 0.015 < table.std() < 0.025
+    assert all((weight.data == 1).all() for name, weight in model.named_parameters() if name.endswith("norm.weight"))
+    done = run("train.py", "--data", lab / "data", "--model", lab / "scratch", "--out", lab / "scratch_trained",
+               "--lr", "1e-3", "--steps", "2", "--batch", "4", "--threads", "2")
+    assert done.returncode == 0, done.stderr
+    losses = [step["loss"] for step in json.loads((lab / "scratch_trained" / "run.json").read_text())["log"]]
+    assert len(losses) == 2 and all(0 < loss < 20 for loss in losses)
+
+
 def test_a_model_of_another_kind_is_refused(lab):
     """Gemini review, round 1: train.py used to convert an MoE model again, or save it as dense."""
     if not (lab / "moe").exists():
