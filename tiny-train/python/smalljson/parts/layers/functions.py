@@ -1,0 +1,167 @@
+"""The operations a language model needs, each with its forward step and its backward step.
+
+Each function takes tensors, works out its result with NumPy, and returns a Tensor with a pass_back function:
+given the gradient of the result, pass_back returns the gradients of the inputs. The formulas come from the chain
+rule. The full version's tests/test_engine.py checks every one of them against finite differences (nudge an input a
+tiny bit and watch how the result changes); tests/test_tiny_train.py here does the same for the whole loss.
+
+    linear, embedding          the weight tables
+    rms_norm, silu             the small functions between them
+    rotary, attention          positions and attention
+    cross_entropy              the loss
+"""
+import math
+
+import numpy as np
+
+from smalljson.math.tensor import result
+
+
+def linear(x, weight):
+    """y = x @ weight.T: each output is a weighted sum of the inputs. weight has one row per output (outputs,
+    inputs), as in PyTorch and in the weight files. Gradients: x gets grad @ weight; weight gets grad.T @ x,
+    added up over every token.
+
+    The tokens of every row are first stacked into one table (all tokens, inputs). Then NumPy does one big matrix
+    multiplication, on all cores, instead of one small one per row: when 32 answers are written at once, one new
+    token each, that is one call instead of 32 (the number of products to work out stays the same)."""
+    flat_x = x.data.reshape(-1, x.shape[-1])
+
+    def pass_back(g):
+        flat_g = g.reshape(-1, g.shape[-1])
+        return (flat_g @ weight.data).reshape(x.shape), flat_g.T @ flat_x
+    out = flat_x @ weight.data.T
+    return result(out.reshape(*x.shape[:-1], weight.shape[0]), (x, weight), pass_back)
+
+
+def embedding(ids, table):
+    """The rows of `table` for the token numbers `ids` (a NumPy array of whole numbers). Gradient: each picked row
+    gets the gradient of its place; a token that appears twice gets both."""
+    ids = np.asarray(ids)
+
+    def pass_back(g):
+        grad = np.zeros_like(table.data)
+        np.add.at(grad, ids.reshape(-1), g.reshape(-1, g.shape[-1]))
+        return (grad,)
+    return result(table.data[ids], (table,), pass_back)
+
+
+def rms_norm(x, weight, eps):
+    """Each token's numbers divided by their root mean square, then multiplied by learned weights:
+
+        y = weight * x / rms,   rms = sqrt(mean(x * x) + eps)
+
+    Gradients, with xn = x / rms (the divided numbers) and gw = grad * weight:
+        x:       (gw - xn * mean(gw * xn)) / rms
+        weight:  grad * xn, added up over every token"""
+    inverse = 1.0 / np.sqrt((x.data * x.data).mean(-1, keepdims=True) + eps)
+    normed = x.data * inverse
+
+    def pass_back(g):
+        gw = g * weight.data
+        gx = inverse * (gw - normed * (gw * normed).mean(-1, keepdims=True))
+        return gx, (g * normed).reshape(-1, normed.shape[-1]).sum(0)
+    return result(weight.data * normed, (x, weight), pass_back)
+
+
+def silu(x):
+    """SiLU: x * sigmoid(x). It keeps big positive numbers about the same and pulls negative ones toward 0.
+    Gradient: sigmoid(x) * (1 + x * (1 - sigmoid(x)))."""
+    sig = 0.5 * (1.0 + np.tanh(0.5 * x.data))  # equals 1 / (1 + e^-x), and never overflows for a big x
+    return result(x.data * sig, (x,), lambda g: (g * sig * (1.0 + x.data * (1.0 - sig)),))
+
+
+def rotary(x, cos, sin):
+    """Turns each pair of numbers by its angle (see RotaryEmbedding). As in Llama, number i is paired with number
+    i + half (not with its neighbour): x * cos + swapped(x) * sin, where
+    swapped turns (first half, second half) into (-second half, first half). A turn is a linear map, so the
+    gradient is the turn backwards: grad * cos + unswapped(grad * sin), with unswapped (a, b) -> (b, -a).
+    For one pair (a, b) turned by the angle t:
+        forward:   (a cos t - b sin t,   b cos t + a sin t)
+        backward:  (ga cos t + gb sin t, gb cos t - ga sin t)   the same turn by -t, for the gradients (ga, gb)
+
+    x: (batch, heads, length, numbers per head); cos and sin: NumPy arrays (batch, length, numbers per head)."""
+    cos, sin = cos[:, None], sin[:, None]  # the same angles for every head
+    half = x.shape[-1] // 2
+
+    def swapped(v):
+        return np.concatenate((-v[..., half:], v[..., :half]), axis=-1)
+
+    def unswapped(v):
+        return np.concatenate((v[..., half:], -v[..., :half]), axis=-1)
+    return result(x.data * cos + swapped(x.data) * sin, (x,), lambda g: (g * cos + unswapped(g * sin),))
+
+
+def attention(q, k, v, mask=None):
+    """Attention, with key/value heads shared by several query heads.
+
+    q: (batch, heads, new tokens, d); k and v: (batch, key/value heads, all tokens, d). Each key/value head serves
+    `group` query heads in a row: query heads 0 to 2 use key/value head 0, and so on. So the queries are first
+    put in groups, one per key/value head: (batch, key/value heads, group * new tokens, d). Each group then meets
+    its keys in one matrix multiplication, and the keys and values are never copied for every query head.
+    In training `new` equals `total`; it is smaller when the full version writes an answer with its key/value cache.
+    mask: True where a token may look, the same for every head: (new tokens, all tokens) for every row alike, or
+    (batch, 1, new tokens, all tokens), one per row. None means "causal": each token sees itself and every token
+    before it.
+
+        scores = q @ k.T / sqrt(d)    how well each query matches each key
+        p      = softmax(scores)      masked places get 0
+        out    = p @ v                a mix of the values
+
+    The gradients go back up those three lines (g is the gradient of out):
+        v:       p.T @ g
+        p:       g @ v.T
+        scores:  p * (grad of p - sum(grad of p * p))        (softmax)
+        q:       grad of scores @ k / sqrt(d)
+        k:       grad of scores.T @ q / sqrt(d)
+    The query heads of a group sit in one multiplication, so their key and value gradients add up in it.
+
+    In SmolLM2: 9 query heads and 3 key/value heads, so group = 3. Queries (batch, 9, tokens, 64) become
+    (batch, 3, 3 * tokens, 64): in each group, the first head's tokens, then the second's, then the third's."""
+    batch, heads, new, d = q.shape
+    kv_heads, total = k.shape[1], k.shape[2]
+    group = heads // kv_heads
+    queries = q.data.reshape(batch, kv_heads, group * new, d)  # head h = kv head * group + j; rows go (j, token)
+    # A plain Python number. A NumPy number (np.sqrt gives one) would be 64-bit, and NumPy 2 turns 32-bit numbers
+    # times a 64-bit NumPy number into 64-bit numbers: the whole model would quietly run in 64 bits, slower.
+    scale = 1.0 / math.sqrt(d)
+    scores = (queries @ k.data.swapaxes(-1, -2)) * scale  # (batch, key/value heads, group * new, total)
+    if mask is None:
+        mask = np.tri(new, total, total - new, dtype=bool)  # each new token sees every earlier token, and itself
+    elif np.ndim(mask) not in (2, 4):  # a (batch, new, total) mask would line up its rows with the heads instead
+        raise ValueError("the mask must be (new tokens, all tokens) or (batch, 1, new tokens, all tokens)")
+    if not np.asarray(mask).any(-1).all():  # softmax over nothing is 0 / 0, and that NaN would reach every gradient
+        raise ValueError("every token must be allowed to look at one token at least, itself for example")
+    # The rows of each group are the first head's tokens, then the second's, and so on; so the mask, one row per token,
+    # is repeated once per head of the group.
+    scores = np.where(np.concatenate([mask] * group, axis=-2), scores, -np.inf)
+    p = np.exp(scores - scores.max(-1, keepdims=True))
+    p /= p.sum(-1, keepdims=True)
+
+    def pass_back(g):  # shapes: rows = group * new, d = numbers per head
+        g = g.reshape(batch, kv_heads, group * new, d)  # (batch, kv heads, rows, d)
+        gp = g @ v.data.swapaxes(-1, -2)  # (batch, kv heads, rows, total)
+        gscores = p * (gp - (gp * p).sum(-1, keepdims=True))  # the same shape
+        gq = (gscores @ k.data) * scale  # (batch, kv heads, rows, d), then back to (batch, heads, new, d)
+        gk = (gscores.swapaxes(-1, -2) @ queries) * scale  # (batch, kv heads, total, d)
+        return gq.reshape(batch, heads, new, d), gk, p.swapaxes(-1, -2) @ g  # the last: v's, like k's
+    return result((p @ v.data).reshape(batch, heads, new, d), (q, k, v), pass_back)
+
+
+def cross_entropy(logits, targets):
+    """The mean, over the rows, of minus the log of the probability given to the right token. logits: (rows,
+    vocabulary); targets: (rows,) whole numbers. Gradient of the logits: (softmax of the row, minus 1 at the right
+    token) / rows. Unlike PyTorch's, it skips nothing: pick the scored rows first (loss() in core/training.py does). A target
+    below 0, such as NOT_SCORED (-100), is refused: NumPy would read it as a place counted from the end."""
+    targets = np.asarray(targets)
+    if (targets < 0).any():
+        raise ValueError("a target below 0 is not a token number: leave out the rows that are not scored first")
+    shifted = logits.data - logits.data.max(-1, keepdims=True)
+    log_p = shifted - np.log(np.exp(shifted).sum(-1, keepdims=True))
+    rows = np.arange(len(targets))
+
+    def pass_back(g):
+        grad = np.exp(log_p)
+        grad[rows, targets] -= 1.0
+        return (grad * (g / len(targets)),)
+    return result(np.asarray(-log_p[rows, targets].mean(), dtype=logits.dtype), (logits,), pass_back)

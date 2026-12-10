@@ -1,0 +1,17 @@
+# Settings for the two development tools, for this folder alone. The code itself needs only NumPy: see dependencies.txt.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint.isort]
+known-first-party = ["smalljson"]
+
+[tool.ruff.lint.per-file-ignores]
+# These two scripts set the number of threads before they import NumPy (smalljson.use_threads), so some
+# of their imports come after that line on purpose.
+"train.py" = ["E402"]
+"new_model.py" = ["E402"]
