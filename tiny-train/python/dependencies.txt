@@ -1,0 +1,8 @@
+# The one library this folder needs. Install it with:  pip install -r tiny-train/python/dependencies.txt
+#
+# NumPy holds numbers in arrays and multiplies big tables of them quickly. Everything else is written here with plain
+# Python: the model, the math that trains it (gradients, AdamW), the tokenizer and the weight-file reader.
+# To run the tests as well:  pip install pytest
+#
+# The same pin as the repo's dependencies.txt.
+numpy>=1.22.4
