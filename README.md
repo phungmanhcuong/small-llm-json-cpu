@@ -277,6 +277,10 @@ another order, so each Java run is a new try of the same experiment, not a copy 
   here are slightly too optimistic. A separate validation file, used like a practice exam for such choices,
   would keep the test files for the final score only.
 
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the checks. Security: [SECURITY.md](SECURITY.md).
+
 ## Credits and license
 
 - Code: [Apache-2.0](LICENSE).
